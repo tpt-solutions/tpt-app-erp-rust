@@ -1,0 +1,3 @@
+# Gzipped size in bytes of the release wasm bundle (gzip -9 -n).
+# Updated with: scripts/wasm-size.sh --update. Update only in a reviewed change.
+98077

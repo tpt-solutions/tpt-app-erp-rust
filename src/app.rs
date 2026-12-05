@@ -1,0 +1,84 @@
+//! The application: the core shell with the modules this build ships.
+//!
+//! What this build ships is set in `tpt-app-erp.toml` (see [`crate::config`]). A different domain
+//! build changes that file, or adds a constructor to [`module_for`] for a new module.
+
+use std::any::Any;
+
+use tpt_app_erp_core::app::{self as core_app, Module, NavLink, Screen, Update};
+use tpt_app_erp_gl::GlModule;
+use tpt_appfront::core::RouteTable;
+
+pub use tpt_app_erp_core::app::{AppState, Msg};
+
+use crate::config;
+
+/// The constructor for each module id that `enabled_modules` may name. `build.rs` checks the
+/// list against the same ids, so an unknown id never reaches here.
+fn module_for(id: &str) -> Box<dyn Module> {
+    let module: Box<dyn Module> = match id {
+        "gl" => Box::new(GlModule),
+        other => panic!("no module constructor for `{other}`"),
+    };
+    Box::new(Relabelled(module))
+}
+
+/// The modules this build ships, in nav order, with the configured nav labels.
+pub fn modules() -> Vec<Box<dyn Module>> {
+    config::ENABLED_MODULES
+        .iter()
+        .map(|id| module_for(id))
+        .collect()
+}
+
+/// The state this build starts with: its names from the config.
+pub fn initial_state() -> AppState {
+    AppState::new().with_branding(config::APP_NAME, config::HEADER_TEXT)
+}
+
+/// The route table for this build.
+pub fn route_table(state: AppState) -> Result<RouteTable<Msg>, String> {
+    core_app::route_table(state, &modules())
+}
+
+/// Handle one message for this build. Returns the path to move to, if any.
+pub fn apply(state: &AppState, msg: Msg) -> Option<&'static str> {
+    core_app::apply(state, &modules(), msg)
+}
+
+/// Build and mount this build into the page.
+#[cfg(target_arch = "wasm32")]
+pub fn mount() -> Result<(), wasm_bindgen::JsValue> {
+    core_app::mount(modules(), initial_state())
+}
+
+/// Wraps a module so its nav links take the labels from `nav_labels` in the config. Screens,
+/// updates and access rules pass through unchanged.
+struct Relabelled(Box<dyn Module>);
+
+impl Module for Relabelled {
+    fn id(&self) -> &'static str {
+        self.0.id()
+    }
+
+    fn nav(&self) -> Vec<NavLink> {
+        self.0
+            .nav()
+            .into_iter()
+            .map(|mut link| {
+                if let Some((_, label)) = config::NAV_LABELS.iter().find(|(p, _)| *p == link.path) {
+                    link.label = label;
+                }
+                link
+            })
+            .collect()
+    }
+
+    fn screens(&self, state: &AppState) -> Vec<Screen> {
+        self.0.screens(state)
+    }
+
+    fn update(&self, state: &AppState, payload: &dyn Any) -> Update {
+        self.0.update(state, payload)
+    }
+}

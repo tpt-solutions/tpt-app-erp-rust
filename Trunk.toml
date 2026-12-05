@@ -1,0 +1,15 @@
+# Development server and build settings. `trunk serve` listens on 127.0.0.1:8080.
+
+[build]
+target = "index.html"
+dist = "dist"
+
+[serve]
+address = "127.0.0.1"
+port = 8080
+
+# Same-origin API: requests to /api/... are forwarded to erp-server with the prefix removed, so
+# the browser never makes a cross-origin call (spec 3.2). erp-server listens on 3000 by default.
+[[proxy]]
+rewrite = "/api/"
+backend = "http://127.0.0.1:3000/"

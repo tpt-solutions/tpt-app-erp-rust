@@ -1,0 +1,444 @@
+//! The application shell: state, messages, route guards, nav, and mount.
+//!
+//! Views are built from state on every render. A message updates state, then the current route
+//! is navigated to again, which rebuilds the view from the new state.
+//!
+//! Domain code does not live here. A domain is a list of [`Module`]s. Each one declares its nav
+//! links and screens, and the shell applies the session and role guards, so a module only states
+//! which roles a screen needs.
+
+use std::any::Any;
+use std::collections::HashMap;
+use std::fmt;
+use std::rc::Rc;
+
+use tpt_appfront::core::RouteTable;
+use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
+
+use crate::auth::store::SessionStore;
+use crate::auth::Session;
+use crate::ui;
+
+/// Route parameters, for example `id` in `/gl/accounts/:id`.
+pub type Params = HashMap<String, String>;
+
+/// Everything the views read and the messages change.
+#[derive(Clone)]
+#[non_exhaustive]
+pub struct AppState {
+    /// Shown as the document title. Set by the build (spec 5.1, `tpt-app-erp.toml`).
+    pub app_name: &'static str,
+    /// Shown as the header heading on every screen.
+    pub header_text: &'static str,
+    pub session: SessionStore,
+    /// The token being typed on the sign-in screen. Cleared once signed in.
+    pub token_draft: Signal<String>,
+    /// Why the last sign-in attempt failed, if it did.
+    pub sign_in_error: Signal<Option<String>>,
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        Self {
+            app_name: DEFAULT_APP_NAME,
+            header_text: DEFAULT_APP_NAME,
+            session: SessionStore::new(),
+            token_draft: Signal::new(String::new()),
+            sign_in_error: Signal::new(None),
+        }
+    }
+}
+
+impl AppState {
+    /// Set the names this build shows. Called once at startup, before any route is built.
+    pub fn with_branding(mut self, app_name: &'static str, header_text: &'static str) -> Self {
+        self.app_name = app_name;
+        self.header_text = header_text;
+        self
+    }
+}
+
+/// The default name, used when a build does not set one.
+pub const DEFAULT_APP_NAME: &str = "TPT ERP";
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Everything the user can do. Core messages are handled in [`apply`]. A module's own messages
+/// travel as [`Msg::Module`] and are handled by that module's [`Module::update`].
+#[derive(Clone)]
+#[non_exhaustive]
+pub enum Msg {
+    TokenDraft(String),
+    SignIn,
+    SignOut,
+    /// A module's message. The payload is the module's own type, downcast by that module.
+    Module(Rc<dyn Any>),
+}
+
+impl fmt::Debug for Msg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            // The draft holds a token. It is never printed.
+            Msg::TokenDraft(_) => f.write_str("TokenDraft(..)"),
+            Msg::SignIn => f.write_str("SignIn"),
+            Msg::SignOut => f.write_str("SignOut"),
+            Msg::Module(_) => f.write_str("Module(..)"),
+        }
+    }
+}
+
+/// Who may see a screen or a nav link.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Access {
+    /// Any signed-in, unexpired session.
+    SignedIn,
+    /// Signed in with at least one of these roles. The server still makes the final decision.
+    Roles(&'static [&'static str]),
+}
+
+impl Access {
+    fn allows(self, session: &Session) -> bool {
+        match self {
+            Access::SignedIn => true,
+            Access::Roles(roles) => session.has_any_role(roles),
+        }
+    }
+}
+
+/// One entry in the header navigation.
+#[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
+pub struct NavLink {
+    pub label: &'static str,
+    pub path: &'static str,
+    pub access: Access,
+}
+
+impl NavLink {
+    /// A header link. Build one with this, not a struct literal, so new fields can be added
+    /// without breaking modules.
+    pub const fn new(label: &'static str, path: &'static str, access: Access) -> Self {
+        Self {
+            label,
+            path,
+            access,
+        }
+    }
+}
+
+/// A screen's view: builds the body from the route parameters.
+type ScreenView = Rc<dyn Fn(&Params) -> UITree<Msg>>;
+
+/// One route a module provides. The shell wraps the view in the session and role guard.
+#[non_exhaustive]
+pub struct Screen {
+    pub pattern: &'static str,
+    pub access: Access,
+    view: ScreenView,
+}
+
+impl Screen {
+    pub fn new(
+        pattern: &'static str,
+        access: Access,
+        view: impl Fn(&Params) -> UITree<Msg> + 'static,
+    ) -> Self {
+        Self {
+            pattern,
+            access,
+            view: Rc::new(view),
+        }
+    }
+}
+
+/// What a module did with a message it was offered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Update {
+    /// Not this module's message. The next module is offered it.
+    Ignored,
+    /// Handled. Stay on the current screen.
+    Stay,
+    /// Handled. Move to this path.
+    Go(&'static str),
+}
+
+/// A domain feature: nav links, screens, and the messages those screens send.
+///
+/// Modules are compiled into the app. The core never loads code at run time.
+pub trait Module {
+    /// Stable id, unique across the modules in one build. Used in diagnostics.
+    fn id(&self) -> &'static str;
+
+    /// Header links this module adds. Each link is shown only when its access allows it.
+    fn nav(&self) -> Vec<NavLink> {
+        Vec::new()
+    }
+
+    /// The screens this module adds. Called once, when the route table is built.
+    fn screens(&self, state: &AppState) -> Vec<Screen>;
+
+    /// Handle a module message. Downcast `payload` to the module's own message type. Return
+    /// [`Update::Ignored`] for messages that belong to another module.
+    fn update(&self, _state: &AppState, _payload: &dyn Any) -> Update {
+        Update::Ignored
+    }
+}
+
+/// The frame every signed-in screen shares: a header with who is signed in, the nav, and the body.
+fn shell(
+    header_text: &str,
+    session: Option<&Session>,
+    nav: &[NavLink],
+    body: UITree<Msg>,
+) -> UITree<Msg> {
+    let header = UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(1, header_text.to_string());
+        if let Some(session) = session {
+            c.text(format!(
+                "Signed in as {} · tenant {}",
+                session.subject(),
+                session.tenant()
+            ));
+            c.button("Sign out").on_click(Msg::SignOut);
+        }
+    });
+    // Links only to screens the role can use: a viewer never sees a control that would fail.
+    let nav_tree = UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        for link in nav {
+            if session.is_some_and(|s| link.access.allows(s)) {
+                c.link(link.path, link.label);
+            }
+        }
+    });
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.with(header);
+        if session.is_some() {
+            c.with(nav_tree);
+        }
+        c.with(body);
+    })
+}
+
+/// The token sign-in screen. Development sign-in: production uses OIDC (spec M2).
+pub fn sign_in_view(header_text: &str, draft: &str, error: Option<&str>) -> UITree<Msg> {
+    let form = UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Sign in".to_string());
+        c.text("Development sign-in: paste an access token issued for your tenant.");
+        c.input(draft.to_string())
+            .aria("label", "Access token")
+            .on_input(Msg::TokenDraft);
+        c.button("Sign in").on_click(Msg::SignIn);
+        if let Some(message) = error {
+            c.with(ui::alert(message));
+        }
+    });
+    shell(header_text, None, &[], form)
+}
+
+fn not_allowed_view(
+    header_text: &str,
+    session: &Session,
+    nav: &[NavLink],
+    access: Access,
+) -> UITree<Msg> {
+    let reason = match access {
+        Access::SignedIn => "Sign in to continue.".to_string(),
+        Access::Roles(roles) => format!(
+            "This screen needs one of these roles: {}.",
+            roles.join(", ")
+        ),
+    };
+    shell(
+        header_text,
+        Some(session),
+        nav,
+        UITree::container(|c: &mut ContainerBuilder<Msg>| {
+            c.heading(2, "Not allowed".to_string());
+            c.text(reason.as_str());
+        }),
+    )
+}
+
+fn not_found_view() -> UITree<Msg> {
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Page not found".to_string());
+        c.link("/", "Go to the start page");
+    })
+}
+
+/// The signed-in, unexpired session for a guarded route. `None` means show the sign-in prompt.
+fn session_for(state: &AppState) -> Option<Session> {
+    state
+        .session
+        .current()
+        .filter(|s| !s.is_expired(now_unix()))
+}
+
+/// The prompt shown in place of a guarded screen when there is no usable session.
+fn sign_in_prompt(header_text: &str) -> UITree<Msg> {
+    sign_in_view(header_text, "", Some("Sign in to continue."))
+}
+
+/// Run a module screen behind the shared guard: session first, then the screen's access rule.
+/// The server still enforces both. These checks only keep the UI honest.
+fn guarded(
+    state: &AppState,
+    nav: &[NavLink],
+    access: Access,
+    params: &Params,
+    view: &dyn Fn(&Params) -> UITree<Msg>,
+) -> UITree<Msg> {
+    let header = state.header_text;
+    match session_for(state) {
+        None => sign_in_prompt(header),
+        Some(s) if !access.allows(&s) => not_allowed_view(header, &s, nav, access),
+        Some(s) => shell(header, Some(&s), nav, view(params)),
+    }
+}
+
+/// Current time in whole seconds since the Unix epoch. Used only for the local expiry check.
+pub fn now_unix() -> u64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        (js_sys::Date::now() / 1000.0) as u64
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0)
+    }
+}
+
+/// Handle one message. Returns the path the app should now show, if it should move.
+pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<&'static str> {
+    match msg {
+        Msg::TokenDraft(text) => {
+            state.token_draft.set(text);
+            None
+        }
+        Msg::SignIn => {
+            let draft = state.token_draft.get();
+            match Session::from_token(&draft) {
+                Ok(session) => {
+                    state.session.sign_in(session);
+                    state.token_draft.set(String::new());
+                    state.sign_in_error.set(None);
+                    Some("/gl")
+                }
+                Err(_) => {
+                    // The reason is deliberately generic: a token is never echoed back.
+                    state
+                        .sign_in_error
+                        .set(Some("That does not look like a valid token.".into()));
+                    None
+                }
+            }
+        }
+        Msg::SignOut => {
+            state.session.sign_out();
+            Some("/signin")
+        }
+        Msg::Module(payload) => {
+            for module in modules {
+                match module.update(state, payload.as_ref()) {
+                    Update::Ignored => continue,
+                    Update::Stay => return None,
+                    Update::Go(path) => return Some(path),
+                }
+            }
+            None
+        }
+    }
+}
+
+/// Build the route table: the core screens, then every module's screens, then not-found.
+pub fn route_table(
+    state: AppState,
+    modules: &[Box<dyn Module>],
+) -> Result<RouteTable<Msg>, String> {
+    let nav: Rc<Vec<NavLink>> = Rc::new(modules.iter().flat_map(|m| m.nav()).collect());
+
+    let root_state = state.clone();
+    let root_nav = nav.clone();
+    let signin_state = state.clone();
+
+    let mut table = RouteTable::new()
+        .route("/", move |_| match root_state.session.current() {
+            Some(s) => shell(
+                root_state.header_text,
+                Some(&s),
+                &root_nav,
+                UITree::container(|c: &mut ContainerBuilder<Msg>| {
+                    c.text("Choose a screen above.");
+                }),
+            ),
+            None => sign_in_view(root_state.header_text, "", None),
+        })?
+        .route("/signin", move |_| {
+            let draft = signin_state.token_draft.get();
+            let error = signin_state.sign_in_error.get();
+            sign_in_view(signin_state.header_text, &draft, error.as_deref())
+        })?;
+
+    for module in modules {
+        for screen in module.screens(&state) {
+            let st = state.clone();
+            let nav = nav.clone();
+            let Screen {
+                pattern,
+                access,
+                view,
+            } = screen;
+            table = table.route(pattern, move |params| {
+                guarded(&st, &nav, access, params, &*view)
+            })?;
+        }
+    }
+
+    Ok(table.fallback(not_found_view))
+}
+
+/// Build and mount the app into the page with the given modules. Called once from the wasm entry
+/// point.
+#[cfg(target_arch = "wasm32")]
+pub fn mount(modules: Vec<Box<dyn Module>>, state: AppState) -> Result<(), wasm_bindgen::JsValue> {
+    use tpt_appfront::core::Router;
+    use wasm_bindgen::JsValue;
+
+    let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
+    let document = window
+        .document()
+        .ok_or_else(|| JsValue::from_str("no document"))?;
+    let body = document
+        .body()
+        .ok_or_else(|| JsValue::from_str("no body"))?;
+    let container = document.create_element("div")?;
+    body.append_child(&container)?;
+
+    document.set_title(state.app_name);
+    let table = route_table(state.clone(), &modules).map_err(|e| JsValue::from_str(&e))?;
+    let path = window.location().pathname().unwrap_or_else(|_| "/".into());
+    let router = Router::new(table, &path);
+
+    let modules = Rc::new(modules);
+    let dispatch_state = state.clone();
+    let dispatch_router = router.clone();
+    let dispatch: Rc<dyn Fn(Msg)> = Rc::new(move |msg| {
+        let moved_to = apply(&dispatch_state, modules.as_slice(), msg);
+        let target = moved_to
+            .map(str::to_string)
+            .unwrap_or_else(|| dispatch_router.current_path());
+        dispatch_router.navigate(&target);
+    });
+
+    tpt_appfront::dom::mount_router(&container, &router, dispatch)?;
+    Ok(())
+}

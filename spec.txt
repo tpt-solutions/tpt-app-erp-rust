@@ -1,0 +1,672 @@
+# TPT App ERP Rust: System Design and Specification
+
+Repository: tpt-app-erp-rust (this repo)
+Backend: tpt-erp-rust, reached only over HTTP (erp-server, examples/erp-server)
+Status: Draft v0.2. v0.1 was written before any code; v0.2 records the M0 scaffold and the decisions taken. Every endpoint, role and error below was checked
+against the tpt-erp-rust source at the time of writing. Items marked TO CONFIRM are not yet verified.
+
+Audience: contributors and AI coding agents working in this repo. Read section 0 first.
+
+---
+
+## 0. How to read this document
+
+1. This repo is the user-facing application for TPT ERP. It is a client. It never links the backend
+   crates for logic, never reads the backend database, and never holds business rules that the
+   server does not also enforce.
+2. The server is authoritative. Every permission the UI shows is a convenience. The server decides.
+3. Where this spec and the code disagree, the code wins and this spec must be corrected in the same
+   change.
+4. Section numbers are stable. Cross-references use them (for example "see 6.3").
+
+---
+
+## 1. Purpose and vision
+
+tpt-erp-rust is a framework for building domain-specific ERP systems. Its README says it is a
+framework, "not a monolithic app". The reference servers are API-only, so a person cannot yet do
+accounting, selling or dispatching through a screen.
+
+This repo is the first application built on the framework. It gives a human operator a working
+screen for the general ledger, with sign-in, tenant awareness, and correct money handling. It
+proves the framework's HTTP contract from the outside. Gaps it finds become tracked framework work
+(section 10), not local workarounds.
+
+### 1.1 Goals
+- G1. Sign in with a token and see the chart of accounts and account balances for one tenant.
+- G2. Post a balanced journal entry, with immediate feedback on imbalance before submit.
+- G3. Enforce the server's role rules in the UI, so a viewer never sees a control that would fail.
+- G4. Keep all money exact. No floating point touches an amount.
+- G5. Ship a small, auditable codebase: one framework (AppFront) and no Apache-only dependencies.
+
+### 1.2 Non-goals (v1)
+- Not a second source of truth. No local ledger, no offline posting queue.
+- No screens for OMS, POS, TMS, WMS or MES in v1 (section 9 schedules them).
+- No HR or payroll, in v1 or later. The risk of wrong pay, withholding or leave rules is high and the
+  rules differ by place. Use a third-party payroll provider. Its run can post to the general ledger
+  as a balanced journal entry (docs/domains/README.md, section 5).
+- No account creation, editing or period management. The server has no endpoints for these.
+- No reporting beyond per-account balances. Trial balance and journal listing do not exist on the
+  server yet (section 10).
+- No mobile app store builds. The web build is the deliverable.
+
+---
+
+## 2. Personas, roles and use cases
+
+### 2.1 Roles
+Roles arrive in the `roles` claim of the signed token. The server checks them. The names below are
+the server's names.
+
+| Role         | Chart of accounts | Balances | Post journal | Admin events | Notes                          |
+|--------------|-------------------|----------|--------------|--------------|--------------------------------|
+| viewer       | yes               | yes      | no           | no           | Read-only                      |
+| accountant   | yes               | yes      | yes          | no           | Day-to-day posting             |
+| admin        | yes               | yes      | yes          | yes          | Also sees /admin/events        |
+| (none of these) | no             | no       | no           | no           | Receives 403 on GL routes      |
+
+Source: `examples/gl/src/http.rs` (`POSTING_ROLES`, `require_role` calls) and
+`examples/erp-server/src/lib.rs` (`/admin/events` uses `require_admin`).
+
+### 2.2 Personas
+- P1. Accountant (primary). Posts entries daily, checks balances, needs speed and no mistakes.
+- P2. Viewer (secondary). Checks figures, prints nothing in v1, must never be shown a control
+  that would fail.
+- P3. Administrator (secondary). Signs in to verify the platform works and to watch the event
+  stream. Not a general user of this app in v1.
+
+### 2.3 Use cases in scope for v1
+- UC1. Sign in with a token (section 6.2).
+- UC2. View the chart of accounts, with account type.
+- UC3. View one account's debits, credits and balance.
+- UC4. Post a balanced journal entry with two or more legs.
+- UC5. Recover from an error: invalid token, forbidden, period closed, server down.
+
+---
+
+## 3. System context and the server contract
+
+### 3.1 Context
+```
+ +-------------------+        HTTPS, JSON, Bearer JWT        +----------------------+
+ | tpt-app-erp-rust  | ------------------------------------> | erp-server           |
+ | (AppFront, wasm)  |                                        | (tpt-erp-rust)       |
+ | runs in browser   | <------------------------------------ | /gl /oms /pos /tms   |
+ +-------------------+        JSON responses                  +----------------------+
+         |                                                             |
+   trunk serve (dev) proxies /api -> erp-server                 in-memory state per tenant
+```
+Both repos are separate. The app depends on the server's HTTP contract, not its crates.
+
+### 3.2 Base URL and proxying
+- The app reads its API base URL from build-time config `TPT_API_URL`.
+- In development, `trunk serve` proxies `/api/...` to `erp-server` on port 3000 with the prefix
+  removed (`Trunk.toml`), so the browser never makes a cross-origin call (section 3.4).
+- In production, a reverse proxy serves the static app and forwards the API path to `erp-server`.
+  Same origin again.
+
+### 3.3 Endpoints used in v1
+
+Every route except `/health` requires `Authorization: Bearer <JWT>`. Error bodies are JSON of the
+form `{"error": "<message>"}`. Internal errors return the fixed text `internal error`; backend
+detail is never sent.
+
+| Method | Path                          | Roles allowed                  | Success                                 | Errors                                         |
+|--------|-------------------------------|--------------------------------|-----------------------------------------|------------------------------------------------|
+| GET    | /health                       | none (no auth)                 | 200                                     | none expected                                  |
+| GET    | /gl/accounts                  | accountant, viewer, admin      | 200 `{"accounts":[{id,code,name,type}]}`| 401 no principal, 403 wrong role               |
+| GET    | /gl/accounts/{id}/balance     | accountant, viewer, admin      | 200 `{id,code,debits,credits,balance,version}` | 401, 403, 404 unknown account          |
+| POST   | /gl/journal                   | accountant, admin              | 201 `{"transaction_id":"<uuid>"}`       | 400 bad input, 401, 403, 409 period, 422 invalid |
+
+Notes on the GL contract (all verified in `examples/gl/src/http.rs`):
+- `GET /gl/accounts/{id}/balance`: `debits` and `credits` are decimal strings in the reporting
+  currency. `balance` is signed on the account's normal side, as a decimal string. `version` is
+  returned as the server's per-account counter (its JSON type is not documented; treat it as opaque).
+  The posting endpoint does not accept a version, so `version` is not an
+  optimistic-concurrency check today.
+- `POST /gl/journal` body:
+  ```json
+  {
+    "period": "2026-12",
+    "memo": "optional text",
+    "entries": [
+      {"account": "<uuid>", "side": "debit",  "amount": "100.00"},
+      {"account": "<uuid>", "side": "credit", "amount": "100.00"}
+    ]
+  }
+  ```
+  `period` is required and must be non-empty (400 otherwise). `memo` defaults to empty.
+  `side` is `debit` or `credit`. `amount` must parse as a decimal.
+- The server validates before writing: at least two legs; every leg positive and at minor-unit
+  scale; debits equal credits. A failure returns 422 with a message that names the broken rule.
+- A closed or locked period returns 409 with the message `period <p> is closed or locked`.
+
+### 3.4 Known server behaviour that shapes the app
+- No CORS headers are set anywhere in `erp-server` or the GL router (searched during planning). A
+  browser app on another origin cannot call the API. Section 3.2 is the workaround. A CORS layer
+  is tracked as a framework ask (section 10).
+- `erp-server` has no login endpoint. It verifies tokens. Users get a token from an identity
+  provider or, in development, from `tpt token mint`.
+- Tenant state is in memory and lost on restart. Each tenant is seeded with demo data on first use.
+  The app must not assume data persists across server restarts.
+- The GL demo chart of accounts is seeded per tenant. Account IDs are UUIDs that the app must read
+  from `/gl/accounts`, never hard-code.
+- Checked on 2026-12-05 against the framework source (docs/domains/README.md, section 2):
+  - `POST /oms/checkout` and `POST /pos/sale` return plain-text error bodies with status 500 for
+    every failure, and `POST /tms/dispatch/score` returns a plain-text 503 when no plugin is loaded.
+    The JSON `{"error"}` body in 3.3 holds for GL and for the generated CRUD routes only. Until ask A10 is done the client maps those 500s to `Internal`.
+  - Those three handlers check no role. Any authenticated principal can call them (ask A10).
+  - POS amounts (`unit_price`, `tax`, tender `amount`) are whole major units, so a POS sale cannot
+    carry cents (ask A32).
+  - The generated CRUD routes answer a stale `If-Match` with 412, not 409.
+  - The doc comment at the top of `erp-server` says GL accounts are open to any authenticated
+    principal. The handlers require `accountant`, `viewer` or `admin`. The code is right.
+
+### 3.5 Versioning and compatibility matrix
+The app pins a framework release. The matrix below is filled in as releases are made; the
+filled-in form and the rules for it are in `docs/compatibility.md`.
+
+| App version | Framework release | erp-server contract | Notes |
+|-------------|-------------------|---------------------|-------|
+| 0.1.x       | TO CONFIRM (tpt-erp-rust 0.1.x) | section 3.3 | First target |
+
+The app sends no version header in v1. If the server changes a field, the app's API module is the
+only place that changes (section 5.2).
+
+---
+
+## 4. Technology decisions
+
+### 4.1 Framework: AppFront
+Decision: build the UI on TPT AppFront (`tpt-appfront-core` and the DOM backend), not Leptos.
+
+Reasons:
+- Its `deny.toml` already bans Apache-only crates by name, under the policy in section 15.3. The
+  same policy file is copied here, so the rule applies from the first commit.
+- Its component set covers what v1 needs: `sortable_table`, forms with validation, router with
+  parameters, `Store`, `Resource` and `Suspense`, and `Harness` for tests without a browser.
+- It is our own project. Gaps found while building this app are fixed at the source.
+
+Costs we accept:
+- AppFront is pre-1.0 (0.2.0 at the time of writing). The API may change. We pin an exact git
+  revision in `Cargo.toml` (`58d0ea8`, on tpt-appfront's master branch).
+- No HTTP client ships with it. We write a small fetch wrapper on `web-sys`, using the `load_async`
+  pattern from its cookbook (section 7).
+- It has no crates.io release yet, so the dependency is a git revision. Local framework work uses
+  a `[patch]` block (see README).
+
+### 4.2 Alternatives considered
+- Leptos: MIT-licensed, larger ecosystem, Rust end to end. Rejected for v1 only because the
+  licence check and component set would have to be built here. Re-evaluate if AppFront blocks us.
+- React or SvelteKit with the generated TypeScript client (`tpt openapi`): fastest UI path and
+  largest talent pool. Rejected because it gives up shared Rust types and the licence control
+  above. Note that the GL routes are hand-written and have no OpenAPI document, so a generated
+  client would not cover them in v1 anyway.
+
+### 4.3 Language, toolchain and MSRV
+- Rust edition 2021, matching AppFront's workspace. `rust-version = "1.92"` (AppFront's floor).
+  The toolchain is pinned to 1.97.0 in `rust-toolchain.toml`, the same pin as tpt-erp-rust.
+- Target: `wasm32-unknown-unknown` for the browser build. Host target for unit tests.
+- No `unsafe` in application code.
+
+### 4.4 Money and identifiers
+- Amounts are `rust_decimal::Decimal` in memory and decimal strings on the wire. Never `f64`.
+- Account and transaction IDs are UUIDs carried as strings. Optional: wrap them in the framework's
+  strong-ID type from `tpt-erp-primitives` (section 5.1), as a git dependency until it is on
+  crates.io.
+- Currency is USD (`Money<Usd>`) in v1, matching the server's GL.
+
+### 4.5 Build tooling
+- `trunk` builds and serves the wasm app and `index.html`.
+- `cargo-deny` enforces licences and bans (section 15).
+- `just` wraps common commands. The recipes are in `justfile`; the README lists them. Chosen over
+  `Makefile` because it runs the same on Windows and Linux without a shell-specific syntax.
+
+---
+
+## 5. Architecture
+
+### 5.1 Module layout
+Status as of M0: the modules marked (M1) are not written yet. Layout amended by 5.6 (workspace).
+```
+Cargo.toml         workspace root and the app package (composition root)
+src/
+  lib.rs           crate root; the wasm entry point `start` calls app::mount
+  app.rs           this build's module list (`modules()`), route table and mount, from the core
+  config.rs        build-time constants generated by build.rs from tpt-app-erp.toml
+crates/
+  tpt-app-erp-core/src/
+    lib.rs
+    app.rs         shell (header, nav, role-gated links), Module trait, guards, route table,
+                   message loop, mount
+    config.rs      build-time config (TPT_API_URL, default /api); no secrets
+    api/
+      mod.rs       Transport trait, ApiClient (base URL, bearer, status mapping),
+                   UnconnectedTransport (until the browser transport lands in M1)
+      gl.rs        the GL calls in section 3.3, wire types, draft checks
+      error.rs     ApiError enum (section 5.3), user messages, retry rules
+    auth/
+      mod.rs       Session: token, subject, tenant, roles, expiry (decoded, not verified)
+      store.rs     SessionStore: memory-only (6.4)
+    ui/
+      mod.rs       alert banner and "not connected" state (table.rs, fields.rs are M1)
+    money.rs       parsing, formatting, and the balance check (pure functions, tested)
+  tpt-app-erp-gl/src/
+    lib.rs         GL module: nav, screens (frames: accounts, balance, journal; data is M1)
+```
+Tests: `src/**` and `crates/**` unit tests; `tests/screens.rs` drives the real route table on the
+host; `tests/modules.rs` proves a module written outside the core can add nav and screens.
+
+Dependency direction: modules depend on `tpt-app-erp-core` only. The core depends on nothing in
+the app. Screens depend on `api` and `ui`; `api` depends on nothing in the app except its own
+types; `money` depends on nothing. No screen calls `fetch` directly.
+
+### 5.6 Extension model (domain builds)
+A domain build is a composition of modules, compiled into one wasm bundle.
+- The core (`tpt-app-erp-core`) owns the shell, sessions, the API client, money, and shared UI.
+  The maintainer owns it. Its public enums and structs are `#[non_exhaustive]` before 1.0.
+- A module implements `Module`: an `id`, nav links (`NavLink`: label, path, `Access`), screens
+  (`Screen`: pattern, `Access`, view), and an optional `update` for its own messages.
+- `Access` is `SignedIn` or `Roles(&[..])`. The core applies the session and expiry guard and the
+  role check to every module screen and nav link. A module never re-implements the guard.
+- A module's messages travel as `Msg::Module(Rc<dyn Any>)`. The module downcasts its own type in
+  `update`. The core does not know the type. `Msg` needs only `Clone`, the one bound the pinned
+  AppFront requires.
+- Data loading: the `Module` trait does not expose the transport. Screens read AppFront
+  `Resource`s. The browser transport (M1) fills them with `Resource::load_async`, which takes any
+  spawn function, so the trait stays runtime-agnostic.
+- A build's module list lives in one place (`src/app.rs`, `modules()`). A user's domain repo has
+  the same shape: its own `modules()` and its own module crates, depending on the core by version.
+- Trust: modules are compiled in and run with the app's full privileges. The trust boundary is
+  whoever builds the bundle. No third-party code is loaded at run time (6.1). Every module still
+  calls the server through `ApiClient`, so tokens are sent only in the header (6.3).
+- Non-coder tailoring (`tpt-app-erp.toml`: branding, enabled modules, nav labels) is read at build
+  time. It is planned, not built.
+
+### 5.7 Domain catalogue
+The app ships 25 base domains as module crates named `tpt-app-erp-<id>`, each over a server vertical
+in `tpt-erp-rust`. A customer uses one as a template or writes their own. The designs live in
+`docs/domains/`: the index and common contracts in `README.md`, the shared UI pieces in
+`shared-kit.md`, and one doc per domain following `_template.md`.
+- Waves: 0 gl; 1 oms, pos, tms; 2 inv, ar, ap, proc; 3 wms, mes, qms, cmms; 4 crm, subs, fa, psa;
+  5 fsm, con, re, rent; 6 the niche set brew, scrap, aqua, marina, nurs.
+- A module is built only after its server routes exist. A domain whose vertical is only proposed
+  stays at its design doc.
+- A module depends on the core and, optionally, `tpt-app-erp-widgets`. It never depends on another
+  domain crate. Cross-domain links go by route path (shared kit K10).
+- Subledger postings to the ledger are made by the server verticals, not by this app. The app only
+  posts manual journal entries (gl).
+- Fees, rates, discounts and tax are customer-editable data (rate cards), evaluated on the server and
+  edited through one shared screen (docs/domains/rates.md, shared kit K15). A domain does not code its
+  own fee types. The app never saves a fee it computed itself.
+- Where a domain doc and the server code disagree, the code wins and the doc is corrected in the
+  same change (section 0.3).
+
+### 5.2 API client
+- One `ApiClient` holds the base URL and reads the token from `auth::Session` for each call.
+- Every call returns `Result<T, ApiError>`. Screens never see raw status codes.
+- The base URL comes from `config.rs`. Paths are relative (`/gl/accounts`) so the same build works
+  behind the proxy.
+- Request bodies are built with `serde` structs that mirror section 3.3 exactly. Amounts are
+  serialized from `Decimal` with `to_string()` at the minor-unit scale.
+
+### 5.3 Error model
+```
+enum ApiError {
+    Unauthorized,          // 401: clear the session, go to sign-in, keep the target route
+    Forbidden,             // 403: show "your role cannot do this"; never retry
+    NotFound,              // 404: account gone; refresh the list
+    BadRequest(String),    // 400: show the server's message
+    Invalid(String),       // 422: show the server's rule message next to the form
+    PeriodClosed(String),  // 409: show "period closed"; ask for another period
+    Internal,              // 500: fixed text "internal error"; offer retry
+    Network,               // fetch failed or server unreachable; offer retry
+    Decode(String),        // 2xx body was not the JSON the client expects
+    Unexpected(u16),       // any other status, kept for diagnostics
+}
+```
+`Network` and `Internal` are the only retryable errors. Retries are manual, with a button, never
+automatic (no retry storms against a ledger).
+
+### 5.4 State
+- Server state (accounts, balances) lives in `Resource`s. Each screen owns its resources.
+- The session lives in one `Store`, read by the shell and the API client.
+- Form state is local to the form. Nothing about an in-progress journal entry is stored globally.
+- After a successful post, the app invalidates balance resources. It does not patch them locally.
+  The server is the only source of balances.
+
+### 5.5 Routing
+| Route                    | Screen                    | Requires            |
+|--------------------------|---------------------------|---------------------|
+| `/signin`                | token sign-in             | none                |
+| `/gl`                    | chart of accounts         | session             |
+| `/gl/accounts/:id`       | account balance           | session             |
+| `/gl/journal/new`        | post journal entry        | role accountant or admin |
+| anything else            | not-found view            | none                |
+
+Route guards read the session. An authenticated viewer who opens `/gl/journal/new` sees a
+"not allowed" view, not a form that would fail.
+
+---
+
+## 6. Authentication and security
+
+### 6.1 Threat model summary
+- Assets: ledger integrity, tenant data, session tokens.
+- Trust boundary: the browser is untrusted. The server is trusted for enforcement.
+- Main threats: XSS stealing the token; CSRF posting entries; a viewer posting; a replayed or
+  expired token; a malicious cross-origin page reading responses.
+- Mitigations are listed per topic below. Section 15 covers supply chain.
+
+### 6.2 Sign-in
+- v1 (M1): a development sign-in screen where the user pastes a JWT. Used with tokens from
+  `tpt token mint --tenant <t> --roles <r> --secret <s>`. Labelled "development only" in the UI and
+  disabled in production builds by a build flag.
+- M2: OpenID Connect authorization-code flow with PKCE against `TPT_OIDC_ISSUER`. The erp-server
+  verifies RS256 and ES256 tokens through OIDC discovery and a refreshed JWKS (per the framework's
+  todo). The app needs the issuer's discovery URL, the client ID and a redirect URI. TO CONFIRM the
+  issuer and client registration model with the operator.
+
+### 6.3 Token handling
+- The token is sent only in the `Authorization` header. Never in a URL, query string or log line.
+- Storage: memory by default. Persisting to `sessionStorage` is allowed only if decided in 6.4.
+  Never `localStorage`, because it outlives the tab and widens XSS impact.
+- The app decodes the token payload for display (`sub`, `tenant`, `roles`, `exp`). Decoding is not
+  verification. The app never trusts decoded roles for security; it uses them only to hide controls.
+- Expiry: when `exp` is in the past, the app signs out before making a call. A 401 also signs out.
+
+### 6.4 Open decision: token persistence
+Keeping the token in memory means a page reload signs the user out. Persisting in `sessionStorage`
+is convenient but readable by any script on the page. Default for v1: memory only. Decision needed
+from the owner before M1 ships.
+
+### 6.5 XSS and content
+- AppFront renders text as text, not HTML. Account names and memos come from the server and are
+  displayed as text. No `innerHTML` path in application code.
+- A Content Security Policy is set by the static host. The policy is generated from the deployed
+  bundle by `scripts/csp-header.sh`: `default-src 'self'`; `script-src 'self' 'wasm-unsafe-eval'
+  'sha256-<loader>'`; `connect-src 'self'`. The loader is the inline module script `trunk` writes into
+  `index.html`. Its hash changes with each build. `'wasm-unsafe-eval'` lets the browser compile the
+  wasm module. The `default-src 'self'; connect-src 'self'` line alone blocks both, so it is not
+  enough. Operator steps are in `docs/deploy.md`. Not yet checked in a browser.
+
+### 6.6 CSRF
+Requests carry a bearer token in a header, not a cookie. Browsers do not attach it automatically, so
+cross-site request forgery does not apply to these calls. The app must never add cookie-based
+authentication without adding CSRF protection first.
+
+### 6.7 Tenancy
+- The tenant comes from the verified `tenant` claim. The app never sends a tenant header or
+  parameter. Tenant selection is whatever the token says.
+- The UI shows the tenant in the header so the user can see which ledger they are working in.
+- Cross-tenant data cannot appear in one response because the server routes each request to that
+  tenant's state.
+
+### 6.8 Logging
+- The app logs nothing that contains a token, an amount with an account, or a memo. Errors shown to
+  the user use the server's message text, never a raw response body.
+
+---
+
+## 7. Data correctness
+
+- Amounts: `Decimal`. Parsed from user input with a decimal-only field that rejects letters,
+  exponents and more decimal places than the currency allows. A value that fails parsing blocks
+  submit.
+- Balance check on the journal form: the sum of debit legs must equal the sum of credit legs,
+  computed with `Decimal` in the app. The check is advisory. The server repeats it and is the
+  authority.
+- Each entry needs at least two legs; the form starts with two and cannot submit fewer.
+- Every leg amount must be positive. Negative numbers are rejected in the field, not sent.
+- Period: a non-empty text value. The app does not validate format beyond non-empty, because the
+  server defines valid periods (decided, 16.2).
+- Idempotency: a double click on "post" must not post twice. The submit button is disabled while the
+  request is in flight, and the form ignores further submits until it resolves. The server has no
+  idempotency key today (section 10), so this guard is the only protection.
+- Display: amounts show two decimal places (USD minor unit), grouped thousands, and a sign only for
+  the balance column. The stored value is never rounded by the display layer.
+- Reading a balance after a post: refresh from the server. Never compute a new balance locally.
+
+---
+
+## 8. UX specification (v1)
+
+### 8.1 Screens
+1. Sign-in: token field, "development only" label, submit. Error banner for an invalid token.
+2. Chart of accounts: sortable table of code, name and type. Row click opens the balance panel.
+   Empty state: "No accounts for this tenant". Loading state: a skeleton table.
+3. Account balance: debits, credits, balance, and the account code. Refresh button.
+4. Post journal entry: period, memo, and a list of legs (account picker, side, amount). A live
+   line below the legs shows the debit total, credit total, and "balanced" or "out by X".
+   Submit is disabled while unbalanced, while a request is in flight, or with fewer than two legs.
+5. Not allowed: shown when the role does not permit the screen. Explains the required role.
+6. Error states: a banner for network failure, server error, closed period and validation failure.
+
+### 8.2 Flows
+- Happy path post: open journal, enter period, two legs that balance, submit, see the success
+  message with the new transaction ID, then the balances refresh.
+- Unbalanced: submit stays disabled; the line shows the difference.
+- Period closed: 409 shows a banner naming the period; the form keeps its values.
+- Forbidden: a viewer is routed to "Not allowed" before the form appears.
+
+### 8.3 Accessibility
+- Target: WCAG 2.2 AA. Every control has a label. Errors are announced (`role="alert"`) and tied to
+  their field.
+- Keyboard: every action reachable by Tab. The legs list supports adding and removing a leg with
+  keys.
+- Colour is never the only signal for "balanced" vs "out by X". The text carries the meaning.
+- AppFront's accessibility check (cookbook section 9) runs in tests for each screen.
+
+### 8.4 Formatting and locale
+- v1: en-US formatting only. Decimal separator `.`, thousands `,`.
+- Dates: none displayed in v1 except the period string, which is shown as received.
+
+### 8.5 Responsive behaviour
+- Usable at 360 px wide. The legs list stacks each leg's fields vertically below that width.
+- The table scrolls horizontally rather than hiding columns.
+
+---
+
+## 9. Functional requirements by milestone
+
+Each milestone ends with its acceptance criteria. A milestone is done only when every criterion
+passes in CI or in the recorded manual check.
+
+### M0: scaffold and CI
+- Repo has LICENSE-MIT and LICENSE-APACHE, README, CHANGELOG, `deny.toml`, `rust-toolchain.toml`,
+  this spec, and `.gitignore`.
+- CI runs fmt, clippy with `-D warnings`, `cargo test`, `cargo deny check`, and `trunk build
+  --release`.
+- Acceptance: a green CI run on a clean clone; the app builds and shows the sign-in screen.
+
+### M1: sign-in and GL (v1 target)
+- UC1 to UC5 implemented against `erp-server` in development (section 3.2 proxy).
+- Acceptance:
+  - Sign-in with an `accountant` token lists accounts; with a `viewer` token it lists accounts but
+    hides the journal route.
+  - Posting a balanced entry returns 201 and the balance panel shows the new figures.
+  - Unbalanced input cannot be submitted.
+  - A closed period shows the 409 banner.
+  - An expired token returns to sign-in without a stack trace.
+  - Unit tests cover `money.rs` (parsing, balance check, formatting) with exact-decimal cases.
+  - Harness tests cover each screen's states (loading, empty, error, forbidden).
+
+### M2: OIDC sign-in
+- Authorization-code flow with PKCE against `TPT_OIDC_ISSUER` (section 6.2).
+- Acceptance: a user signs in through the issuer; the app holds a token; sign-out clears it; a
+  forged redirect state is rejected.
+
+### M3: domain waves 1 to 6
+- Each domain in section 5.7 is a separate change: its design doc (docs/domains/<id>.md) is the spec
+  section, and it is built only when its server routes exist. Order is by wave (5.7).
+- Wave 1 covers the mounted verticals: OMS (catalog and orders), POS (sale) and TMS (dispatch score),
+  as the server exposes them. The TMS dispatch route answers 503 until the server loads a dispatch
+  plugin. The app shows "dispatch unavailable on this server", not an error.
+- Acceptance per domain: its section 10 criteria pass, including a contract test against a real
+  `erp-server`, and the accessibility check for each screen.
+
+### M4: WMS and MES
+- Part of wave 3. Blocked until those verticals gain HTTP routes on the server (A7). Not scheduled
+  before that.
+
+### M5: administration
+- Event view for `admin` role: embeds or links `/admin/events`. The server's event bus is not
+  tenant-isolated, so the app must label the view as cross-tenant.
+
+---
+
+## 10. Asks of the framework (tracked in tpt-erp-rust)
+
+Each ask is filed as an issue in `tpt-erp-rust` before the app depends on it. The app works around
+an ask only with a note in this spec explaining the workaround.
+
+| # | Ask                                                       | Why                                                   | Workaround until done            |
+|---|-----------------------------------------------------------|-------------------------------------------------------|----------------------------------|
+| A1 | CORS layer on erp-server, allow-list configured          | Browser apps on another origin                        | Same-origin proxy (3.2)          |
+| A2 | Journal listing endpoint (`GET /gl/journal`)             | Users cannot see what was posted                      | None; post confirmation only     |
+| A3 | Trial balance endpoint (`GET /gl/trial-balance`)         | Accountant's core check                               | Sum balances client-side (advisory, not authoritative) |
+| A4 | Idempotency key on `POST /gl/journal`                    | Retries after a network failure could double-post     | Disable submit in flight (7)     |
+| A5 | Auth configuration discovery (issuer, client ID)         | Needed for OIDC sign-in (6.2)                         | Configure at build time          |
+| A6 | Period listing and status endpoint                       | UI cannot show which periods are open                 | Free-text period field           |
+| A7 | HTTP routes for WMS and MES                              | Unblocks wms and mes (wave 3)                         | Not applicable                   |
+| A8 | OpenAPI document for the hand-written GL routes          | A typed client cannot be generated for GL              | Hand-written client (5.2)        |
+| A9 | Persistent storage for tenant state                      | In-memory state is lost on restart                     | None; the app tolerates resets   |
+| A10 | JSON `{"error"}` bodies and role checks on OMS, POS, TMS routes | Plain-text 500s and no role gate (3.4)          | Map to `Internal`; server decides |
+| A11 to A29 | One new server vertical per domain: inv, ar, ap, proc, qms, cmms, crm, subs, fa, psa, fsm, con, re, rent, brew, scrap, aqua, marina, nurs (in that order) | Domains in 5.7 | Design doc only; no module |
+| A30 | TMS fleet routes: vehicles, drivers, trips, hours          | Only dispatch score is exposed                         | Score screen only                |
+| A31 | OMS returns, order transitions, backorder fulfilment      | Engine exists, no HTTP route                           | Orders and checkout only         |
+| A32 | POS returns, exchange, drawer, loyalty; whole-cent amounts | No cents in sales (3.4); engine paths unreachable      | Whole-unit register only         |
+| A33 | GL reporting and period-close routes                      | Engine exists, no HTTP route                           | Balances and posting only        |
+| A34 | Customer-editable rate cards: fees, rates, discounts, tax as versioned data, evaluated on the server (docs/domains/rates.md) | Rates change only by compiling a plugin (3.4) | Rates fixed in server code or plugin |
+
+---
+
+## 11. Testing strategy
+
+- Unit tests (`cargo test`, host target): `money.rs` exact-decimal parsing, formatting, balance
+  check, and boundary cases (zero, very large, 2 vs 3 decimal places). Pure functions only.
+- Component tests with AppFront's `Harness`: one suite per screen covering loading, empty, error,
+  and forbidden states, plus the form's disabled-submit rules. No browser needed.
+- Accessibility: AppFront's accessibility check run for each screen (cookbook section 9).
+- Browser parity (wasm): AppFront's wasm parity test pattern, one smoke test per screen, run in
+  CI with a headless browser.
+- End to end against a real `erp-server`: start `erp-server` with `TPT_JWT_SECRET` (32+ bytes),
+  mint an `accountant` and a `viewer` token, then run the M1 acceptance flow through the proxy.
+  Runs nightly, not on every PR, because it needs the server build.
+- Contract test: a script that calls each endpoint in section 3.3 with a known token and asserts
+  the status code and the response field names. Catches drift between this repo and the server.
+
+---
+
+## 12. Build, release and deployment
+
+- Build: `trunk build --release` produces static files in `dist/`.
+- Hosting: any static host behind a reverse proxy that forwards the API path to `erp-server`.
+  Same origin. TLS terminated at the proxy.
+- Configuration: `TPT_API_URL` at build time. No runtime secrets in the static bundle.
+- Release: semantic versioning. A tagged release publishes a `dist.tar.gz` artifact. Publishing to
+  crates.io is not planned for the app.
+- Docker: a single image is not required for v1. The static bundle is served by the proxy from
+  `docker-compose` alongside `erp-server` (TO CONFIRM compose file location, in the framework repo).
+
+---
+
+## 13. Performance budgets
+
+All figures below are proposed targets, not measurements. They become requirements only after the
+first release build is measured.
+
+- Wasm bundle (gzipped): proposed limit 1.5 MB for v1. Measured on each release build with
+  `scripts/wasm-size.sh` (`gzip -9 -n`); a regression above 10% against `scripts/wasm-size-baseline.txt`
+  fails CI. The baseline is measured on the dev machine and should be re-recorded from the first CI
+  bundle.
+- Time to interactive on a mid-range laptop over a 10 Mbit connection: under 2 seconds.
+- Chart of accounts and balances: virtual scrolling on the account table once it exceeds 200 rows
+  (AppFront's `virtual_scroll`).
+- Server calls: each screen makes at most one call per visible resource on open. No polling.
+
+---
+
+## 14. Observability
+
+- Client errors: the app records `ApiError` variants in a small in-memory ring, shown in a
+  "diagnostics" panel. No remote error reporting in v1, to avoid sending ledger data to a third party.
+- Request correlation: none in v1. TO CONFIRM whether erp-server echoes a request ID; add a
+  correlation header only if it does.
+- Server metrics and tracing belong to the framework's observability crate, not this app.
+
+---
+
+## 15. Supply chain and security checks
+
+### 15.1 Licences
+- The app is dual-licensed MIT OR Apache-2.0, the same as the framework.
+- Dependencies must be permissive. The allow-list in `deny.toml` is: MIT, BSD-2-Clause,
+  BSD-3-Clause, ISC, Unicode-3.0, Zlib, MPL-2.0, CC0-1.0, BSL-1.0. Plain `Apache-2.0` and
+  `Apache-2.0 WITH LLVM-exception` are deliberately absent (see 15.3).
+
+### 15.2 cargo-deny
+- Runs in CI on every change: licences, bans, advisories, sources.
+- Sources: crates.io only, plus the one git source allowed in `deny.toml`
+  (`allow-git`: tpt-appfront).
+
+### 15.3 Apache-only ban (project policy)
+- No crate whose only licence is Apache-2.0 may be a dependency. Dual-licensed crates such as
+  `MIT OR Apache-2.0` are allowed, because their MIT option satisfies the allow-list.
+- Enforced by the licence allow-list in `deny.toml`, which omits plain `Apache-2.0`. A new
+  Apache-only dependency makes `cargo deny check` fail. No name-based bans are needed.
+- Rationale: an owner requirement that no dependency be Apache-only.
+
+### 15.4 Audit and SBOM
+- `cargo audit` in CI (`audit` job). A CycloneDX SBOM (`cargo cyclonedx`) is produced on each
+  version tag by the `release` job, with `dist.tar.gz`. `just sbom` makes the same SBOM locally.
+
+### 15.5 Pinning
+- `Cargo.lock` is committed. AppFront is pinned to an exact version or commit.
+
+---
+
+## 16. Roadmap, risks and open questions
+
+### 16.1 Risks
+| Risk                                          | Impact                         | Mitigation                                     |
+|-----------------------------------------------|--------------------------------|-----------------------------------------------|
+| AppFront is pre-1.0                           | Breaking changes               | Exact pin; upgrade deliberately with tests     |
+| Server contract drifts from this app          | Broken screens                 | Contract test (11); compatibility matrix (3.5) |
+| No CORS, no login endpoint                     | App cannot be used at all       | Proxy (3.2); development sign-in; A1 and A5     |
+| Token in browser memory                       | Lost on reload                  | Decision in 6.4; OIDC in M2                    |
+| Money arithmetic in two places                | Mismatched totals              | Server is authoritative; app check is advisory |
+| Single-tenant demo data in memory             | Data loss on restart           | Tolerated for v1; A9 tracks persistence         |
+| AppFront has no crates.io release yet         | Build depends on a git source  | Pin by commit; track its release workflow       |
+
+### 16.2 Decisions (owner delegated the recommendations)
+1. Token persistence: memory only (6.4). Decided.
+2. OIDC: issuer and client registration are configured at deployment (M2). Not blocking M0 or M1.
+3. Period format: free text; the server defines valid periods (7). Decided.
+4. Currency: USD with two decimal places for v1 (4.4). Decided.
+
+### 16.3 Milestone order
+M0, then M1, then M2. M3 and M5 after M2. M4 waits on A7.
+
+---
+
+## Appendix A. Endpoint reference (quick view)
+
+```
+GET  /health                              no auth       200
+GET  /gl/accounts                         accountant|viewer|admin
+GET  /gl/accounts/{id}/balance            accountant|viewer|admin
+POST /gl/journal                          accountant|admin
+GET  /admin/events                        admin (cross-tenant; not used in v1)
+```
+
+## Appendix B. Glossary
+
+- Account: a ledger account with a code, name and kind (asset, liability, and so on).
+- Balance (signed): the account balance on its normal side.
+- Debit and credit: the two sides of a ledger leg. A balanced entry has equal totals.
+- Leg: one line of a journal entry.
+- Period: an accounting period identifier. Closed or locked periods refuse postings.
+- Tenant: one customer's isolated ledger on the server, selected by the token's `tenant` claim.
+- Principal: the authenticated identity the server builds from a verified token.
+- Minor unit: the smallest currency unit that may appear in an amount (cents for USD).

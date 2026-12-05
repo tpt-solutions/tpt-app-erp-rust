@@ -1,0 +1,40 @@
+# cargo-deny policy for tpt-app-erp-rust. Run with: cargo deny check
+#
+# Apache-only dependencies are rejected by the licence allow-list below. Plain "Apache-2.0"
+# and "Apache-2.0 WITH LLVM-exception" are deliberately absent. A dual-licensed crate such as
+# "MIT OR Apache-2.0" still passes, because its MIT option is allowed.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every advisory is an error by default. Add an ignore only with a reason and an expiry date.
+ignore = []
+
+[licenses]
+allow = [
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "MPL-2.0",
+    "CC0-1.0",
+    "BSL-1.0",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Workspace path dependencies have no version; exempt them from the wildcard check.
+allow-wildcard-paths = true
+# Named bans are not used. The licence allow-list above is the Apache-only control.
+deny = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# The framework, pinned by revision in Cargo.toml. Nothing else from git.
+allow-git = ["https://github.com/tpt-solutions/tpt-appfront"]

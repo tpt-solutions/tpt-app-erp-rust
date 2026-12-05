@@ -1,0 +1,24 @@
+[package]
+name = "tpt-app-erp-core"
+description = "Core shell for TPT App ERP: sessions, the erp-server client, exact money, and the module contract."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+tpt-appfront = { workspace = true, features = ["dom"] }
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+web-sys.workspace = true
+
+[dev-dependencies]
+tpt-appfront = { workspace = true, features = ["dom", "test"] }

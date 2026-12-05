@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+# Read-only by default. Only the release job can write to the repository.
+permissions:
+  contents: read
+
+jobs:
+  # rust-toolchain.toml pins the compiler; rustup installs it on first cargo call.
+  # Includes tests/docs.rs, which checks the design docs in docs/.
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --workspace --all-targets
+
+  # Licences, bans, sources and advisories. The all-features graph is set in deny.toml.
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Licences, bans, advisories, sources
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check
+
+  # RustSec advisories against Cargo.lock (spec 15.4).
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: Advisories
+        run: cargo audit
+
+  wasm-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - name: Release bundle
+        run: trunk build --release
+      - name: Bundle size gate (fails above +10% of baseline, spec 13)
+        run: bash scripts/wasm-size.sh dist
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  # Runs only for a version tag. Publishes the bundle and an SBOM to a GitHub release (spec 12, 15.4).
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint-and-test, deny, audit, wasm-build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - name: Install cargo-cyclonedx
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-cyclonedx
+      - name: Release bundle
+        run: trunk build --release
+      - name: Gate bundle size
+        run: bash scripts/wasm-size.sh dist
+      - name: Package bundle
+        run: tar -czf dist.tar.gz -C dist .
+      - name: CycloneDX SBOM
+        run: |
+          cargo cyclonedx --format json
+          mkdir -p sbom
+          find . -name '*.cdx.json' -not -path './target/*' -not -path './sbom/*' -exec mv {} sbom/ \;
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist.tar.gz
+            sbom/*.cdx.json

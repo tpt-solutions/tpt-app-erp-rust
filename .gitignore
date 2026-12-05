@@ -1,0 +1,16 @@
+# Build output
+/target
+/dist
+# Generated SBOM (just sbom, release job)
+/sbom
+*.cdx.json
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local environment. Never commit tokens or secrets.
+.env
+.env.local

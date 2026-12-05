@@ -1,0 +1,5 @@
+[toolchain]
+# Same pin as tpt-erp-rust. AppFront needs 1.92 or newer.
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]

@@ -1,0 +1,16 @@
+# Build-time configuration for this build (spec 5.1, 9). Read by build.rs; changes take effect on
+# the next build. Holds no secrets: everything here ends up in the public bundle.
+
+# Shown as the browser tab title.
+app_name = "TPT ERP"
+
+# Heading shown in the header of every screen.
+header_text = "TPT ERP"
+
+# Modules compiled into this build, in nav order. Known ids: "gl". Unknown ids fail the build.
+enabled_modules = ["gl"]
+
+# Overrides for header nav labels, keyed by route path. A path that no module links to is ignored.
+[nav_labels]
+"/gl" = "Chart of accounts"
+"/gl/journal/new" = "Post journal entry"

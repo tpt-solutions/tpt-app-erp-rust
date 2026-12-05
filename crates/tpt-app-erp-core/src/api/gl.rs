@@ -1,0 +1,355 @@
+//! The three general-ledger calls the app makes (spec section 3.3). Field names and shapes come
+//! from `examples/gl/src/http.rs` in tpt-erp-rust. Change them only together with that file.
+
+use serde::{Deserialize, Serialize};
+
+use super::{ApiClient, ApiError, Method, Transport};
+use crate::money::{self, BalanceCheck, MoneyError};
+
+/// One account in the chart of accounts.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct Account {
+    pub id: String,
+    pub code: String,
+    pub name: String,
+    /// The server's account kind, such as `asset` or `expense`. Shown as received.
+    #[serde(rename = "type")]
+    pub kind: String,
+}
+
+#[derive(Deserialize)]
+struct AccountsEnvelope {
+    accounts: Vec<Account>,
+}
+
+/// One account's totals. Amounts are decimal strings in the reporting currency.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct Balance {
+    pub id: String,
+    pub code: String,
+    pub debits: String,
+    pub credits: String,
+    /// Signed on the account's normal side. Shown as received.
+    pub balance: String,
+    /// The server's per-account counter. Opaque to the app.
+    pub version: serde_json::Value,
+}
+
+/// Which side of the ledger a leg sits on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+#[non_exhaustive]
+pub enum Side {
+    Debit,
+    Credit,
+}
+
+/// One leg of a journal entry, as sent to the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct Leg {
+    pub account: String,
+    pub side: Side,
+    /// A positive decimal string at minor-unit scale, for example `"100.00"`.
+    pub amount: String,
+}
+
+/// A journal entry to post. Serialises to the body `POST /gl/journal` expects.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct PostRequest {
+    pub period: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub memo: String,
+    pub entries: Vec<Leg>,
+}
+
+/// The server's answer to a successful post.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct Posted {
+    pub transaction_id: String,
+}
+
+/// A problem found before sending. These mirror the server's rules so the form can explain them
+/// first. The server still decides.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DraftError {
+    /// The period is blank.
+    NoPeriod,
+    /// Fewer than two legs.
+    TooFewLegs,
+    /// A leg has no account chosen.
+    MissingAccount { leg: usize },
+    /// A leg amount does not parse, or breaks the minor-unit rule.
+    BadAmount { leg: usize, reason: MoneyError },
+    /// Debits and credits differ.
+    Unbalanced { difference: String },
+}
+
+/// Check a draft entry against the rules the server applies. Returns the first problem found.
+pub fn check_draft(request: &PostRequest) -> Result<BalanceCheck, DraftError> {
+    if request.period.trim().is_empty() {
+        return Err(DraftError::NoPeriod);
+    }
+    if request.entries.len() < 2 {
+        return Err(DraftError::TooFewLegs);
+    }
+    let mut debits = Vec::new();
+    let mut credits = Vec::new();
+    for (leg_index, leg) in request.entries.iter().enumerate() {
+        if leg.account.trim().is_empty() {
+            return Err(DraftError::MissingAccount { leg: leg_index });
+        }
+        let amount = money::parse_amount(&leg.amount).map_err(|reason| DraftError::BadAmount {
+            leg: leg_index,
+            reason,
+        })?;
+        match leg.side {
+            Side::Debit => debits.push(amount),
+            Side::Credit => credits.push(amount),
+        }
+    }
+    let check = BalanceCheck::of(&debits, &credits);
+    if check.is_balanced() {
+        Ok(check)
+    } else {
+        Err(DraftError::Unbalanced {
+            difference: money::format_amount(check.difference()),
+        })
+    }
+}
+
+fn parse<T: serde::de::DeserializeOwned>(body: &str) -> Result<T, ApiError> {
+    serde_json::from_str(body).map_err(|e| ApiError::Decode(e.to_string()))
+}
+
+/// `GET /gl/accounts`: the chart of accounts for the token's tenant.
+pub fn list_accounts<T: Transport>(
+    client: &ApiClient<T>,
+    token: &str,
+) -> Result<Vec<Account>, ApiError> {
+    let body = client.call(Method::Get, "/gl/accounts", Some(token), None)?;
+    parse::<AccountsEnvelope>(&body).map(|e| e.accounts)
+}
+
+/// `GET /gl/accounts/{id}/balance`.
+pub fn account_balance<T: Transport>(
+    client: &ApiClient<T>,
+    token: &str,
+    account_id: &str,
+) -> Result<Balance, ApiError> {
+    let path = format!("/gl/accounts/{account_id}/balance");
+    let body = client.call(Method::Get, &path, Some(token), None)?;
+    parse(&body)
+}
+
+/// `POST /gl/journal`. Runs [`check_draft`] first, so an unbalanced entry is never sent.
+pub fn post_journal<T: Transport>(
+    client: &ApiClient<T>,
+    token: &str,
+    request: &PostRequest,
+) -> Result<Posted, ApiError> {
+    if let Err(problem) = check_draft(request) {
+        return Err(ApiError::Invalid(describe(&problem)));
+    }
+    let payload = serde_json::to_string(request).map_err(|e| ApiError::Decode(e.to_string()))?;
+    let body = client.call(Method::Post, "/gl/journal", Some(token), Some(payload))?;
+    parse(&body)
+}
+
+fn describe(problem: &DraftError) -> String {
+    match problem {
+        DraftError::NoPeriod => "Enter a period.".into(),
+        DraftError::TooFewLegs => "An entry needs at least two legs.".into(),
+        DraftError::MissingAccount { leg } => format!("Choose an account for leg {}.", leg + 1),
+        DraftError::BadAmount { leg, reason } => format!("Leg {}: {reason}.", leg + 1),
+        DraftError::Unbalanced { difference } => {
+            format!("Debits and credits differ by {difference}.")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+
+    use super::*;
+    use crate::api::{Request, Response};
+
+    /// A transport that returns a canned response and records what it was asked to send.
+    struct Canned {
+        status: u16,
+        body: String,
+        seen: RefCell<Vec<Request>>,
+    }
+
+    impl Canned {
+        fn new(status: u16, body: &str) -> Self {
+            Self {
+                status,
+                body: body.to_string(),
+                seen: RefCell::new(Vec::new()),
+            }
+        }
+    }
+
+    impl Transport for Canned {
+        fn send(&self, request: Request) -> Result<Response, ApiError> {
+            self.seen.borrow_mut().push(request);
+            Ok(Response {
+                status: self.status,
+                body: self.body.clone(),
+            })
+        }
+    }
+
+    fn client(transport: Canned) -> ApiClient<Canned> {
+        ApiClient::new("/api", transport)
+    }
+
+    fn leg(account: &str, side: Side, amount: &str) -> Leg {
+        Leg {
+            account: account.into(),
+            side,
+            amount: amount.into(),
+        }
+    }
+
+    fn balanced_entry() -> PostRequest {
+        PostRequest {
+            period: "2026-12".into(),
+            memo: String::new(),
+            entries: vec![
+                leg("1111", Side::Debit, "100.00"),
+                leg("2222", Side::Credit, "100.00"),
+            ],
+        }
+    }
+
+    #[test]
+    fn list_accounts_sends_bearer_and_parses_the_envelope() {
+        let transport = Canned::new(
+            200,
+            r#"{"accounts":[{"id":"a1","code":"1000","name":"Cash","type":"asset"}]}"#,
+        );
+        let api = client(transport);
+        let accounts = list_accounts(&api, "tok").unwrap();
+        assert_eq!(accounts[0].code, "1000");
+        assert_eq!(accounts[0].kind, "asset");
+        let sent = api.transport.seen.borrow();
+        assert_eq!(sent[0].path, "/api/gl/accounts");
+        assert_eq!(sent[0].bearer.as_deref(), Some("tok"));
+        assert_eq!(sent[0].method, Method::Get);
+    }
+
+    #[test]
+    fn balance_path_includes_the_account_id() {
+        let transport = Canned::new(
+            200,
+            r#"{"id":"a1","code":"1000","debits":"5.00","credits":"0","balance":"5.00","version":3}"#,
+        );
+        let api = client(transport);
+        let balance = account_balance(&api, "tok", "a1").unwrap();
+        assert_eq!(balance.balance, "5.00");
+        assert_eq!(
+            api.transport.seen.borrow()[0].path,
+            "/api/gl/accounts/a1/balance"
+        );
+    }
+
+    #[test]
+    fn post_serialises_the_exact_wire_shape() {
+        let transport = Canned::new(201, r#"{"transaction_id":"t-9"}"#);
+        let api = client(transport);
+        let posted = post_journal(&api, "tok", &balanced_entry()).unwrap();
+        assert_eq!(posted.transaction_id, "t-9");
+        let sent = api.transport.seen.borrow();
+        let body: serde_json::Value =
+            serde_json::from_str(sent[0].body.as_deref().unwrap()).unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "period": "2026-12",
+                "entries": [
+                    {"account": "1111", "side": "debit", "amount": "100.00"},
+                    {"account": "2222", "side": "credit", "amount": "100.00"}
+                ]
+            }),
+            "empty memo is omitted; amounts stay strings"
+        );
+    }
+
+    #[test]
+    fn unbalanced_entry_is_never_sent() {
+        let transport = Canned::new(201, "{}");
+        let api = client(transport);
+        let mut entry = balanced_entry();
+        entry.entries[1].amount = "99.99".into();
+        let err = post_journal(&api, "tok", &entry).unwrap_err();
+        assert!(matches!(err, ApiError::Invalid(ref m) if m.contains("0.01")));
+        assert!(api.transport.seen.borrow().is_empty());
+    }
+
+    #[test]
+    fn server_rejection_maps_through_the_error_model() {
+        let transport = Canned::new(409, r#"{"error":"period 2026-12 is closed or locked"}"#);
+        let api = client(transport);
+        let err = post_journal(&api, "tok", &balanced_entry()).unwrap_err();
+        assert_eq!(
+            err,
+            ApiError::PeriodClosed("period 2026-12 is closed or locked".into())
+        );
+    }
+
+    #[test]
+    fn forbidden_viewer_gets_forbidden_not_a_fake_success() {
+        let transport = Canned::new(403, r#"{"error":"forbidden"}"#);
+        let api = client(transport);
+        assert_eq!(
+            post_journal(&api, "tok", &balanced_entry()),
+            Err(ApiError::Forbidden)
+        );
+    }
+
+    #[test]
+    fn check_draft_names_the_first_problem() {
+        let mut blank = balanced_entry();
+        blank.period = "  ".into();
+        assert_eq!(check_draft(&blank), Err(DraftError::NoPeriod));
+
+        let mut one_leg = balanced_entry();
+        one_leg.entries.truncate(1);
+        assert_eq!(check_draft(&one_leg), Err(DraftError::TooFewLegs));
+
+        let mut no_account = balanced_entry();
+        no_account.entries[0].account = String::new();
+        assert_eq!(
+            check_draft(&no_account),
+            Err(DraftError::MissingAccount { leg: 0 })
+        );
+
+        let mut bad = balanced_entry();
+        bad.entries[1].amount = "abc".into();
+        assert_eq!(
+            check_draft(&bad),
+            Err(DraftError::BadAmount {
+                leg: 1,
+                reason: MoneyError::NotDecimal
+            })
+        );
+    }
+
+    #[test]
+    fn undecodable_success_body_is_a_decode_error() {
+        let transport = Canned::new(200, "<html>proxy error</html>");
+        let api = client(transport);
+        assert!(matches!(
+            list_accounts(&api, "tok"),
+            Err(ApiError::Decode(_))
+        ));
+    }
+}
