@@ -1,6 +1,6 @@
 # A31: OMS returns, order transitions and backorder fulfilment routes
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in 2211ff1 (partial: receive and refund are not routed); not filed
 Source: the server section of [oms.md](../domains/oms.md). The routes below are copied from there.
 
 ## Problem

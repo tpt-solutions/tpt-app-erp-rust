@@ -28,10 +28,10 @@ Role names VERIFIED: `examples/gl/src/http.rs:33` (`POSTING_ROLES`), `:124` and 
 | GET | /gl/accounts/{id}/balance | accountant, viewer, admin | 200 `{id,code,debits,credits,balance,version}` | 401, 403, 404 | VERIFIED `http.rs:57`, `:146` |
 | POST | /gl/journal | accountant, admin | 201 `{"transaction_id"}` | 400, 401, 403, 409, 422 | VERIFIED `http.rs:58`, `:192` |
 | GET | /gl/periods | read roles | 200 `{"periods":[{id,name,status}]}` | 401, 403 | PROPOSED A6, A33 |
-| POST | /gl/periods/{id}/transition | per table above | 200 period | 403, 404, 409, 422 | PROPOSED A33 |
-| GET | /gl/reports/trial-balance | read roles | 200 `{period, rows:[{account, debits, credits}]}` | 401, 403 | PROPOSED A3, A33; engine exists `reporting.rs:89` |
-| GET | /gl/reports/income-statement | read roles | 200 | 401, 403 | PROPOSED A33; engine `reporting.rs:120` |
-| GET | /gl/reports/balance-sheet | read roles | 200 | 401, 403 | PROPOSED A33; engine `reporting.rs:161` |
+| POST | /gl/periods/{id}/transition | accountant, admin | 200 `{name,status}` | 401, 403, 404, 409, 422 | VERIFIED A33 (tpt-erp-rust 1fc83f5, `http.rs` `transition_period`) |
+| GET | /gl/reports/trial-balance | read roles | 200 `{balanced, total_debits, total_credits, rows}` | 401, 403 | VERIFIED A3, A33 (3ac79bd) |
+| GET | /gl/reports/income-statement | read roles | 200 | 401, 403 | VERIFIED A33 (3ac79bd) |
+| GET | /gl/reports/balance-sheet | read roles | 200 | 401, 403 | VERIFIED A33 (3ac79bd) |
 | GET | /gl/journal | read roles | 200 page of transactions | 401, 403 | PROPOSED A2 |
 
 Journal body (VERIFIED `http.rs`, `PostRequest`): `{"period":"2026-12","memo":"","entries":[{"account":"<uuid>","side":"debit|credit","amount":"100.00"}]}`.

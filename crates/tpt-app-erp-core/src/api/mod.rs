@@ -1,13 +1,21 @@
 //! Thin client for erp-server. Every call returns `Result<_, ApiError>`.
 //!
-//! The network is behind [`Transport`]. Tests use a fake. The browser transport (`fetch`) is not
-//! written yet; it lands with milestone M1 (spec section 5.2). Until then [`UnconnectedTransport`]
-//! reports every call as a network failure, so the screens show a clear message, not a fake answer.
+//! The network is behind [`Transport`]. Calls are `async`: the browser transport ([`FetchTransport`],
+//! wasm only) awaits `fetch`, and screens load through [`load_into`] (spec 4.1, 5.2). Tests use a
+//! fake transport and [`block_on`]. Host builds have no network, so their default transport,
+//! [`UnconnectedTransport`], reports every call as a network failure.
 
 pub mod error;
 pub mod gl;
 
+#[cfg(target_arch = "wasm32")]
+mod browser;
+#[cfg(target_arch = "wasm32")]
+pub use browser::FetchTransport;
+
 pub use error::ApiError;
+
+use std::future::Future;
 
 use crate::config;
 
@@ -49,22 +57,31 @@ pub struct Response {
     pub body: String,
 }
 
-/// Sends requests. Implementations: the browser (M1), and fakes in tests.
+/// Sends requests. Implementations: the browser ([`FetchTransport`]) and fakes in tests.
 pub trait Transport {
     /// Send the request. `Err` means no response was received at all.
-    fn send(&self, request: Request) -> Result<Response, ApiError>;
+    fn send(&self, request: Request) -> impl Future<Output = Result<Response, ApiError>>;
 }
 
-/// The transport used until the browser one exists. Refuses every call.
+/// The transport for host builds. It has no network, so it refuses every call.
 #[derive(Debug, Default, Clone, Copy)]
 #[non_exhaustive]
 pub struct UnconnectedTransport;
 
 impl Transport for UnconnectedTransport {
-    fn send(&self, _request: Request) -> Result<Response, ApiError> {
+    async fn send(&self, _request: Request) -> Result<Response, ApiError> {
         Err(ApiError::Network)
     }
 }
+
+/// The transport the running app uses: `fetch` in the browser, and [`UnconnectedTransport`] on
+/// the host, where there is no server to reach.
+#[cfg(target_arch = "wasm32")]
+pub type DefaultTransport = FetchTransport;
+/// The transport the running app uses: `fetch` in the browser, and [`UnconnectedTransport`] on
+/// the host, where there is no server to reach.
+#[cfg(not(target_arch = "wasm32"))]
+pub type DefaultTransport = UnconnectedTransport;
 
 /// Client bound to one API base URL and one transport.
 #[non_exhaustive]
@@ -81,14 +98,14 @@ impl<T: Transport> ApiClient<T> {
         }
     }
 
-    /// The client the running app uses: the configured base and the not-yet-connected transport.
-    pub fn default_client() -> ApiClient<UnconnectedTransport> {
-        ApiClient::new(config::API_BASE, UnconnectedTransport)
+    /// The client the running app uses: the configured base and [`DefaultTransport`].
+    pub fn default_client() -> ApiClient<DefaultTransport> {
+        ApiClient::new(config::API_BASE, DefaultTransport::default())
     }
 
     /// Send a request and return the body of a 2xx response. Every other status becomes an
     /// [`ApiError`] through the error model.
-    pub fn call(
+    pub async fn call(
         &self,
         method: Method,
         path: &str,
@@ -101,11 +118,45 @@ impl<T: Transport> ApiClient<T> {
             bearer: bearer.map(str::to_string),
             body,
         };
-        let response = self.transport.send(request)?;
+        let response = self.transport.send(request).await?;
         if (200..300).contains(&response.status) {
             Ok(response.body)
         } else {
             Err(ApiError::from_response(response.status, &response.body))
+        }
+    }
+}
+
+/// Start loading a screen's data into `resource` (spec 5.4). The call runs in the background. Its
+/// result is stored only if no newer load has started, so a slow response never replaces the
+/// answer to a newer request. Read the resource with `state()`, `is_loading()` and so on.
+#[cfg(target_arch = "wasm32")]
+pub fn load_into<T: Clone + 'static>(
+    resource: &tpt_appfront::core::Resource<Result<T, ApiError>>,
+    call: impl Future<Output = Result<T, ApiError>> + 'static,
+) {
+    resource.load_async(
+        |target, generation, loader| {
+            wasm_bindgen_futures::spawn_local(async move {
+                let result = loader.await;
+                if target.is_current(generation) {
+                    target.set_result(result);
+                }
+            });
+        },
+        async move { Ok::<_, String>(call.await) },
+    );
+}
+
+/// Run a future to completion on the current thread. Host tests only: the futures here finish
+/// without waiting on anything, so a plain poll loop is enough.
+#[cfg(test)]
+pub(crate) fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = std::pin::pin!(future);
+    let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+    loop {
+        if let std::task::Poll::Ready(value) = future.as_mut().poll(&mut cx) {
+            return value;
         }
     }
 }

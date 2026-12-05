@@ -309,6 +309,10 @@ in `tpt-erp-rust`. A customer uses one as a template or writes their own. The de
   behind the proxy.
 - Request bodies are built with `serde` structs that mirror section 3.3 exactly. Amounts are
   serialized from `Decimal` with `to_string()` at the minor-unit scale.
+- Decision (M1, recommended option taken): calls are `async`. `Transport::send` returns a future. The
+  browser transport, `FetchTransport`, awaits `fetch` on `web-sys` (`api/browser.rs`, wasm only).
+  Screens load through `api::load_into`, which uses AppFront's `Resource::load_async`. A result
+  is stored only if no newer load has started. Host builds use `UnconnectedTransport`.
 
 ### 5.3 Error model
 ```

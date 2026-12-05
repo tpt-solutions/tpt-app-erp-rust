@@ -18,10 +18,11 @@ Milestone M0 (scaffold) is in place. The pure logic for milestone M1 is built an
 
 Not yet working:
 
-- The browser transport. Requests go through `UnconnectedTransport`, which reports every call as
-  a network failure. So the GL screens show "not connected" rather than data. Writing the `fetch`
-  transport is the next step of M1.
-- The GL screens (accounts, balance, journal form) are frames only.
+- The browser transport is written (`FetchTransport`, wasm only) and compiles for wasm, but it has
+  not been run in a browser against an `erp-server`. Nothing calls it yet, so the GL screens still
+  show frames.
+- The GL screens (accounts, balance, journal form) are frames only. Next: wire them to
+  `api::load_into`.
 
 ## Prerequisites
 

@@ -46,5 +46,15 @@ Findings from these checks:
 
 Not checked: the page title and header in a browser.
 
+## 2026-12-05, dev server (trunk serve, port 8099)
+
+| Check | Result |
+|-------|--------|
+| `index.html` served with the page title and the CSP comment | pass |
+| Wasm bundle served as `application/wasm` | pass |
+| `/api/...` forwarded through the dev proxy | pass: a 401 `missing bearer token` came back, so the proxy works |
+
+Not checked: the page itself in a browser. No browser tool was available, so the CSP and the sign-in screen have not run.
+
 Not run here: the GitHub Actions workflow (`.github/workflows/ci.yml`). Its YAML parses. Its jobs,
 the tagged release and the nginx example have not run anywhere yet.

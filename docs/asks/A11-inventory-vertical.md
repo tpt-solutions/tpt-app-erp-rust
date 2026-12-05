@@ -1,6 +1,6 @@
 # A11: Inventory vertical (inv)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in 463c3c3 (with the additions in inv.md section 3); not filed
 Source: the server section of [inv.md](../domains/inv.md). The routes below are copied from there.
 
 ## Problem

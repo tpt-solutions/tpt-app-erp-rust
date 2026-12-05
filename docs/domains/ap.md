@@ -1,7 +1,7 @@
 # Payables (ap)
 
 Crate: tpt-app-erp-ap      Wave: 2      Server: new vertical
-Asks: A13                  Status: design draft
+Asks: A13                  Status: server built (tpt-erp-rust ap crate); app crate not started
 
 ## 1. Purpose and personas
 Record vendor bills, approve them, and pay them, with a check against the purchase order and receipt.

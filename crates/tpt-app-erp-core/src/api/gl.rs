@@ -128,27 +128,29 @@ fn parse<T: serde::de::DeserializeOwned>(body: &str) -> Result<T, ApiError> {
 }
 
 /// `GET /gl/accounts`: the chart of accounts for the token's tenant.
-pub fn list_accounts<T: Transport>(
+pub async fn list_accounts<T: Transport>(
     client: &ApiClient<T>,
     token: &str,
 ) -> Result<Vec<Account>, ApiError> {
-    let body = client.call(Method::Get, "/gl/accounts", Some(token), None)?;
+    let body = client
+        .call(Method::Get, "/gl/accounts", Some(token), None)
+        .await?;
     parse::<AccountsEnvelope>(&body).map(|e| e.accounts)
 }
 
 /// `GET /gl/accounts/{id}/balance`.
-pub fn account_balance<T: Transport>(
+pub async fn account_balance<T: Transport>(
     client: &ApiClient<T>,
     token: &str,
     account_id: &str,
 ) -> Result<Balance, ApiError> {
     let path = format!("/gl/accounts/{account_id}/balance");
-    let body = client.call(Method::Get, &path, Some(token), None)?;
+    let body = client.call(Method::Get, &path, Some(token), None).await?;
     parse(&body)
 }
 
 /// `POST /gl/journal`. Runs [`check_draft`] first, so an unbalanced entry is never sent.
-pub fn post_journal<T: Transport>(
+pub async fn post_journal<T: Transport>(
     client: &ApiClient<T>,
     token: &str,
     request: &PostRequest,
@@ -157,7 +159,9 @@ pub fn post_journal<T: Transport>(
         return Err(ApiError::Invalid(describe(&problem)));
     }
     let payload = serde_json::to_string(request).map_err(|e| ApiError::Decode(e.to_string()))?;
-    let body = client.call(Method::Post, "/gl/journal", Some(token), Some(payload))?;
+    let body = client
+        .call(Method::Post, "/gl/journal", Some(token), Some(payload))
+        .await?;
     parse(&body)
 }
 
@@ -178,7 +182,7 @@ mod tests {
     use std::cell::RefCell;
 
     use super::*;
-    use crate::api::{Request, Response};
+    use crate::api::{block_on, Request, Response};
 
     /// A transport that returns a canned response and records what it was asked to send.
     struct Canned {
@@ -198,7 +202,7 @@ mod tests {
     }
 
     impl Transport for Canned {
-        fn send(&self, request: Request) -> Result<Response, ApiError> {
+        async fn send(&self, request: Request) -> Result<Response, ApiError> {
             self.seen.borrow_mut().push(request);
             Ok(Response {
                 status: self.status,
@@ -237,7 +241,7 @@ mod tests {
             r#"{"accounts":[{"id":"a1","code":"1000","name":"Cash","type":"asset"}]}"#,
         );
         let api = client(transport);
-        let accounts = list_accounts(&api, "tok").unwrap();
+        let accounts = block_on(list_accounts(&api, "tok")).unwrap();
         assert_eq!(accounts[0].code, "1000");
         assert_eq!(accounts[0].kind, "asset");
         let sent = api.transport.seen.borrow();
@@ -253,7 +257,7 @@ mod tests {
             r#"{"id":"a1","code":"1000","debits":"5.00","credits":"0","balance":"5.00","version":3}"#,
         );
         let api = client(transport);
-        let balance = account_balance(&api, "tok", "a1").unwrap();
+        let balance = block_on(account_balance(&api, "tok", "a1")).unwrap();
         assert_eq!(balance.balance, "5.00");
         assert_eq!(
             api.transport.seen.borrow()[0].path,
@@ -265,7 +269,7 @@ mod tests {
     fn post_serialises_the_exact_wire_shape() {
         let transport = Canned::new(201, r#"{"transaction_id":"t-9"}"#);
         let api = client(transport);
-        let posted = post_journal(&api, "tok", &balanced_entry()).unwrap();
+        let posted = block_on(post_journal(&api, "tok", &balanced_entry())).unwrap();
         assert_eq!(posted.transaction_id, "t-9");
         let sent = api.transport.seen.borrow();
         let body: serde_json::Value =
@@ -289,7 +293,7 @@ mod tests {
         let api = client(transport);
         let mut entry = balanced_entry();
         entry.entries[1].amount = "99.99".into();
-        let err = post_journal(&api, "tok", &entry).unwrap_err();
+        let err = block_on(post_journal(&api, "tok", &entry)).unwrap_err();
         assert!(matches!(err, ApiError::Invalid(ref m) if m.contains("0.01")));
         assert!(api.transport.seen.borrow().is_empty());
     }
@@ -298,7 +302,7 @@ mod tests {
     fn server_rejection_maps_through_the_error_model() {
         let transport = Canned::new(409, r#"{"error":"period 2026-12 is closed or locked"}"#);
         let api = client(transport);
-        let err = post_journal(&api, "tok", &balanced_entry()).unwrap_err();
+        let err = block_on(post_journal(&api, "tok", &balanced_entry())).unwrap_err();
         assert_eq!(
             err,
             ApiError::PeriodClosed("period 2026-12 is closed or locked".into())
@@ -310,7 +314,7 @@ mod tests {
         let transport = Canned::new(403, r#"{"error":"forbidden"}"#);
         let api = client(transport);
         assert_eq!(
-            post_journal(&api, "tok", &balanced_entry()),
+            block_on(post_journal(&api, "tok", &balanced_entry())),
             Err(ApiError::Forbidden)
         );
     }
@@ -348,7 +352,7 @@ mod tests {
         let transport = Canned::new(200, "<html>proxy error</html>");
         let api = client(transport);
         assert!(matches!(
-            list_accounts(&api, "tok"),
+            block_on(list_accounts(&api, "tok")),
             Err(ApiError::Decode(_))
         ));
     }

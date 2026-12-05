@@ -1,0 +1,7 @@
+# Store text as LF in the repository; check it out as LF on every platform.
+* text=auto eol=lf
+# Binary files are never converted.
+*.wasm binary
+*.png binary
+*.jpg binary
+*.ico binary

@@ -1,6 +1,6 @@
 # A33: GL reporting and period-close routes (extends A2, A3, A6)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (reports 3ac79bd; period transition 1fc83f5); not filed
 Source: the server section of [gl.md](../domains/gl.md). The routes below are copied from there.
 
 ## Problem

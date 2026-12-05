@@ -20,7 +20,9 @@ system uses `inv` alone.
 | buyer | yes | no | no | yes |
 | admin | yes | yes | yes | yes |
 
-## 3. Server contract (all PROPOSED, A11)
+## 3. Server contract (A11, built in tpt-erp-rust 463c3c3)
+
+Built as listed. Additions beyond the table: `GET /inv/moves` (history), `GET|PUT /inv/counts/{id}` (read and enter counts; the table's count routes need these to enter quantities), `POST /inv/counts/{id}/cancel`. Serial tracking is refused until built.
 | Method | Path | Roles | Success | Errors |
 |--------|------|-------|---------|--------|
 | CRUD | /inv/items | see above | CRUD (F1 to F5) | 400, 403, 404, 412 |

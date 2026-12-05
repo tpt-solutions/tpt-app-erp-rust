@@ -25,11 +25,11 @@ No role is checked by the server on `/pos/sale` today (F8). PROPOSED roles for A
 | Method | Path | Roles | Success | Errors | Status |
 |--------|------|-------|---------|--------|--------|
 | POST, PUT | /pos/sale | any authenticated (F8) | 200 `SaleOutcome` | 500 plain text (F7) | VERIFIED `lib.rs:490`, `:501` |
-| POST | /pos/returns | shift_lead, admin | 200 refund split | 404, 409, 422 | PROPOSED A32; engine `return_sale` |
-| POST | /pos/exchanges | shift_lead, admin | 200 `ExchangeOutcome` | 404, 409, 422 | PROPOSED A32; engine `exchange` |
-| GET | /pos/sales/{txn_id} | cashier own, lead | 200 record | 401, 403, 404 | PROPOSED A32 |
-| POST | /pos/drawer/reconcile | shift_lead, admin | 200 variance | 409, 422 | PROPOSED A32; engine in `tender.rs` and `sync.rs` |
-| GET | /pos/loyalty/{customer} | cashier, lead | 200 points | 404 | PROPOSED A32; engine `loyalty.rs` |
+| POST | /pos/returns | shift_lead, admin | 201 refund split | 404, 409, 422 | VERIFIED A32 (tpt-erp-rust edd7a97, `http.rs`) |
+| POST | /pos/exchanges | shift_lead, admin | 201 refund and new sale | 404, 409, 422 | VERIFIED A32 (edd7a97) |
+| GET | /pos/sales/{txn_id} | cashier own, lead | 200 record | 401, 403, 404 | VERIFIED A32 (edd7a97); another cashier's sale is 404 |
+| POST | /pos/drawer/reconcile | shift_lead, admin | 200 variance | 409, 422 | VERIFIED A32 (edd7a97) |
+| GET | /pos/loyalty/{customer} | cashier, lead | 200 points | 404 | VERIFIED A32 (edd7a97); a customer with no activity has zero points |
 
 Sale request (VERIFIED `lib.rs:514`, `:52`, `:62`): `{"lines":[{"item":"<id>","name":"","qty":1,"unit_price":5,"tax":0}],
 "tenders":[{"kind":"Cash","amount":5}]}`. `unit_price`, `tax` and tender `amount` are whole major

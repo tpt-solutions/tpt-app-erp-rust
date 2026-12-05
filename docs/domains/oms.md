@@ -29,9 +29,9 @@ at `:129` and `:134` and below. The checkout handler checks no role (F8).
 | GET, PUT, DELETE | /oms/orders/{id} | staff for write | row with ETag | 401, 403, 404, 412 | VERIFIED |
 | GET | /oms/products/export.csv, /oms/orders/export.csv | List policy | CSV | 401, 403 | VERIFIED (F1) |
 | POST | /oms/checkout | any authenticated (F8) | 200 `CheckoutOutcome` | 500 plain text (F7) | VERIFIED `checkout.rs:209`, `:222` |
-| POST | /oms/orders/{id}/transition | staff | 200 order | 409, 422 | PROPOSED A31 |
-| POST | /oms/orders/{id}/returns | customer own, staff | 201 return | 409, 422 | PROPOSED A31 |
-| POST | /oms/backorders/fulfill | staff | 200 outcome | 409 | PROPOSED A31; engine exists in `saga.rs` |
+| POST | /oms/orders/{id}/transition | staff | 200 order | 409, 422 | VERIFIED `operations.rs` (A31, tpt-erp-rust 2211ff1) |
+| POST | /oms/orders/{id}/returns | customer own, staff | 201 return | 409, 422 | VERIFIED `operations.rs` (A31, 2211ff1); request only, receive and refund not routed |
+| POST | /oms/backorders/fulfill | staff | 200 outcome | 409 | VERIFIED `operations.rs` (A31, 2211ff1); engine in `saga.rs` |
 
 Checkout body (VERIFIED `checkout.rs:31`): a bare JSON array `[{"sku":"<id>","qty":2,"unit_price":{"amount":"10.00","currency":"USD"}}]`.
 Response (VERIFIED `checkout.rs:39`): `{status, transaction_id, subtotal, discount, total, promo_applied, backorders:[{sku,qty}]}`

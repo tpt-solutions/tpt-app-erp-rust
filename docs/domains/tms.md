@@ -26,12 +26,12 @@ No role is checked on `/tms/dispatch/score` (F8). PROPOSED:
 | Method | Path | Roles | Success | Errors | Status |
 |--------|------|-------|---------|--------|--------|
 | POST | /tms/dispatch/score | any authenticated (F8) | 200 `{stop, score, plugin_loaded}` | 503 plain text `no dispatch plugin loaded` (F7) | VERIFIED `lib.rs:106`, `:131` |
-| CRUD | /tms/vehicles, /tms/drivers, /tms/stops, /tms/geofences | see section 2 | CRUD (F1 to F5) | | PROPOSED A30 |
+| CRUD | /tms/vehicles, /tms/drivers, /tms/stops, /tms/geofences | see section 2 | CRUD (F1 to F5) | | VERIFIED A30 (tpt-erp-rust fc1f3e1, geofences; erp-server integration test) |
 | CRUD | /tms/trips | dispatcher, admin | CRUD | | PROPOSED A30 |
 | POST | /tms/trips/{id}/optimise | dispatcher | 200 ordered stops | 409, 422 | PROPOSED A30; engine `route.rs` |
-| POST | /tms/drivers/{id}/duty | driver own, admin | 200 duty state | 409, 422 | PROPOSED A30; engine `hos.rs` |
-| GET | /tms/drivers/{id}/hours | driver own, dispatcher | 200 hours remaining | 404 | PROPOSED A30 |
-| GET | /tms/positions | viewer and up | 200 latest positions | 401, 403 | PROPOSED A30; ingest `ingest.rs` |
+| POST | /tms/drivers/{id}/duty | driver own, admin | 200 duty state | 409, 422 | VERIFIED A30 (fc1f3e1, `duty.rs`) |
+| GET | /tms/drivers/{id}/hours | driver own, dispatcher | 200 hours remaining | 404 | VERIFIED A30 (fc1f3e1, `duty.rs`; admin also reads) |
+| GET | /tms/positions | viewer and up | 200 latest positions | 401, 403 | VERIFIED A30 (fc1f3e1, `positions.rs`); store not yet fed from the bus |
 
 Score request (VERIFIED `lib.rs:39`): `{"stop":"S1","weight":100}`. `weight` is an integer routing weight
 (for example distance in metres) blended with demand by the plugin. A 503 means no plugin loaded; the app

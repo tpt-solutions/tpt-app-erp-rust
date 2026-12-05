@@ -1,6 +1,6 @@
 # A12: Receivables and billing vertical (ar)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in db22dcc; not filed
 Source: the server section of [ar.md](../domains/ar.md). The routes below are copied from there.
 
 ## Problem

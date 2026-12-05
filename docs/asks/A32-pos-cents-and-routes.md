@@ -3,6 +3,8 @@
 Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Checked against source: 2026-12-05
 Labels (suggested): api, pos, correctness, breaking-change
 
+Status: IMPLEMENTED on master in edd7a97 (both parts; part 1 keeps a one-release integer fallback). Not filed.
+
 This issue has two parts. Part 1 is a correctness bug and should land first. Part 2 adds routes.
 
 ## Part 1: amounts are whole major units

@@ -1,7 +1,7 @@
 # Receivables and billing (ar)
 
 Crate: tpt-app-erp-ar      Wave: 2      Server: new vertical
-Asks: A12                  Status: design draft
+Asks: A12                  Status: server built (tpt-erp-rust db22dcc); app crate not started
 
 ## 1. Purpose and personas
 Invoice customers, record payments, and chase what is owed. `ar` sets the header-and-lines document

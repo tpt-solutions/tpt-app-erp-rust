@@ -1,6 +1,6 @@
 # A13: Payables vertical (ap)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in tpt-erp-rust (ap crate); not filed
 Source: the server section of [ap.md](../domains/ap.md). The routes below are copied from there.
 
 ## Problem

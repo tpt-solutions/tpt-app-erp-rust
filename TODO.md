@@ -20,7 +20,7 @@ Policy: no Apache-only dependencies (spec 15.3, enforced by `deny.toml`).
 - [ ] Add a CycloneDX SBOM step on release tags (spec 15.4): `release` job added and `just sbom` verified locally; first tagged run pending
 - [ ] Add the wasm bundle size check: fail CI above 10% regression (spec 13): `scripts/wasm-size.sh` passes and fails as designed locally; CI step added, first CI run pending
 - [x] Decide and document the task runner: `just` (`justfile`, README, spec 4.5)
-- [ ] Keep `Cargo.lock` committed and AppFront pinned to rev `58d0ea8` (spec 15.5)
+- [x] Keep `Cargo.lock` committed and AppFront pinned to rev `58d0ea8` (spec 15.5): committed in a0c96b3; `Cargo.toml` pins the rev
 - [ ] Keep spec.txt in step with code: correct it in the same change (spec 0.3)
 
 ---
@@ -69,10 +69,10 @@ Still to do:
 - [x] `src/app.rs`: route table, sign-in, sign-out, role gate on posting, not-found
 
 ### Transport and data wiring
-- [ ] Browser `fetch` transport on `web-sys`, using the `load_async` pattern (spec 4.1)
-- [ ] Replace `UnconnectedTransport` with the real transport (spec 5.1)
-- [ ] `ApiClient`: base URL from `config.rs`, bearer from `auth::Session`, status mapping (spec 5.2)
-- [ ] Relative paths only (`/gl/accounts`), so the same build works behind the proxy
+- [x] Browser `fetch` transport on `web-sys`, using the `load_async` pattern (spec 4.1): `FetchTransport` and `api::load_into` compile for wasm; not yet run in a browser
+- [x] Replace `UnconnectedTransport` with the real transport (spec 5.1): `DefaultTransport` is `FetchTransport` on wasm; host builds keep `UnconnectedTransport`
+- [ ] `ApiClient`: base URL from `config.rs`, bearer from `auth::Session`, status mapping (spec 5.2): base URL and status mapping are in place; bearer is passed by the caller, not read from `auth::Session` yet
+- [x] Relative paths only (`/gl/accounts`), so the same build works behind the proxy (`fetch` gets a relative URL)
 - [ ] Store the session in memory only (`auth/store.rs`); no `localStorage` (spec 6.3)
 - [ ] Check token expiry before each call; sign out on `exp` in the past (spec 6.3)
 - [ ] Sign out and keep the target route on 401 (spec 5.3)
@@ -188,21 +188,21 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 - [x] **inv**: Inventory (server: new vertical; asks: A11)
   - [x] design doc ([inv.md](docs/domains/inv.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (tpt-erp-rust 463c3c3: crate `inv` tests, erp-server mount and role gate)
   - [ ] module crate `tpt-app-erp-inv` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **ar**: Receivables and billing (server: new vertical; asks: A12)
   - [x] design doc ([ar.md](docs/domains/ar.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (tpt-erp-rust db22dcc: crate `ar` tests, erp-server mount and role gate)
   - [ ] module crate `tpt-app-erp-ar` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **ap**: Payables (server: new vertical; asks: A13)
   - [x] design doc ([ap.md](docs/domains/ap.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (tpt-erp-rust ap crate: vendors, bills with approval, payments, dual-control bank changes, ageing; erp-server mount and role gate; match is two-way only until proc and receipts exist)
   - [ ] module crate `tpt-app-erp-ap` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
@@ -426,11 +426,11 @@ Keeping the docs honest
 File each as an issue in `tpt-erp-rust` before the app depends on it.
 
 - [ ] A1: CORS layer on erp-server (workaround: same-origin proxy)
-- [ ] A2: Journal listing `GET /gl/journal` (workaround: none)
-- [ ] A3: Trial balance `GET /gl/trial-balance` (workaround: client-side sum, advisory)
+- [x] A2: Journal listing `GET /gl/journal` (workaround: none): built on tpt-erp-rust master, 3ac79bd (direct, not filed)
+- [x] A3: Trial balance `GET /gl/trial-balance` (workaround: client-side sum, advisory): built in 3ac79bd
 - [ ] A4: Idempotency key on `POST /gl/journal` (workaround: disable submit in flight)
 - [ ] A5: Auth configuration discovery (workaround: build-time config)
-- [ ] A6: Period listing and status (workaround: free-text period)
+- [x] A6: Period listing and status (workaround: free-text period): `GET /gl/periods` in 3ac79bd
 - [ ] A7: HTTP routes for WMS and MES (blocks wms and mes in wave 3)
 - [ ] A8: OpenAPI document for GL routes (workaround: hand-written client)
 - [ ] A9: Persistent tenant storage (workaround: app tolerates resets)
@@ -454,10 +454,10 @@ File each as an issue in `tpt-erp-rust` before the app depends on it.
 - [ ] A27: Aquaculture vertical (aqua)
 - [ ] A28: Marina vertical (marina)
 - [ ] A29: Nursery vertical (nurs)
-- [ ] A30: TMS fleet routes: vehicles, drivers, trips, hours of service
-- [ ] A31: OMS returns, order transitions and backorder fulfilment routes
-- [ ] A32: POS returns, exchange, drawer reconciliation and loyalty routes; whole-cent amounts (finding F9)
-- [ ] A33: GL reporting and period-close routes (extends A2, A3, A6)
+- [ ] A30: TMS fleet routes: vehicles, drivers, trips, hours of service: fleet CRUD and optimise (13bb8c2), geofences, duty, hours and positions (fc1f3e1); the bus feed into the position store is not wired
+- [ ] A31: OMS returns, order transitions and backorder fulfilment routes: transition, return request and backorder fulfil built in tpt-erp-rust 2211ff1 (7 tests); return receive and refund routes not built
+- [ ] A32: POS returns, exchange, drawer reconciliation and loyalty routes; whole-cent amounts (finding F9): built in tpt-erp-rust edd7a97 (Money amounts with an integer fallback for one release; six routes; Idempotency-Key on the write routes). Pending: the app's register screens and removing the integer fallback next minor version
+- [ ] A33: GL reporting and period-close routes (extends A2, A3, A6): reports built in 3ac79bd (`/gl/reports/income-statement`, `/gl/reports/balance-sheet`); period transition route built in 1fc83f5 (the balanced-ledger gate on `closed` is not covered by a test, since postings always balance)
 - [ ] A34: Customer-editable rate cards, evaluated on the server (design: docs/domains/rates.md)
 
 Issue text drafted, not yet filed: [A10](docs/asks/A10-consistent-errors-and-roles.md), [A32](docs/asks/A32-pos-cents-and-routes.md), [A34](docs/asks/A34-rate-cards.md).

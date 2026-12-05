@@ -46,6 +46,12 @@ All notable changes to this project are recorded here. The format follows
 - Route table: sign-in, sign-out, role gate on journal posting, not-found.
 - Browser entry point and Trunk configuration, with a `/api` development proxy.
 
+### Added
+- Browser `fetch` transport (`FetchTransport`, wasm only) and `api::load_into`, which loads a
+  `Resource` through AppFront's `load_async`. Calls are now `async`; the GL calls and the
+  transport trait changed signature. Not yet run in a browser.
+- `.gitattributes`: text files are stored and checked out as LF.
+
 ### Fixed
 - CI deny job passed `--all-features` to `cargo deny check`, which has no such flag. The
   all-features graph is set in `deny.toml`.
