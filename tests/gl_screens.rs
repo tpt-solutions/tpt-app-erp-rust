@@ -526,3 +526,40 @@ fn journal_fields_have_visible_labels_as_well_as_accessible_names() {
         );
     }
 }
+
+#[test]
+fn account_with_no_postings_shows_zero_figures_not_a_blank_screen() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/gl/accounts/a2/balance",
+        200,
+        r#"{"id":"a2","code":"2000","debits":"0","credits":"0","balance":"0","version":0}"#,
+    );
+    let state = signed_in(&server, VIEWER);
+    let screen = render(&state, "/gl/accounts/a2");
+    let text = all_text(&screen);
+    assert!(text.contains("Debits 0.00"), "{text}");
+    assert!(text.contains("Credits 0.00"), "{text}");
+    assert!(text.contains("Balance 0.00"), "{text}");
+    assert_accessible(&screen);
+}
+
+#[test]
+fn balance_refused_by_the_server_shows_the_role_message_and_no_figures() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/gl/accounts/a1/balance",
+        403,
+        r#"{"error":"role required"}"#,
+    );
+    let state = signed_in(&server, VIEWER);
+    let screen = render(&state, "/gl/accounts/a1");
+    let text = all_text(&screen);
+    assert!(
+        text.contains("Your role does not allow this action."),
+        "{text}"
+    );
+    assert!(!text.contains("Balance 100.00"), "{text}");
+    assert!(!text.contains("role required"), "{text}");
+    assert_accessible(&screen);
+}
