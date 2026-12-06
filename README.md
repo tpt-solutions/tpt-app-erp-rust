@@ -24,6 +24,18 @@ Not yet working:
 - The GL screens (accounts, balance, journal form) are frames only. Next: wire them to
   `api::load_into`.
 
+## Crates
+
+This repository is a Cargo workspace. Each crate has its own README and changelog.
+
+| Crate | Path | Role | Docs |
+|-------|------|------|------|
+| `tpt-app-erp-rust` | `.` | This app: the composition root that chooses the modules to ship | this README, [CHANGELOG.md](CHANGELOG.md) |
+| `tpt-app-erp-core` | [crates/tpt-app-erp-core](crates/tpt-app-erp-core/) | Shell, sessions, API client, exact money, the `Module` contract | [README](crates/tpt-app-erp-core/README.md), [CHANGELOG](crates/tpt-app-erp-core/CHANGELOG.md) |
+| `tpt-app-erp-gl` | [crates/tpt-app-erp-gl](crates/tpt-app-erp-gl/) | General-ledger module: chart of accounts, balances, journal posting | [README](crates/tpt-app-erp-gl/README.md), [CHANGELOG](crates/tpt-app-erp-gl/CHANGELOG.md) |
+
+None of the crates is published to crates.io yet (`publish = false`).
+
 ## Prerequisites
 
 - Rust, installed with [rustup](https://rustup.rs). `rust-toolchain.toml` pins the compiler and

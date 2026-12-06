@@ -7,7 +7,8 @@
 //! links and screens, and the shell applies the session and role guards, so a module only states
 //! which roles a screen needs.
 
-use std::any::Any;
+use std::any::{Any, TypeId};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
@@ -15,6 +16,11 @@ use std::rc::Rc;
 use tpt_appfront::core::RouteTable;
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
+use crate::api::diagnostics::Diagnostics;
+use crate::api::{DefaultTransport, DynTransport};
+
+/// How many failures the diagnostics screen keeps.
+pub const DIAGNOSTICS_CAPACITY: usize = 50;
 use crate::auth::store::SessionStore;
 use crate::auth::Session;
 use crate::ui;
@@ -35,6 +41,12 @@ pub struct AppState {
     pub token_draft: Signal<String>,
     /// Why the last sign-in attempt failed, if it did.
     pub sign_in_error: Signal<Option<String>>,
+    /// How requests reach erp-server. The browser build uses `fetch`; tests inject a fake.
+    pub transport: Rc<dyn DynTransport>,
+    /// Recent API failures, for the diagnostics screen (spec 14). Shared by every module.
+    pub diagnostics: Signal<Diagnostics>,
+    /// One shared value per module type, so state survives the module list being rebuilt.
+    module_states: Rc<RefCell<HashMap<TypeId, Rc<dyn Any>>>>,
 }
 
 impl AppState {
@@ -45,16 +57,36 @@ impl AppState {
             session: SessionStore::new(),
             token_draft: Signal::new(String::new()),
             sign_in_error: Signal::new(None),
+            transport: Rc::new(DefaultTransport::default()),
+            diagnostics: Signal::new(Diagnostics::new(DIAGNOSTICS_CAPACITY)),
+            module_states: Rc::new(RefCell::new(HashMap::new())),
         }
     }
-}
 
-impl AppState {
     /// Set the names this build shows. Called once at startup, before any route is built.
     pub fn with_branding(mut self, app_name: &'static str, header_text: &'static str) -> Self {
         self.app_name = app_name;
         self.header_text = header_text;
         self
+    }
+
+    /// Use another transport for every request. Tests pass a fake server here.
+    pub fn with_transport(mut self, transport: Rc<dyn DynTransport>) -> Self {
+        self.transport = transport;
+        self
+    }
+
+    /// The state a module keeps for the whole run, created on first use. The module list is
+    /// rebuilt for every route and message, so a module must keep its state here, not in itself.
+    pub fn module_state<T: Default + 'static>(&self) -> Rc<T> {
+        let mut states = self.module_states.borrow_mut();
+        let entry = states
+            .entry(TypeId::of::<T>())
+            .or_insert_with(|| Rc::new(T::default()) as Rc<dyn Any>);
+        entry
+            .clone()
+            .downcast::<T>()
+            .unwrap_or_else(|_| unreachable!("entry is keyed by its own type"))
     }
 }
 
@@ -75,6 +107,9 @@ pub enum Msg {
     TokenDraft(String),
     SignIn,
     SignOut,
+    /// Move to a path inside the app. Links are buttons that send this, not `<a href>`: a plain
+    /// link reloads the page, which drops the in-memory session.
+    Navigate(String),
     /// A module's message. The payload is the module's own type, downcast by that module.
     Module(Rc<dyn Any>),
 }
@@ -86,6 +121,7 @@ impl fmt::Debug for Msg {
             Msg::TokenDraft(_) => f.write_str("TokenDraft(..)"),
             Msg::SignIn => f.write_str("SignIn"),
             Msg::SignOut => f.write_str("SignOut"),
+            Msg::Navigate(path) => write!(f, "Navigate({path})"),
             Msg::Module(_) => f.write_str("Module(..)"),
         }
     }
@@ -212,7 +248,8 @@ fn shell(
     let nav_tree = UITree::container(|c: &mut ContainerBuilder<Msg>| {
         for link in nav {
             if session.is_some_and(|s| link.access.allows(s)) {
-                c.link(link.path, link.label);
+                c.button(link.label)
+                    .on_click(Msg::Navigate(link.path.to_string()));
             }
         }
     });
@@ -239,6 +276,33 @@ pub fn sign_in_view(header_text: &str, draft: &str, error: Option<&str>) -> UITr
         }
     });
     shell(header_text, None, &[], form)
+}
+
+/// The diagnostics screen body (spec 14): recent failures, newest first. Each entry shows what
+/// went wrong and when. Request bodies, tokens and server detail are never kept, so none show.
+fn diagnostics_body(state: &AppState) -> UITree<Msg> {
+    let entries: Vec<(u64, String)> = state.diagnostics.with(|ring| {
+        ring.newest_first()
+            .map(|entry| (entry.at_unix, entry.error.user_message()))
+            .collect()
+    });
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Diagnostics".to_string());
+        c.text(
+            "Recent failures in this session, newest first. Request bodies, tokens and server \
+             detail are not kept.",
+        );
+        if entries.is_empty() {
+            c.text("No failures recorded in this session.");
+        } else {
+            c.data_grid(
+                ["Time (Unix seconds)", "What happened"],
+                entries
+                    .iter()
+                    .map(|(at, message)| [at.to_string(), message.clone()]),
+            );
+        }
+    })
 }
 
 fn not_allowed_view(
@@ -268,7 +332,8 @@ fn not_allowed_view(
 fn not_found_view() -> UITree<Msg> {
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Page not found".to_string());
-        c.link("/", "Go to the start page");
+        c.button("Go to the start page")
+            .on_click(Msg::Navigate("/".to_string()));
     })
 }
 
@@ -318,7 +383,7 @@ pub fn now_unix() -> u64 {
 }
 
 /// Handle one message. Returns the path the app should now show, if it should move.
-pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<&'static str> {
+pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<String> {
     match msg {
         Msg::TokenDraft(text) => {
             state.token_draft.set(text);
@@ -331,7 +396,7 @@ pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<
                     state.session.sign_in(session);
                     state.token_draft.set(String::new());
                     state.sign_in_error.set(None);
-                    Some("/gl")
+                    Some("/gl".to_string())
                 }
                 Err(_) => {
                     // The reason is deliberately generic: a token is never echoed back.
@@ -344,14 +409,15 @@ pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<
         }
         Msg::SignOut => {
             state.session.sign_out();
-            Some("/signin")
+            Some("/signin".to_string())
         }
+        Msg::Navigate(path) => Some(path),
         Msg::Module(payload) => {
             for module in modules {
                 match module.update(state, payload.as_ref()) {
                     Update::Ignored => continue,
                     Update::Stay => return None,
-                    Update::Go(path) => return Some(path),
+                    Update::Go(path) => return Some(path.to_string()),
                 }
             }
             None
@@ -369,6 +435,8 @@ pub fn route_table(
     let root_state = state.clone();
     let root_nav = nav.clone();
     let signin_state = state.clone();
+    let diagnostics_state = state.clone();
+    let diagnostics_nav = nav.clone();
 
     let mut table = RouteTable::new()
         .route("/", move |_| match root_state.session.current() {
@@ -381,6 +449,17 @@ pub fn route_table(
                 }),
             ),
             None => sign_in_view(root_state.header_text, "", None),
+        })?
+        .route("/diagnostics", move |_| {
+            match session_for(&diagnostics_state) {
+                None => sign_in_prompt(diagnostics_state.header_text),
+                Some(s) => shell(
+                    diagnostics_state.header_text,
+                    Some(&s),
+                    &diagnostics_nav,
+                    diagnostics_body(&diagnostics_state),
+                ),
+            }
         })?
         .route("/signin", move |_| {
             let draft = signin_state.token_draft.get();
@@ -404,6 +483,40 @@ pub fn route_table(
     }
 
     Ok(table.fallback(not_found_view))
+}
+
+/// Every route pattern the modules mount, in table order, without the core's own screens. A link
+/// helper (kit K10) uses this to tell whether a path is served before it draws a link to it.
+pub fn mounted_patterns(state: &AppState, modules: &[Box<dyn Module>]) -> Vec<&'static str> {
+    modules
+        .iter()
+        .flat_map(|m| m.screens(state))
+        .map(|screen| screen.pattern)
+        .collect()
+}
+
+/// Whether `path` matches one of `patterns`. A segment written `:name` matches any one non-empty
+/// segment; every other segment must match exactly. Query strings and trailing slashes are
+/// ignored, so `/gl/accounts/1/` matches `/gl/accounts/:id`.
+pub fn is_mounted(patterns: &[&str], path: &str) -> bool {
+    let path = path.split(['?', '#']).next().unwrap_or("");
+    let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
+    patterns.iter().any(|pattern| {
+        let want: Vec<&str> = pattern.trim_matches('/').split('/').collect();
+        let want_is_root = pattern.trim_matches('/').is_empty();
+        let got_is_root = path.trim_matches('/').is_empty();
+        if want_is_root || got_is_root {
+            return want_is_root && got_is_root;
+        }
+        want.len() == segments.len()
+            && want.iter().zip(&segments).all(|(w, g)| {
+                if let Some(_name) = w.strip_prefix(':') {
+                    !g.is_empty()
+                } else {
+                    w == g
+                }
+            })
+    })
 }
 
 /// Build and mount the app into the page with the given modules. Called once from the wasm entry
@@ -433,12 +546,50 @@ pub fn mount(modules: Vec<Box<dyn Module>>, state: AppState) -> Result<(), wasm_
     let dispatch_router = router.clone();
     let dispatch: Rc<dyn Fn(Msg)> = Rc::new(move |msg| {
         let moved_to = apply(&dispatch_state, modules.as_slice(), msg);
-        let target = moved_to
-            .map(str::to_string)
-            .unwrap_or_else(|| dispatch_router.current_path());
+        let target = moved_to.unwrap_or_else(|| dispatch_router.current_path());
         dispatch_router.navigate(&target);
     });
 
     tpt_appfront::dom::mount_router(&container, &router, dispatch)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod route_tests {
+    use super::is_mounted;
+
+    const PATTERNS: &[&str] = &["/gl", "/gl/accounts/:id", "/gl/journal/new"];
+
+    #[test]
+    fn exact_patterns_match() {
+        assert!(is_mounted(PATTERNS, "/gl"));
+        assert!(is_mounted(PATTERNS, "/gl/journal/new"));
+    }
+
+    #[test]
+    fn parameter_segments_match_any_non_empty_value() {
+        assert!(is_mounted(PATTERNS, "/gl/accounts/42"));
+        assert!(!is_mounted(PATTERNS, "/gl/accounts/"));
+        assert!(!is_mounted(PATTERNS, "/gl/accounts/42/extra"));
+    }
+
+    #[test]
+    fn query_strings_and_trailing_slashes_are_ignored() {
+        assert!(is_mounted(PATTERNS, "/gl/accounts/42/?x=1"));
+        assert!(is_mounted(PATTERNS, "/gl/journal/new#top"));
+    }
+
+    #[test]
+    fn unknown_paths_are_not_mounted() {
+        assert!(!is_mounted(PATTERNS, "/gl/journal"));
+        assert!(!is_mounted(PATTERNS, "/ar"));
+        assert!(!is_mounted(&[], "/gl"));
+    }
+
+    #[test]
+    fn root_only_matches_root() {
+        assert!(is_mounted(&["/"], "/"));
+        assert!(!is_mounted(&["/"], "/gl"));
+        assert!(!is_mounted(PATTERNS, "/"));
+    }
 }

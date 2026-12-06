@@ -19,6 +19,7 @@ Policy: no Apache-only dependencies (spec 15.3, enforced by `deny.toml`).
 - [ ] Add `cargo audit` to CI (spec 15.4): job added; passes locally (exit 0); first CI run pending
 - [ ] Add a CycloneDX SBOM step on release tags (spec 15.4): `release` job added and `just sbom` verified locally; first tagged run pending
 - [ ] Add the wasm bundle size check: fail CI above 10% regression (spec 13): `scripts/wasm-size.sh` passes and fails as designed locally; CI step added, first CI run pending
+  - Baseline raised to 136,584 bytes gzipped on 2026-12-07 (M1 functionality, reason in scripts/wasm-size-baseline.txt); the local check passes. Before M1 the bundle was 98,714 bytes. Most of the growth is M1 code that is now reachable (serde_json decoding, the fetch glue, the GL module); Per-crate growth against HEAD: serde_json +25 KB raw, tpt_app_erp_core +13 KB, tpt_app_erp_gl +9 KB, generic code from core and alloc +10 to +20 KB each. Raising the baseline needs owner review (see scripts/wasm-size-baseline.txt)
 - [x] Decide and document the task runner: `just` (`justfile`, README, spec 4.5)
 - [x] Keep `Cargo.lock` committed and AppFront pinned to rev `58d0ea8` (spec 15.5): committed in a0c96b3; `Cargo.toml` pins the rev
 - [ ] Keep spec.txt in step with code: correct it in the same change (spec 0.3)
@@ -41,7 +42,7 @@ Still to do:
 - [x] Config file `tpt-app-erp.toml`: app name, header text, enabled modules, nav labels, read at build time (build.rs; bad values fail the build; checked 2026-12-05, see docs/manual-checks.md)
 - [ ] Declarative table and form descriptors, after one real module proves them
 - [ ] Module template repo (`cargo-generate`), with CI and `deny.toml` already correct
-- [ ] "Write a module" and "customise with config" guides
+- [x] "Write a module" and "customise with config" guides (`docs/write-a-module.md`, `docs/customise-with-config.md`)
 - [x] Mark the core's public enums and structs `#[non_exhaustive]` before 1.0 (24 types; `NavLink::new` added; tests and gl module updated)
 - [ ] Compatibility matrix (spec 3.5): core version against module versions (written in docs/compatibility.md; the framework release and server release are TO CONFIRM)
 - [ ] Build one example domain module in a separate repo, with no core edits, to prove the model end to end
@@ -54,7 +55,7 @@ Still to do:
 - [x] Trunk configuration and `/api` dev proxy (`Trunk.toml`)
 - [x] Browser entry point (`src/lib.rs`, `start` calls `app::mount`)
 - [ ] Green CI run on a clean clone (not verified)
-- [ ] App builds and shows the sign-in screen in a browser (not verified)
+- [x] App builds and shows the sign-in screen in a browser (headless Chrome, release bundle, 2026-12-07: heading, "Development sign-in" text, labelled token field and button all render)
 - [ ] Resolve spec TO CONFIRM items that block M0 (trunk loader requirements, spec 6.5)
 
 ---
@@ -71,49 +72,51 @@ Still to do:
 ### Transport and data wiring
 - [x] Browser `fetch` transport on `web-sys`, using the `load_async` pattern (spec 4.1): `FetchTransport` and `api::load_into` compile for wasm; not yet run in a browser
 - [x] Replace `UnconnectedTransport` with the real transport (spec 5.1): `DefaultTransport` is `FetchTransport` on wasm; host builds keep `UnconnectedTransport`
-- [ ] `ApiClient`: base URL from `config.rs`, bearer from `auth::Session`, status mapping (spec 5.2): base URL and status mapping are in place; bearer is passed by the caller, not read from `auth::Session` yet
+- [x] `ApiClient`: base URL from `config.rs`, bearer from `auth::Session`, status mapping (spec 5.2): `ApiClient::call_session` reads the bearer from the session store (api/mod.rs, tests in `session_tests`)
 - [x] Relative paths only (`/gl/accounts`), so the same build works behind the proxy (`fetch` gets a relative URL)
-- [ ] Store the session in memory only (`auth/store.rs`); no `localStorage` (spec 6.3)
-- [ ] Check token expiry before each call; sign out on `exp` in the past (spec 6.3)
-- [ ] Sign out and keep the target route on 401 (spec 5.3)
-- [ ] Diagnostics ring of `ApiError` variants, shown in a diagnostics panel (spec 14)
+- [x] Store the session in memory only (`auth/store.rs`); no `localStorage` (spec 6.3)
+- [x] Check token expiry before each call; sign out on `exp` in the past (spec 6.3): `call_session` refuses and signs out before sending
+- [x] Sign out and keep the target route on 401 (spec 5.3): `call_session` signs out on 401 and the route stays; the next render of that route shows "Sign in to continue." (test `a_401_signs_out_and_the_same_route_then_asks_for_sign_in`)
+- [x] Diagnostics ring of `ApiError` variants, shown in a diagnostics panel (spec 14): failures from GL requests are recorded (`api/diagnostics.rs`, `record_failure`) and shown at `/diagnostics` (signed in; time and message only, no bodies or tokens; tests in `gl_screens.rs`)
 
 ### Screens (spec 8.1)
-- [ ] Sign-in screen: token field, "development only" label, error banner (spec 6.2)
+- [x] Sign-in screen: token field, "development only" label, error banner (spec 6.2)
 - [ ] Disable the dev sign-in in production builds via a build flag (spec 6.2)
-- [ ] Chart of accounts: sortable table of code, name, type; row click opens balance
-- [ ] Chart of accounts: empty state "No accounts for this tenant"; skeleton loading state
-- [ ] Account balance panel: debits, credits, balance, code; refresh button
-- [ ] Post journal entry form: period, memo, legs (account picker, side, amount)
-- [ ] Live balance line: debit total, credit total, "balanced" or "out by X" (text, not colour only)
-- [ ] Submit disabled while unbalanced, in flight, or with fewer than two legs
-- [ ] Double-click guard: ignore further submits until the request resolves (spec 7)
-- [ ] "Not allowed" screen for roles that cannot post, explaining the required role (spec 8.1.5)
-- [ ] Error banners: network, server, closed period (409), validation (422)
-- [ ] After a successful post, refresh balances from the server; never compute locally (spec 5.4)
-- [ ] Route guard: viewer opening `/gl/journal/new` sees "Not allowed", not a failing form
+- [x] Chart of accounts: sortable table of code, name, type; row click opens balance
+- [x] Chart of accounts: empty state "No accounts for this tenant"; skeleton loading state (the loading state is a text placeholder, not a visual skeleton)
+- [x] Account balance panel: debits, credits, balance, code; refresh button
+- [x] Post journal entry form: period, memo, legs (account picker, side, amount)
+- [x] Live balance line: debit total, credit total, "balanced" or "out by X" (text, not colour only)
+- [x] Submit disabled while unbalanced, in flight, or with fewer than two legs
+- [x] Double-click guard: ignore further submits until the request resolves (spec 7) (a submit while in flight is ignored and the button is disabled; test `submit_is_ignored_and_disabled_while_a_post_is_in_flight`)
+- [x] "Not allowed" screen for roles that cannot post, explaining the required role (spec 8.1.5)
+- [x] Error banners: network, server, closed period (409), validation (422) (tests cover network, 500, 409 and 422)
+- [x] After a successful post, refresh balances from the server; never compute locally (spec 5.4)
+- [x] Route guard: viewer opening `/gl/journal/new` sees "Not allowed", not a failing form
+- [x] Nav and in-app links are buttons that send `Msg::Navigate`. A plain `<a href>` reloads the page and drops the in-memory session; found in headless Chrome on 2026-12-07 when "Post journal entry" hit a 404 on the static server. The framework renders plain links, so this is a workaround until the framework intercepts link clicks (not filed in `tpt-erp-rust`)
+- [ ] A 404 from the API base reads "That item was not found." when no server is behind `/api` (found in headless Chrome, 2026-12-07). A 404 that is not erp-server's JSON error should read as "the server is not reachable"
 
 ### Input and display rules
-- [ ] Decimal-only amount field: rejects letters, exponents, extra decimal places
-- [ ] Reject negative and zero leg amounts in the field, not sent (spec 7)
-- [ ] Period: non-empty text only (spec 16.2 decision 3)
-- [ ] Display: two decimals, thousands grouping, sign only on balance column (spec 7)
-- [ ] Stored values are never rounded by the display layer
+- [x] Decimal-only amount field: rejects letters, exponents, extra decimal places (the rule runs on the typed text when the draft is checked and submitted; the field itself accepts any text)
+- [x] Reject negative and zero leg amounts in the field, not sent (spec 7)
+- [x] Period: non-empty text only (spec 16.2 decision 3)
+- [x] Display: two decimals, thousands grouping, sign only on balance column (spec 7) (two decimals and grouping are tested; the balance-column-only sign is not separately tested)
+- [x] Stored values are never rounded by the display layer
 
 ### Acceptance (M1)
-- [ ] Accountant token lists accounts; viewer token lists accounts and hides the journal route
-- [ ] Posting a balanced entry returns 201 and the balance panel shows new figures
-- [ ] Unbalanced input cannot be submitted
-- [ ] Closed period shows the 409 banner
-- [ ] Expired token returns to sign-in with no stack trace
-- [ ] Unit tests for `money.rs` with exact-decimal cases, boundary cases (zero, large, 2 vs 3 places)
-- [ ] Harness tests for each screen: loading, empty, error, forbidden
+- [x] Accountant token lists accounts; viewer token lists accounts and hides the journal route (`tests/gl_screens.rs`, against a fake server)
+- [ ] Posting a balanced entry returns 201 and the balance panel shows new figures (201 and the refresh are tested; the fake server returns the same figures, so a change in figures is not asserted)
+- [x] Unbalanced input cannot be submitted
+- [x] Closed period shows the 409 banner
+- [x] Expired token returns to sign-in with no stack trace
+- [x] Unit tests for `money.rs` with exact-decimal cases, boundary cases (zero, large, 2 vs 3 places)
+- [ ] Harness tests for each screen: loading, empty, error, forbidden. Covered in `tests/gl_screens.rs`: chart of accounts (loading, empty, error); balance (loading, error); journal (loading, forbidden for viewers, in-flight, errors). Not yet: balance empty and forbidden. The chart of accounts has no forbidden case (viewers may read it).
 - [ ] AppFront accessibility check run for each screen (spec 8.3, 11)
 
 ### Accessibility and responsive (spec 8.3, 8.5)
-- [ ] Every control has a label; errors use `role="alert"` and are tied to their field
-- [ ] Every action reachable by Tab; legs list add and remove by keyboard
-- [ ] Usable at 360 px wide; legs stack vertically below that width
+- [ ] Every control has a label; errors use `role="alert"` and are tied to their field. Labels: every control has an accessible name, and the Period and Memo fields also have visible labels; the amount fields and the leg selects have no visible label. Alerts use `role="alert"` but are not tied to a field (checked in headless Chrome, 2026-12-07)
+- [x] Every action reachable by Tab; legs list add and remove by keyboard (headless Chrome, 2026-12-07: Tab walks the header, the nav, the form fields, the leg controls and "Add leg" in order; "Post entry" is skipped while disabled)
+- [ ] Usable at 360 px wide; legs stack vertically below that width. No horizontal overflow at 360 px or 1280 px (headless Chrome, 2026-12-07). Not yet a rule: the app has no styles, so the legs always stack and the width rule has nothing to change.
 - [ ] Table scrolls horizontally instead of hiding columns
 
 ### Testing (spec 11)
@@ -127,9 +130,9 @@ Still to do:
 ## M2: OIDC sign-in (spec 6.2)
 
 - [ ] Confirm issuer and client registration model with the operator (TO CONFIRM)
-- [ ] Authorization-code flow with PKCE against `TPT_OIDC_ISSUER`
-- [ ] Reject a forged redirect `state`
-- [ ] Sign-out clears the token
+- [ ] Authorization-code flow with PKCE against `TPT_OIDC_ISSUER` (primitives in `auth/pkce.rs`: verifier, S256 challenge, state, authorize URL, tested against the RFC 7636 example; the redirect, token exchange and wiring into sign-in are not built)
+- [ ] Reject a forged redirect `state` (`pkce::states_match` is a constant-time check, tested; nothing calls it yet because the redirect is not built)
+- [x] Sign-out clears the token (session held in memory and dropped on sign-out; test `sign_out_clears_the_session_and_goes_to_sign_in`)
 - [ ] Remove or keep the dev sign-in per build flag (decide and record)
 - [ ] Rely on framework asks A5 (issuer discovery) or configure at build time (workaround)
 
@@ -377,10 +380,10 @@ Validation before building
 - [ ] Check data-protection handling for personal data (crm contacts, re tenants, tms driver location, fsm photos, rent ID checks)
 
 Core changes the domains need (spec 5.6, shared-kit.md "Gaps")
-- [ ] Let `Module::screens` publish route patterns, so the route link helper (K10) can tell whether a path is mounted
-- [ ] Decide the async transport for `Resource` loading before the domain modules freeze (K1, K5 and K7 depend on it)
-- [ ] Add a shared document type in the core for the lines editor (K9), so ar, ap and proc do not each define one
-- [ ] Create the `tpt-app-erp-widgets` crate and add it to the workspace; update spec 5.1 with its layout
+- [x] Let `Module::screens` publish route patterns, so the route link helper (K10) can tell whether a path is mounted (`app::mounted_patterns` and `app::is_mounted`, tested in `app::route_tests`)
+- [x] Decide the async transport for `Resource` loading before the domain modules freeze (K1, K5 and K7 depend on it): decided and recorded in `docs/domains/shared-kit.md` (gaps section)
+- [x] Add a shared document type in the core for the lines editor (K9), so ar, ap and proc do not each define one (`core::lines::Lines<K>`, tested; the K9 widget itself is not built)
+- [x] Create the `tpt-app-erp-widgets` crate and add it to the workspace; update spec 5.1 with its layout (crate in place, no widget built yet)
 - [ ] Per-domain contract test scaffold, run against a real erp-server
 
 Keeping the docs honest
@@ -405,7 +408,7 @@ Keeping the docs honest
 - [x] Confirm `TPT_API_URL` build-time config with no secrets in the bundle (grep of the release wasm for config names, secrets and URLs: no matches, 2026-12-05)
 - [ ] Locate or write the compose file for proxy plus `erp-server` (TO CONFIRM, in framework repo)
 - [ ] Compatibility matrix filled in for each release (spec 3.5, currently TO CONFIRM)
-- [ ] CSP header set by the static host: `default-src 'self'; connect-src 'self'` (spec 6.5): the spec line alone blocks Trunk's loader and wasm, so `scripts/csp-header.sh` generates the policy from the build; not yet checked in a browser
+- [x] CSP header set by the static host: `default-src 'self'; connect-src 'self'` (spec 6.5): the spec line alone blocks Trunk's loader and wasm, so `scripts/csp-header.sh` generates the policy from the build; checked 2026-12-07: the policy from `scripts/csp-header.sh`, served as a header, still renders the sign-in screen in headless Chrome
 
 ---
 
@@ -415,7 +418,7 @@ Keeping the docs honest
 - [x] OIDC configured at deployment (spec 16.2 decision 2)
 - [x] Period format: free text (spec 16.2 decision 3)
 - [x] Currency: USD, two decimals (spec 16.2 decision 4)
-- [ ] Confirm the exact `trunk` loader requirements for the CSP (spec 6.5): loader is inline and needs its hash, and wasm needs `'wasm-unsafe-eval'`; browser check pending
+- [x] Confirm the exact `trunk` loader requirements for the CSP (spec 6.5): loader is inline and needs its hash, and wasm needs `'wasm-unsafe-eval'`; browser check passed 2026-12-07 (headless Chrome under the generated policy)
 - [x] Confirm the wasm size measurement tool (spec 13): `gzip -9 -n` via `scripts/wasm-size.sh`, baseline 98,077 bytes
 - [ ] Confirm whether `erp-server` echoes a request ID (spec 14)
 - [ ] Confirm the framework release for the compatibility matrix (spec 3.5)

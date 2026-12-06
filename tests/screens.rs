@@ -30,7 +30,7 @@ fn render(state: &AppState, path: &str) -> UITree<Msg> {
 fn signed_in(state: &AppState, claims: &str) {
     state.token_draft.set(token(claims));
     let moved = apply(state, Msg::SignIn);
-    assert_eq!(moved, Some("/gl"));
+    assert_eq!(moved.as_deref(), Some("/gl"));
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn accountant_reaches_the_journal_screen() {
 fn sign_out_clears_the_session_and_goes_to_sign_in() {
     let state = AppState::new();
     signed_in(&state, r#"{"sub":"ada","tenant":"acme"}"#);
-    assert_eq!(apply(&state, Msg::SignOut), Some("/signin"));
+    assert_eq!(apply(&state, Msg::SignOut).as_deref(), Some("/signin"));
     assert!(state.session.current().is_none());
 }
 

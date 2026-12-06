@@ -251,8 +251,15 @@ crates/
     ui/
       mod.rs       alert banner and "not connected" state (table.rs, fields.rs are M1)
     money.rs       parsing, formatting, and the balance check (pure functions, tested)
+    lines.rs       shared lines editor model (K9): rows of kind and amount, totals, submit check
+    api/diagnostics.rs  bounded ring of recent ApiError values for the diagnostics panel (14)
   tpt-app-erp-gl/src/
-    lib.rs         GL module: nav, screens (frames: accounts, balance, journal; data is M1)
+    lib.rs         GL module: nav, screens, messages (GlMsg), update
+    state.rs       GL data: loaded slots (generation-checked), journal draft, post, tenant scope
+    views.rs       chart of accounts, account balance, journal form (loading, empty, error, ready)
+  tpt-app-erp-widgets/src/
+    lib.rs         optional widgets K11 to K15 (crate in place; no widget built yet). Opt-in:
+                   a module depends on it only when it needs a widget. Depends on core only.
 ```
 Tests: `src/**` and `crates/**` unit tests; `tests/screens.rs` drives the real route table on the
 host; `tests/modules.rs` proves a module written outside the core can add nav and screens.

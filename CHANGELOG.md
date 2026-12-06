@@ -17,6 +17,8 @@ All notable changes to this project are recorded here. The format follows
   role guards to every module screen and nav link.
 
 ### Added
+- Per-crate README and CHANGELOG for `tpt-app-erp-core` and `tpt-app-erp-gl`, a crate index in the
+  root README, and `readme`, `keywords` and `categories` in every crate's `Cargo.toml`.
 - Build-time config file `tpt-app-erp.toml`: app name, header text, enabled modules and nav labels.
   `build.rs` validates it and fails the build on a bad value. The app name is also the page title.
 - Draft issue text for framework asks A7, A11 to A31 and A33 in `docs/asks/` (not filed).

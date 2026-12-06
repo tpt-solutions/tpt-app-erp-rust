@@ -1,6 +1,9 @@
 [package]
 name = "tpt-app-erp-core"
 description = "Core shell for TPT App ERP: sessions, the erp-server client, exact money, and the module contract."
+readme = "README.md"
+keywords = ["erp", "accounting", "money", "decimal", "wasm"]
+categories = ["web-programming", "wasm", "gui"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,8 +17,12 @@ rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 base64.workspace = true
+sha2 = "0.10"
+getrandom = "0.2"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+# Browser randomness for PKCE and the state value (getrandom 0.2 reads crypto.getRandomValues).
+getrandom = { version = "0.2", features = ["js"] }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true

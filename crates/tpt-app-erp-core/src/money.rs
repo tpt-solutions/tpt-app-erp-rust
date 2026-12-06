@@ -84,6 +84,15 @@ pub fn format_amount(value: Decimal) -> String {
     format!("{sign}{grouped}.{frac}")
 }
 
+/// Format an amount the server sent as text, such as `"1234.5"`. If it does not parse, the text
+/// is shown unchanged: the display never hides what the server said.
+pub fn format_server_amount(text: &str) -> String {
+    match Decimal::from_str(text.trim()) {
+        Ok(value) => format_amount(value),
+        Err(_) => text.to_string(),
+    }
+}
+
 /// The debit and credit totals of a draft entry, and how far apart they are.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -134,6 +143,15 @@ mod tests {
     fn trailing_zeros_are_not_extra_decimals() {
         assert_eq!(parse_amount("100.500").unwrap(), d("100.5"));
         assert_eq!(parse_amount("100.00").unwrap(), d("100"));
+    }
+
+    #[test]
+    fn parses_large_amounts_exactly() {
+        assert_eq!(
+            parse_amount("999999999999.99").unwrap(),
+            d("999999999999.99")
+        );
+        assert_eq!(parse_amount("0.01").unwrap(), d("0.01"));
     }
 
     #[test]

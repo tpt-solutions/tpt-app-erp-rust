@@ -42,7 +42,7 @@ pub fn route_table(state: AppState) -> Result<RouteTable<Msg>, String> {
 }
 
 /// Handle one message for this build. Returns the path to move to, if any.
-pub fn apply(state: &AppState, msg: Msg) -> Option<&'static str> {
+pub fn apply(state: &AppState, msg: Msg) -> Option<String> {
     core_app::apply(state, &modules(), msg)
 }
 

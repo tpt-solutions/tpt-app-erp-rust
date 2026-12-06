@@ -68,7 +68,10 @@ fn all_text(ui: &UITree<Msg>) -> String {
 
 fn signed_in(state: &AppState, claims: &str) {
     state.token_draft.set(token(claims));
-    assert_eq!(apply(state, &modules(), Msg::SignIn), Some("/gl"));
+    assert_eq!(
+        apply(state, &modules(), Msg::SignIn).as_deref(),
+        Some("/gl")
+    );
 }
 
 #[test]
@@ -104,7 +107,7 @@ fn viewer_is_refused_the_module_screen_and_sees_no_link_to_it() {
 fn module_message_is_routed_to_its_module() {
     let state = AppState::new();
     let moved = apply(&state, &modules(), Msg::Module(std::rc::Rc::new(OpenLog)));
-    assert_eq!(moved, Some("/audit"));
+    assert_eq!(moved.as_deref(), Some("/audit"));
 }
 
 #[test]

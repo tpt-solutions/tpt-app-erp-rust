@@ -1,6 +1,10 @@
 [workspace]
 resolver = "2"
-members = ["crates/tpt-app-erp-core", "crates/tpt-app-erp-gl"]
+members = [
+    "crates/tpt-app-erp-core",
+    "crates/tpt-app-erp-gl",
+    "crates/tpt-app-erp-widgets",
+]
 
 # Versions shared by every crate in the workspace. Member crates opt in with `workspace = true`.
 [workspace.package]
@@ -27,6 +31,7 @@ web-sys = { version = "0.3", features = ["Document", "Window", "Element", "Locat
 
 tpt-app-erp-core = { path = "crates/tpt-app-erp-core" }
 tpt-app-erp-gl = { path = "crates/tpt-app-erp-gl" }
+tpt-app-erp-widgets = { path = "crates/tpt-app-erp-widgets" }
 
 [package]
 name = "tpt-app-erp-rust"
@@ -37,6 +42,9 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 description = "Browser client for TPT ERP: sign-in, chart of accounts, balances and journal posting."
+readme = "README.md"
+keywords = ["erp", "accounting", "general-ledger", "journal", "wasm"]
+categories = ["web-programming", "wasm", "finance"]
 
 [lib]
 # cdylib: the wasm bundle that trunk builds. rlib: host tests and reuse.

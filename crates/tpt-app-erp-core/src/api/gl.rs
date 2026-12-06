@@ -66,6 +66,26 @@ pub struct PostRequest {
     pub entries: Vec<Leg>,
 }
 
+impl Leg {
+    pub fn new(account: impl Into<String>, side: Side, amount: impl Into<String>) -> Self {
+        Self {
+            account: account.into(),
+            side,
+            amount: amount.into(),
+        }
+    }
+}
+
+impl PostRequest {
+    pub fn new(period: impl Into<String>, memo: impl Into<String>, entries: Vec<Leg>) -> Self {
+        Self {
+            period: period.into(),
+            memo: memo.into(),
+            entries,
+        }
+    }
+}
+
 /// The server's answer to a successful post.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[non_exhaustive]
@@ -127,6 +147,26 @@ fn parse<T: serde::de::DeserializeOwned>(body: &str) -> Result<T, ApiError> {
     serde_json::from_str(body).map_err(|e| ApiError::Decode(e.to_string()))
 }
 
+/// Read the body of `GET /gl/accounts`.
+pub fn decode_accounts(body: &str) -> Result<Vec<Account>, ApiError> {
+    parse::<AccountsEnvelope>(body).map(|e| e.accounts)
+}
+
+/// Read the body of `GET /gl/accounts/{id}/balance`.
+pub fn decode_balance(body: &str) -> Result<Balance, ApiError> {
+    parse(body)
+}
+
+/// Read the body of a successful `POST /gl/journal`.
+pub fn decode_posted(body: &str) -> Result<Posted, ApiError> {
+    parse(body)
+}
+
+/// Serialise a journal entry for `POST /gl/journal`.
+pub fn encode_post(request: &PostRequest) -> Result<String, ApiError> {
+    serde_json::to_string(request).map_err(|e| ApiError::Decode(e.to_string()))
+}
+
 /// `GET /gl/accounts`: the chart of accounts for the token's tenant.
 pub async fn list_accounts<T: Transport>(
     client: &ApiClient<T>,
@@ -165,7 +205,8 @@ pub async fn post_journal<T: Transport>(
     parse(&body)
 }
 
-fn describe(problem: &DraftError) -> String {
+/// The sentence shown for a draft problem. The same wording the server-free checks use.
+pub fn describe(problem: &DraftError) -> String {
     match problem {
         DraftError::NoPeriod => "Enter a period.".into(),
         DraftError::TooFewLegs => "An entry needs at least two legs.".into(),

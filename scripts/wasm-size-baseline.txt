@@ -1,3 +1,7 @@
 # Gzipped size in bytes of the release wasm bundle (gzip -9 -n).
 # Updated with: scripts/wasm-size.sh --update. Update only in a reviewed change.
-98077
+136584
+# Raised from 98077 on 2026-12-07 after review. The increase is M1 functionality that is now
+# reachable: the GL screens, JSON decoding of the server responses, and the fetch transport
+# (serde_json +25 KB raw, core +13 KB, GL +9 KB). Growth against HEAD before M1 was 98714.
+# The gate is still 10% above this new baseline.

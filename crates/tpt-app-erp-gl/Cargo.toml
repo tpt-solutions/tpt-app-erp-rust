@@ -1,6 +1,9 @@
 [package]
 name = "tpt-app-erp-gl"
 description = "General-ledger module for TPT App ERP: chart of accounts, balances and journal posting."
+readme = "README.md"
+keywords = ["erp", "general-ledger", "accounting", "journal", "wasm"]
+categories = ["finance", "web-programming", "gui"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

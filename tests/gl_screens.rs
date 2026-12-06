@@ -1,0 +1,515 @@
+//! GL screens against a fake erp-server. The real route table and the real session guard are used;
+//! only the network is replaced. Each test is one acceptance item from TODO.md (M1).
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use tpt_app_erp_core::api::{ApiError, Request, Response, Transport};
+use tpt_app_erp_gl::state::SortKey;
+use tpt_app_erp_gl::GlMsg;
+use tpt_app_erp_rust::app::{apply, route_table, AppState, Msg};
+use tpt_appfront::core::UITree;
+use tpt_appfront::test::{assert_accessible, text_of, walk};
+
+/// A fake erp-server. Answers by "METHOD /path" and records every request it receives.
+#[derive(Default)]
+struct FakeServer {
+    routes: RefCell<HashMap<String, (u16, String)>>,
+    seen: RefCell<Vec<Seen>>,
+    /// When set, every call fails before a response arrives (offline, DNS, server down).
+    down: RefCell<bool>,
+}
+
+#[derive(Clone)]
+struct Seen {
+    line: String,
+    bearer: Option<String>,
+    body: Option<String>,
+}
+
+impl FakeServer {
+    fn new() -> Rc<Self> {
+        let server = Rc::new(Self::default());
+        server.answer("GET /api/gl/accounts", 200, ACCOUNTS);
+        server.answer("GET /api/gl/accounts/a1/balance", 200, BALANCE_A1);
+        server.answer("POST /api/gl/journal", 201, r#"{"transaction_id":"tx-1"}"#);
+        server
+    }
+
+    fn answer(&self, key: &str, status: u16, body: &str) {
+        self.routes
+            .borrow_mut()
+            .insert(key.to_string(), (status, body.to_string()));
+    }
+
+    fn requests(&self, key: &str) -> Vec<Seen> {
+        self.seen
+            .borrow()
+            .iter()
+            .filter(|s| s.line == key)
+            .cloned()
+            .collect()
+    }
+}
+
+impl Transport for FakeServer {
+    async fn send(&self, request: Request) -> Result<Response, ApiError> {
+        if *self.down.borrow() {
+            return Err(ApiError::Network);
+        }
+        let line = format!("{} {}", request.method.as_str(), request.path);
+        self.seen.borrow_mut().push(Seen {
+            line: line.clone(),
+            bearer: request.bearer.clone(),
+            body: request.body.clone(),
+        });
+        let (status, body) = self
+            .routes
+            .borrow()
+            .get(&line)
+            .cloned()
+            .unwrap_or((404, r#"{"error":"not found"}"#.to_string()));
+        Ok(Response::new(status, body))
+    }
+}
+
+const ACCOUNTS: &str = r#"{"accounts":[
+    {"id":"a1","code":"1000","name":"Zeta Bank","type":"asset"},
+    {"id":"a2","code":"2000","name":"Alpha Loans","type":"liability"}
+]}"#;
+
+const BALANCE_A1: &str =
+    r#"{"id":"a1","code":"1000","debits":"100.00","credits":"0","balance":"100.00","version":3}"#;
+
+/// An unsigned token with the given claims. The app reads claims and does not check signatures.
+fn token(claims: &str) -> String {
+    let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
+    let body = URL_SAFE_NO_PAD.encode(claims.as_bytes());
+    format!("{header}.{body}.sig")
+}
+
+const ACCOUNTANT: &str = r#"{"sub":"ada","tenant":"acme","roles":["accountant"]}"#;
+const VIEWER: &str = r#"{"sub":"vic","tenant":"acme","roles":["viewer"]}"#;
+
+fn signed_in(server: &Rc<FakeServer>, claims: &str) -> AppState {
+    let state = AppState::new().with_transport(server.clone());
+    sign_in(&state, claims);
+    state
+}
+
+fn sign_in(state: &AppState, claims: &str) {
+    state.token_draft.set(token(claims));
+    assert_eq!(apply(state, Msg::SignIn).as_deref(), Some("/gl"));
+}
+
+fn render(state: &AppState, path: &str) -> UITree<Msg> {
+    route_table(state.clone()).unwrap().resolve(path)
+}
+
+fn all_text(ui: &UITree<Msg>) -> String {
+    let mut parts: Vec<String> = walk(ui)
+        .into_iter()
+        .filter_map(text_of)
+        .map(str::to_string)
+        .collect();
+    // Data grid cells are not text nodes, so add them explicitly.
+    for node in walk(ui) {
+        if let tpt_appfront::core::NodeKind::DataGrid { rows, .. } = &node.kind {
+            for row in rows {
+                parts.push(row.join(" "));
+            }
+        }
+    }
+    parts.join(" | ")
+}
+
+fn gl(state: &AppState, msg: GlMsg) {
+    apply(state, Msg::Module(Rc::new(msg)));
+}
+
+/// Fill a balanced two-leg entry for accounts a1 and a2.
+fn fill_balanced(state: &AppState, amount_debit: &str, amount_credit: &str) {
+    gl(state, GlMsg::Period("2026-12".into()));
+    gl(state, GlMsg::LegAccount(0, "a1".into()));
+    gl(state, GlMsg::LegAmount(0, amount_debit.into()));
+    gl(state, GlMsg::LegAccount(1, "a2".into()));
+    gl(
+        state,
+        GlMsg::LegSide(1, tpt_app_erp_core::api::gl::Side::Credit),
+    );
+    gl(state, GlMsg::LegAmount(1, amount_credit.into()));
+}
+
+const GET_ACCOUNTS: &str = "GET /api/gl/accounts";
+const POST_JOURNAL: &str = "POST /api/gl/journal";
+
+#[test]
+fn accountant_lists_accounts_and_each_row_links_to_its_balance() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, "/gl");
+    let text = all_text(&screen);
+    assert!(text.contains("Balance for 1000 Zeta Bank"), "{text}");
+    assert!(text.contains("Balance for 2000 Alpha Loans"), "{text}");
+    assert_accessible(&screen);
+    let bearer = server.requests(GET_ACCOUNTS)[0].bearer.clone();
+    assert_eq!(
+        bearer,
+        Some(state.session.current().unwrap().token().to_string())
+    );
+}
+
+#[test]
+fn sorting_by_name_changes_the_row_order() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    let by_code = all_text(&render(&state, "/gl"));
+    assert!(by_code.find("1000 Zeta").unwrap() < by_code.find("2000 Alpha").unwrap());
+
+    gl(&state, GlMsg::Sort(SortKey::Name));
+    let by_name = all_text(&render(&state, "/gl"));
+    assert!(by_name.find("2000 Alpha").unwrap() < by_name.find("1000 Zeta").unwrap());
+}
+
+#[test]
+fn empty_chart_says_no_accounts_for_this_tenant() {
+    let server = FakeServer::new();
+    server.answer(GET_ACCOUNTS, 200, r#"{"accounts":[]}"#);
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, "/gl");
+    assert!(all_text(&screen).contains("No accounts for this tenant."));
+    assert_accessible(&screen);
+}
+
+#[test]
+fn server_failure_shows_the_fixed_message_not_backend_text() {
+    let server = FakeServer::new();
+    server.answer(GET_ACCOUNTS, 500, r#"{"error":"panic at db.rs:12"}"#);
+    let state = signed_in(&server, ACCOUNTANT);
+    let text = all_text(&render(&state, "/gl"));
+    assert!(text.contains(&ApiError::Internal.user_message()), "{text}");
+    assert!(!text.contains("db.rs"), "backend detail leaked: {text}");
+}
+
+#[test]
+fn balance_screen_shows_the_servers_figures_with_two_decimals() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, "/gl/accounts/a1");
+    let text = all_text(&screen);
+    assert!(text.contains("Debits 100.00"), "{text}");
+    assert!(text.contains("Credits 0.00"), "{text}");
+    assert!(text.contains("Balance 100.00"), "{text}");
+    assert_accessible(&screen);
+}
+
+#[test]
+fn viewer_lists_accounts_but_is_refused_the_journal_form() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, VIEWER);
+    assert!(all_text(&render(&state, "/gl")).contains("Balance for 1000"));
+    let refused = all_text(&render(&state, "/gl/journal/new"));
+    assert!(refused.contains("Not allowed"), "{refused}");
+    assert!(!refused.contains("Post entry"), "{refused}");
+    assert!(server.requests("POST /api/gl/journal").is_empty());
+}
+
+#[test]
+fn balanced_entry_posts_and_then_refreshes_from_the_server() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "100.00", "100.00");
+    assert!(all_text(&render(&state, "/gl/journal/new"))
+        .contains("Balanced: debits 100.00, credits 100.00."));
+
+    gl(&state, GlMsg::Submit);
+    let screen = render(&state, "/gl/journal/new");
+    assert!(all_text(&screen).contains("Posted transaction tx-1."));
+    assert_accessible(&screen);
+
+    let posts = server.requests(POST_JOURNAL);
+    assert_eq!(posts.len(), 1);
+    let body = posts[0].body.clone().unwrap();
+    assert!(body.contains(r#""amount":"100.00""#), "{body}");
+    assert!(body.contains(r#""side":"credit""#), "{body}");
+    // Accounts are fetched again after the post, from the server.
+    assert!(server.requests(GET_ACCOUNTS).len() >= 2);
+}
+
+#[test]
+fn unbalanced_entry_is_never_sent() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "100.00", "99.99");
+    let screen = render(&state, "/gl/journal/new");
+    assert!(all_text(&screen).contains("Out by 0.01"));
+
+    gl(&state, GlMsg::Submit);
+    assert!(server.requests(POST_JOURNAL).is_empty());
+}
+
+#[test]
+fn entry_with_one_leg_is_never_sent() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    gl(&state, GlMsg::Period("2026-12".into()));
+    gl(&state, GlMsg::LegAccount(0, "a1".into()));
+    gl(&state, GlMsg::LegAmount(0, "10.00".into()));
+    gl(&state, GlMsg::RemoveLeg(1));
+    gl(&state, GlMsg::Submit);
+    assert!(server.requests(POST_JOURNAL).is_empty());
+    assert!(
+        all_text(&render(&state, "/gl/journal/new")).contains("An entry needs at least two legs.")
+    );
+}
+
+#[test]
+fn closed_period_shows_the_server_banner() {
+    let server = FakeServer::new();
+    server.answer(
+        POST_JOURNAL,
+        409,
+        r#"{"error":"period 2026-12 is closed or locked"}"#,
+    );
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "10.00", "10.00");
+    gl(&state, GlMsg::Submit);
+    let text = all_text(&render(&state, "/gl/journal/new"));
+    assert!(
+        text.contains("period 2026-12 is closed or locked"),
+        "{text}"
+    );
+}
+
+#[test]
+fn validation_error_from_server_is_shown() {
+    let server = FakeServer::new();
+    server.answer(POST_JOURNAL, 422, r#"{"error":"account 1000 is inactive"}"#);
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "10.00", "10.00");
+    gl(&state, GlMsg::Submit);
+    assert!(all_text(&render(&state, "/gl/journal/new")).contains("account 1000 is inactive"));
+}
+
+#[test]
+fn expired_token_returns_to_sign_in_without_calling_the_server() {
+    let server = FakeServer::new();
+    let state = AppState::new().with_transport(server.clone());
+    sign_in(
+        &state,
+        r#"{"sub":"ada","tenant":"acme","roles":["accountant"],"exp":1}"#,
+    );
+    let text = all_text(&render(&state, "/gl"));
+    assert!(text.contains("Sign in to continue."), "{text}");
+    assert!(server.seen.borrow().is_empty());
+}
+
+#[test]
+fn switching_tenant_drops_the_previous_tenants_data() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl");
+    assert_eq!(server.requests(GET_ACCOUNTS).len(), 1);
+
+    state.session.sign_out();
+    sign_in(
+        &state,
+        r#"{"sub":"bob","tenant":"globex","roles":["accountant"]}"#,
+    );
+    render(&state, "/gl");
+    assert_eq!(
+        server.requests(GET_ACCOUNTS).len(),
+        2,
+        "the other tenant's accounts must be fetched again, not reused"
+    );
+}
+
+#[test]
+fn unknown_path_under_gl_is_not_found() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    assert!(all_text(&render(&state, "/gl/nope/deep")).contains("Page not found"));
+}
+
+/// The GL state the running app holds, so a test can put a screen into a given state.
+fn gl_state(state: &AppState) -> Rc<tpt_app_erp_gl::state::GlState> {
+    state.module_state::<tpt_app_erp_gl::state::GlState>()
+}
+
+/// Whether the first button labelled `label` is disabled.
+fn button_disabled(ui: &UITree<Msg>, label: &str) -> bool {
+    walk(ui)
+        .into_iter()
+        .find(|node| text_of(node) == Some(label))
+        .map(|node| node.meta.attrs.iter().any(|(name, _)| name == "disabled"))
+        .unwrap_or(false)
+}
+
+#[test]
+fn loading_accounts_shows_a_placeholder_and_no_data() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl");
+    gl_state(&state)
+        .accounts
+        .set(tpt_app_erp_gl::state::Slot::Loading(1));
+    let screen = render(&state, "/gl");
+    assert!(all_text(&screen).contains("Loading accounts"));
+    assert!(!all_text(&screen).contains("Balance for"));
+    assert_accessible(&screen);
+}
+
+#[test]
+fn loading_balance_shows_a_placeholder() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/accounts/a1");
+    let gl = gl_state(&state);
+    let mut balances = gl.balances.get();
+    balances.insert("a1".into(), tpt_app_erp_gl::state::Slot::Loading(1));
+    gl.balances.set(balances);
+    assert!(all_text(&render(&state, "/gl/accounts/a1")).contains("Loading balance"));
+}
+
+#[test]
+fn submit_is_ignored_and_disabled_while_a_post_is_in_flight() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "100.00", "100.00");
+    gl_state(&state)
+        .post
+        .set(tpt_app_erp_gl::state::PostState::InFlight);
+
+    let screen = render(&state, "/gl/journal/new");
+    assert!(button_disabled(&screen, "Post entry"));
+    gl(&state, GlMsg::Submit);
+    assert!(
+        server.requests(POST_JOURNAL).is_empty(),
+        "a second submit while one is in flight must not be sent"
+    );
+}
+
+#[test]
+fn an_unbalanced_draft_disables_the_submit_button() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "100.00", "99.99");
+    assert!(button_disabled(
+        &render(&state, "/gl/journal/new"),
+        "Post entry"
+    ));
+}
+
+#[test]
+fn a_server_that_cannot_be_reached_shows_the_network_banner() {
+    let server = FakeServer::new();
+    *server.down.borrow_mut() = true;
+    let state = signed_in(&server, ACCOUNTANT);
+    let text = all_text(&render(&state, "/gl"));
+    assert!(text.contains(&ApiError::Network.user_message()), "{text}");
+}
+
+#[test]
+fn diagnostics_lists_recent_failures_newest_first() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    assert!(all_text(&render(&state, "/diagnostics")).contains("No failures recorded"));
+
+    *server.down.borrow_mut() = true;
+    render(&state, "/gl");
+    let text = all_text(&render(&state, "/diagnostics"));
+    assert!(text.contains(&ApiError::Network.user_message()), "{text}");
+    assert!(!text.contains("No failures recorded"));
+    assert!(
+        !text.contains("Bearer")
+            && !text.contains(&state.session.current().unwrap().token().to_string()),
+        "tokens must never appear on the diagnostics screen"
+    );
+}
+
+#[test]
+fn diagnostics_asks_for_sign_in_when_signed_out() {
+    let state = AppState::new().with_transport(FakeServer::new());
+    assert!(all_text(&render(&state, "/diagnostics")).contains("Sign in to continue."));
+}
+
+#[test]
+fn journal_shows_a_placeholder_while_accounts_load() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    gl_state(&state)
+        .accounts
+        .set(tpt_app_erp_gl::state::Slot::Loading(1));
+    let screen = render(&state, "/gl/journal/new");
+    assert!(all_text(&screen).contains("Loading accounts for the account picker"));
+    assert_accessible(&screen);
+}
+
+#[test]
+fn journal_error_banner_is_accessible() {
+    let server = FakeServer::new();
+    server.answer(POST_JOURNAL, 422, r#"{"error":"account 1000 is inactive"}"#);
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "10.00", "10.00");
+    gl(&state, GlMsg::Submit);
+    assert_accessible(&render(&state, "/gl/journal/new"));
+}
+
+#[test]
+fn balance_error_banner_is_accessible() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/gl/accounts/a1/balance",
+        500,
+        r#"{"error":"boom"}"#,
+    );
+    let state = signed_in(&server, ACCOUNTANT);
+    assert_accessible(&render(&state, "/gl/accounts/a1"));
+}
+
+#[test]
+fn a_401_signs_out_and_the_same_route_then_asks_for_sign_in() {
+    let server = FakeServer::new();
+    server.answer(GET_ACCOUNTS, 401, r#"{"error":"token expired"}"#);
+    let state = signed_in(&server, ACCOUNTANT);
+    // The first render makes the call; the server refuses it and the session is dropped.
+    render(&state, "/gl");
+    assert!(state.session.current().is_none(), "a 401 must sign out");
+    // The route is unchanged, so the same path now shows the sign-in prompt.
+    let text = all_text(&render(&state, "/gl"));
+    assert!(text.contains("Sign in to continue."), "{text}");
+}
+
+#[test]
+fn navigation_is_by_button_so_the_session_survives_a_move() {
+    use tpt_appfront::core::NodeKind;
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, "/gl");
+    let plain_links = walk(&screen)
+        .into_iter()
+        .filter(|node| matches!(node.kind, NodeKind::Link { .. }))
+        .count();
+    assert_eq!(
+        plain_links, 0,
+        "a plain <a href> reloads the page and drops the session"
+    );
+    // A balance row's button asks the shell to move, and the session is kept.
+    assert_eq!(
+        apply(&state, Msg::Navigate("/gl/accounts/a1".into())).as_deref(),
+        Some("/gl/accounts/a1")
+    );
+    assert!(state.session.current().is_some());
+}

@@ -115,4 +115,5 @@ Used by every domain that charges, discounts or taxes, through a route link (K10
 ## Gaps this exposes in the core
 - A `Module` needs a way to publish its route patterns for K10. Add `Module::screens` introspection in the core.
 - Tables and forms need the transport to be async (spec 5.6, risk 2). K1, K5 and K7 depend on `Resource`.
+  - Decided (M1): requests are async. `api::Transport` is the native async trait, and `api::DynTransport` is its object-safe form, held by `AppState`. Calls run through `api::spawn` (the browser spawns them, host tests run them to completion). Each loaded value is a generation-checked slot in the module's state, not a `tpt_appfront` `Resource`, because a slot can also say "not asked for yet". See `docs/write-a-module.md`.
 - A shared "document" type for K9 should live in the core so `ar`, `ap` and `proc` do not each define one.
