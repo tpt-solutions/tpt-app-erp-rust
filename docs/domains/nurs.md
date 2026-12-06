@@ -1,7 +1,10 @@
 # Nurseries and horticulture (nurs)
 
 Crate: tpt-app-erp-nurs      Wave: 6 (niche)      Server: new vertical
-Asks: A29                    Status: design draft
+Asks: A29                    Status: server built (tpt-erp-rust nurs crate, 30f4068); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): price by size grade, volume discounts. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Grow and sell plants: batches by growth stage, bench and bay locations, potting-up and moves,

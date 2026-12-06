@@ -3,6 +3,9 @@
 Crate: tpt-app-erp-ar      Wave: 2      Server: new vertical
 Asks: A12                  Status: server built (tpt-erp-rust db22dcc); app crate not started
 
+Rate cards (ask A34, `docs/domains/rates.md`): late fee, interest, early-pay discount. Planned; the server holds the cards, the app shows the computed amounts.
+
+
 ## 1. Purpose and personas
 Invoice customers, record payments, and chase what is owed. `ar` sets the header-and-lines document
 pattern (shared kit K9) that `ap`, `proc` and `oms` reuse.
@@ -86,4 +89,4 @@ Contract: issue then pay, and an overpay 409. Acceptance: create, issue, part-pa
 - Tax treatment, invoice legal content, e-invoicing and number-sequence rules vary by country. The app
   shows what the server produces and claims no compliance.
 - PDF output: produce on the server, link to it. A client PDF crate needs a licence check.
-- Late fees and dunning are policy; keep them to server plugins.
+- Late fees are a rate card (`docs/domains/rates.md`); dunning stays policy on the server.

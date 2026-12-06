@@ -1,6 +1,6 @@
 # A26: Scrap and recycling vertical (scrap)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (49a5c2c), not filed
 Source: the server section of [scrap.md](../domains/scrap.md). The routes below are copied from there.
 
 ## Problem

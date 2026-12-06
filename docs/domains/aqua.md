@@ -1,7 +1,10 @@
 # Aquaculture and hatcheries (aqua)
 
 Crate: tpt-app-erp-aqua      Wave: 6 (niche)      Server: new vertical
-Asks: A27                    Status: design draft
+Asks: A27                    Status: server built (tpt-erp-rust aqua crate, a391d88); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): price by size grade, volume discounts. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Run a fish, shellfish or hatchery operation: tanks and ponds, stocking batches, feeding, mortality,

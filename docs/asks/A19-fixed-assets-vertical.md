@@ -1,6 +1,6 @@
 # A19: Fixed assets vertical (fa)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in tpt-erp-rust (39596b9); not filed
 Source: the server section of [fa.md](../domains/fa.md). The routes below are copied from there.
 
 ## Problem

@@ -1,6 +1,6 @@
 # A21: Field service vertical (fsm)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (0694ee5), not filed
 Source: the server section of [fsm.md](../domains/fsm.md). The routes below are copied from there.
 
 ## Problem

@@ -1,6 +1,6 @@
 # A22: Construction vertical (con)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (2921474), not filed
 Source: the server section of [construction.md](../domains/construction.md). The routes below are copied from there.
 
 ## Problem

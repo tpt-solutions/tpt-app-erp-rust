@@ -1,6 +1,6 @@
 # A14: Procurement vertical (proc)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in tpt-erp-rust (proc crate); not filed
 Source: the server section of [proc.md](../domains/proc.md). The routes below are copied from there.
 
 ## Problem

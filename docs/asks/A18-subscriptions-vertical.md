@@ -1,6 +1,6 @@
 # A18: Subscriptions vertical (subs)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in tpt-erp-rust (8c557c8; trial cancel and past-due route added; invoice requests not ar invoices); not filed
 Source: the server section of [subs.md](../domains/subs.md). The routes below are copied from there.
 
 ## Problem

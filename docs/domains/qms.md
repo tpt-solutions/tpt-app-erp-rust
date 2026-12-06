@@ -1,7 +1,7 @@
 # Quality and compliance (qms)
 
 Crate: tpt-app-erp-qms      Wave: 3      Server: new vertical
-Asks: A15                   Status: design draft
+Asks: A15                   Status: server built (tpt-erp-rust qms crate); app crate not started
 
 ## 1. Purpose and personas
 Keep quality records: inspections, non-conformances, corrective actions, and documents with

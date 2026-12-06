@@ -1,6 +1,6 @@
 # A27: Aquaculture vertical (aqua)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (a391d88), not filed
 Source: the server section of [aqua.md](../domains/aqua.md). The routes below are copied from there.
 
 ## Problem

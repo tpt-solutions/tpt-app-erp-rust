@@ -3,6 +3,9 @@
 Crate: tpt-app-erp-tms      Wave: 1      Server: ready (dispatch score only)
 Asks: A10, A30              Status: design draft
 
+Rate cards (ask A34, `docs/domains/rates.md`): haulage by distance, weight and zone. Planned; the server holds the cards, the app shows the computed amounts.
+
+
 ## 1. Purpose and personas
 Plan and watch deliveries: vehicles, drivers, trips, stops, geofences and driver hours. The server
 engine has GPS ingestion, geofencing, route optimisation, hours-of-service rules and a Wasm dispatch

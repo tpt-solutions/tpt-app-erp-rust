@@ -1,7 +1,10 @@
 # Scrap and recycling yards (scrap)
 
 Crate: tpt-app-erp-scrap      Wave: 6 (niche)      Server: new vertical
-Asks: A26                     Status: design draft
+Asks: A26                     Status: server built (tpt-erp-rust scrap crate, 49a5c2c); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): price list by grade, deductions for moisture or contamination. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Buy scrap from sellers, weigh it, grade it, sort it into stock, and sell loads to mills and

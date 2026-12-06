@@ -1,7 +1,10 @@
 # Rentals and bookings (rent)
 
 Crate: tpt-app-erp-rent      Wave: 5      Server: new vertical
-Asks: A24                    Status: design draft
+Asks: A24                    Status: server built (tpt-erp-rust rent crate, b35dfee); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): hourly, daily and weekly rates, deposit, damage and cleaning fees. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Rent out things and spaces by the hour, day or week: equipment, vehicles, rooms, venues. It manages
@@ -36,7 +39,7 @@ availability, bookings, deposits and returns. This domain replaces HR and payrol
 - Resource: id, name, kind, capacity, rate card (hourly, daily, weekly, deposit as `Money`), status. Customer: contact, ID check reference.
 - Booking: resource, customer, start, end, status, quote, deposit, charges.
 - Booking: `Requested => Confirmed`, `Confirmed => CheckedOut`, `CheckedOut => Returned`, `Returned => Closed`, `Requested => Cancelled`, `Confirmed => Cancelled`, `Confirmed => NoShow`.
-- Times are ISO 8601 with offset; the server owns time zones. Rates and fees are server-computed.
+- Times are ISO 8601 with offset; the server owns time zones. Rates and fees are server-computed from the resource's rate card (`docs/domains/rates.md`).
 
 ## 5. Screens
 | Path | Screen | Access |

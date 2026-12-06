@@ -1,6 +1,6 @@
 # A29: Nursery vertical (nurs)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (30f4068), not filed
 Source: the server section of [nurs.md](../domains/nurs.md). The routes below are copied from there.
 
 ## Problem

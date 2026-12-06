@@ -1,7 +1,7 @@
 # Field service (fsm)
 
 Crate: tpt-app-erp-fsm      Wave: 5      Server: new vertical
-Asks: A21                   Status: design draft
+Asks: A21                   Status: server built (tpt-erp-rust fsm crate, 0694ee5); app crate not started
 
 ## 1. Purpose and personas
 Send technicians to customer sites: jobs, scheduling, parts used, sign-off, and invoicing. Like `cmms`,

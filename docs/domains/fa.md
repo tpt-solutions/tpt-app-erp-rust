@@ -1,7 +1,7 @@
 # Fixed assets (fa)
 
 Crate: tpt-app-erp-fa      Wave: 4      Server: new vertical
-Asks: A19                  Status: design draft
+Asks: A19                  Status: server built (tpt-erp-rust fa crate, 39596b9); app crate not started
 
 ## 1. Purpose and personas
 Register long-lived assets, depreciate them on a schedule, and record disposal. The server computes

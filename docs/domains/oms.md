@@ -3,6 +3,9 @@
 Crate: tpt-app-erp-oms      Wave: 1      Server: ready (catalog CRUD, orders CRUD, checkout)
 Asks: A10, A31              Status: design draft
 
+Rate cards (ask A34, `docs/domains/rates.md`): shipping, promotions, loyalty accrual, tax code mapping. Planned; the server holds the cards, the app shows the computed amounts.
+
+
 ## 1. Purpose and personas
 Manage the product catalog, see orders, and check out a basket. The server runs a saga that
 reserves stock, applies a promotion, posts the sale to the ledger, and ships.

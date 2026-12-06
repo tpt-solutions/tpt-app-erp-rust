@@ -1,7 +1,10 @@
 # Projects and time (psa)
 
 Crate: tpt-app-erp-psa      Wave: 4      Server: new vertical
-Asks: A20                   Status: design draft
+Asks: A20                   Status: server built (tpt-erp-rust psa crate, 2526378); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): bill rates by role, markup on expenses. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Run client projects: tasks, budgets, time and expense records, and billing from them. It records

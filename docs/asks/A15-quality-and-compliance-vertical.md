@@ -1,6 +1,6 @@
 # A15: Quality and compliance vertical (qms)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in tpt-erp-rust (qms crate); not filed
 Source: the server section of [qms.md](../domains/qms.md). The routes below are copied from there.
 
 ## Problem

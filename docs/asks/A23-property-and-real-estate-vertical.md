@@ -1,6 +1,6 @@
 # A23: Property and real estate vertical (re)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (4a7bd17), not filed
 Source: the server section of [re.md](../domains/re.md). The routes below are copied from there.
 
 ## Problem

@@ -3,6 +3,7 @@
 Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Checked against source: 2026-12-05
 Labels (suggested): feature, pricing, api
 Design: `docs/domains/rates.md` in tpt-app-erp-rust (sections 3 to 5 are the contract)
+Status: PARTIALLY IMPLEMENTED on master in tpt-erp-rust. Slice 1 (`crates/tpt-erp-rates`, 2ad7cd5) and slice 2 (`examples/rates`, 134f495; clippy fix aaf4e59). Not yet: gl tax-table migration and ar/pos integration (slice 3), plugin composition (slice 4). Open questions settled on the recommendations: new crate; bounded plugin delta applied after rules; one currency per card (USD); tax as a flag.
 
 ## Problem
 A deployment cannot change a fee, rate, discount or tax percentage without writing and compiling a

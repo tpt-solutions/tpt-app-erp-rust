@@ -1,7 +1,7 @@
 # Procurement (proc)
 
 Crate: tpt-app-erp-proc      Wave: 2      Server: new vertical
-Asks: A14                    Status: design draft
+Asks: A14                    Status: server built (tpt-erp-rust proc crate); app crate not started
 
 ## 1. Purpose and personas
 Request, order and receive what the business buys. Requisition to purchase order to goods receipt.

@@ -1,6 +1,6 @@
 # A25: Craft beverage vertical (brew)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (9a3d039), not filed
 Source: the server section of [brew.md](../domains/brew.md). The routes below are copied from there.
 
 ## Problem
@@ -14,6 +14,7 @@ The app will not depend on these routes until they exist (spec 10). Until then t
 | CRUD | /brew/recipes, /brew/vessels | brewmaster write | CRUD (F1 to F5) | |
 | CRUD | /brew/batches | cellar | CRUD with ETag | 412 |
 | POST | /brew/batches/{id}/transition | cellar | 200 | 409, 422 |
+| POST | /brew/batches/{id}/fill | cellar | 201 (added by the server: litres from the brewhouse into a vessel; the first fill starts brewing) | 409, 422 |
 | POST | /brew/transfers | cellar | 201 (from vessel, to vessel, volume) | 409 (volume above content), 422 |
 | POST | /brew/batches/{id}/readings | cellar | 201 (gravity, pH, temperature) | 422 |
 | POST | /brew/packaging-runs | cellar | 201 lots created | 409, 422 |

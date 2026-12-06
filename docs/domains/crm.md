@@ -1,7 +1,7 @@
 # CRM and sales (crm)
 
 Crate: tpt-app-erp-crm      Wave: 4      Server: new vertical
-Asks: A17                   Status: design draft
+Asks: A17                   Status: server built (tpt-erp-rust crm crate, 6b4faa2); app crate not started
 
 ## 1. Purpose and personas
 Track accounts, contacts, leads and deals through a pipeline, and turn won deals into orders or

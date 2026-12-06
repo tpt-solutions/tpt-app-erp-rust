@@ -1,6 +1,6 @@
 # A28: Marina vertical (marina)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master (62e9137), not filed
 Source: the server section of [marina.md](../domains/marina.md). The routes below are copied from there.
 
 ## Problem

@@ -1,7 +1,10 @@
 # Marinas and boatyards (marina)
 
 Crate: tpt-app-erp-marina      Wave: 6 (niche)      Server: new vertical
-Asks: A28                      Status: design draft
+Asks: A28                      Status: server built (tpt-erp-rust marina crate, 62e9137); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): seasonal, monthly and transient rates, utilities. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Run a marina or boatyard: berths and slips, vessels and owners, seasonal and transient bookings,

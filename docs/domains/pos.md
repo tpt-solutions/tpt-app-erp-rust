@@ -3,6 +3,9 @@
 Crate: tpt-app-erp-pos      Wave: 1      Server: ready (one route: sale)
 Asks: A10, A32              Status: design draft
 
+Rate cards (ask A34, `docs/domains/rates.md`): shipping, promotions, loyalty accrual, tax code mapping. Planned; the server holds the cards, the app shows the computed amounts.
+
+
 ## 1. Purpose and personas
 Ring sales at a register: lines, split tender, tax, discounts and loyalty. The server engine also
 supports returns, exchanges, drawer reconciliation and an offline sync log, but only `/sale` is
@@ -102,4 +105,4 @@ server totals.
   authorisation.
 - A barcode scanner library must pass the licence check (spec 15.3). A browser keyboard-wedge scanner
   needs no library.
-- Open: tax rules and rounding by jurisdiction live in a server plugin.
+- Open: tax rules and rounding by jurisdiction are a tax rate card (`docs/domains/rates.md`).

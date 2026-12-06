@@ -1,7 +1,7 @@
 # Maintenance (cmms)
 
 Crate: tpt-app-erp-cmms      Wave: 3      Server: new vertical
-Asks: A16                    Status: design draft
+Asks: A16                    Status: server built (tpt-erp-rust cmms crate); app crate not started
 
 ## 1. Purpose and personas
 Keep equipment running: asset register, preventive schedules, work orders, parts, and downtime.

@@ -1,6 +1,6 @@
 # A16: Maintenance vertical (cmms)
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in tpt-erp-rust (cmms crate); not filed
 Source: the server section of [cmms.md](../domains/cmms.md). The routes below are copied from there.
 
 ## Problem

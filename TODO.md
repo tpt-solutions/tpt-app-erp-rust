@@ -209,21 +209,21 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 - [x] **proc**: Procurement (server: new vertical; asks: A14)
   - [x] design doc ([proc.md](docs/domains/proc.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [ ] module crate `tpt-app-erp-proc` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 
-### Wave 3: warehouse, factory, quality, maintenance (wms and mes blocked on A7)
+### Wave 3: warehouse, factory, quality, maintenance (wms and mes: server routes live, A7 7c5924f)
 
-- [x] **wms**: Warehouse and 3PL (server: engine only; asks: A7)
+- [x] **wms**: Warehouse and 3PL (server: routes live; asks: A7)
   - [x] design doc ([wms.md](docs/domains/wms.md))
   - [ ] ask filed in tpt-erp-rust
   - [ ] server routes live
   - [ ] module crate `tpt-app-erp-wms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
-- [x] **mes**: Manufacturing (server: engine only; asks: A7)
+- [x] **mes**: Manufacturing (server: routes live; asks: A7)
   - [x] design doc ([mes.md](docs/domains/mes.md))
   - [ ] ask filed in tpt-erp-rust
   - [ ] server routes live
@@ -233,14 +233,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 - [x] **qms**: Quality and compliance (server: new vertical; asks: A15)
   - [x] design doc ([qms.md](docs/domains/qms.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (tpt-erp-rust qms crate: checklists, inspections raising non-conformances, NC state machine, actions, documents with revisions, lot trace; erp-server mount and role gate)
   - [ ] module crate `tpt-app-erp-qms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **cmms**: Maintenance (server: new vertical; asks: A16)
   - [x] design doc ([cmms.md](docs/domains/cmms.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (tpt-erp-rust cmms crate: assets and meters, work orders with assignee rules, time and parts, preventive schedules run on the server, backlog and downtime; erp-server mount and role gate)
   - [ ] module crate `tpt-app-erp-cmms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
@@ -249,29 +249,29 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **crm**: CRM and sales (server: new vertical; asks: A17)
   - [x] design doc ([crm.md](docs/domains/crm.md))
-  - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [ ] ask filed in tpt-erp-rust (A17 drafted, not filed)
+  - [x] server routes live (6b4faa2; win records a handoff; the order or invoice is not created yet)
   - [ ] module crate `tpt-app-erp-crm` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **subs**: Subscriptions and recurring billing (server: new vertical; asks: A18)
   - [x] design doc ([subs.md](docs/domains/subs.md))
-  - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [ ] ask filed in tpt-erp-rust (A18 drafted, not filed)
+  - [x] server routes live (8c557c8; billing records invoice requests; ar is not called)
   - [ ] module crate `tpt-app-erp-subs` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **fa**: Fixed assets (server: new vertical; asks: A19)
   - [x] design doc ([fa.md](docs/domains/fa.md))
-  - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [ ] ask filed in tpt-erp-rust (A19 drafted, not filed)
+  - [x] server routes live (39596b9; the ledger posts depreciation and disposal)
   - [ ] module crate `tpt-app-erp-fa` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **psa**: Projects and time (server: new vertical; asks: A20)
   - [x] design doc ([psa.md](docs/domains/psa.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (2526378)
   - [ ] module crate `tpt-app-erp-psa` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
@@ -282,27 +282,28 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] design doc ([fsm.md](docs/domains/fsm.md))
   - [ ] ask filed in tpt-erp-rust
   - [ ] server routes live
+  - [x] server routes live (0694ee5)
   - [ ] module crate `tpt-app-erp-fsm` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **con**: Construction (server: new vertical; asks: A22)
   - [x] design doc ([construction.md](docs/domains/construction.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (2921474; crate named `construction`, as `con` is reserved on Windows)
   - [ ] module crate `tpt-app-erp-con` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **re**: Property and real estate (server: new vertical; asks: A23)
   - [x] design doc ([re.md](docs/domains/re.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (4a7bd17; crate `property`, mounted at `/re`)
   - [ ] module crate `tpt-app-erp-re` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **rent**: Rentals and bookings (server: new vertical; asks: A24)
   - [x] design doc ([rent.md](docs/domains/rent.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (b35dfee; crate `rent`, mounted at `/rent`)
   - [ ] module crate `tpt-app-erp-rent` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
@@ -312,35 +313,35 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 - [x] **brew**: Craft beverage production (server: new vertical; asks: A25)
   - [x] design doc ([brew.md](docs/domains/brew.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (9a3d039; crate `brew`, mounted at `/brew`; duty is 501 until its plugin is wired)
   - [ ] module crate `tpt-app-erp-brew` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **scrap**: Scrap and recycling yards (server: new vertical; asks: A26)
   - [x] design doc ([scrap.md](docs/domains/scrap.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (49a5c2c; crate `scrap`, mounted at `/scrap`; scale feed is 503 until wired; outbound weighing not built)
   - [ ] module crate `tpt-app-erp-scrap` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **aqua**: Aquaculture and hatcheries (server: new vertical; asks: A27)
   - [x] design doc ([aqua.md](docs/domains/aqua.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (a391d88; crate `aqua`, mounted at `/aqua`; sensor feed not wired, alarms recorded not delivered, merge not built)
   - [ ] module crate `tpt-app-erp-aqua` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **marina**: Marinas and boatyards (server: new vertical; asks: A28)
   - [x] design doc ([marina.md](docs/domains/marina.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (62e9137; crate `marina`, mounted at `/marina`; tax, deposits and owner portal not built)
   - [ ] module crate `tpt-app-erp-marina` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
 - [x] **nurs**: Nurseries and horticulture (server: new vertical; asks: A29)
   - [x] design doc ([nurs.md](docs/domains/nurs.md))
   - [ ] ask filed in tpt-erp-rust
-  - [ ] server routes live
+  - [x] server routes live (30f4068; crate `nurs`, mounted at `/nurs`; no sale posted yet; labour not costed)
   - [ ] module crate `tpt-app-erp-nurs` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [ ] contract test passes against a real erp-server
@@ -356,8 +357,8 @@ Filing and review
 - [ ] Fix the stale module comment in `examples/erp-server/src/lib.rs` (says GL accounts are open to any principal; the handlers require roles) (finding F11)
 
 Rate cards (ask A34, docs/domains/rates.md)
-- [ ] Settle A34's open questions: new crate or inside `tpt-erp-entity`, plugin composition limits, multi-currency, tax flag versus separate type
-- [ ] Once A34's shape is fixed, change the fee and rate fields in these docs to rate-card references: ar, re, oms, pos, subs, psa, con, rent, marina, scrap, brew, tms, aqua, nurs
+- [x] Settle A34's open questions on the recommendations: new crate `tpt-erp-rates`; plugin adjusts the rule result within a bounded delta, after the rules; one currency per card in v1 (USD); tax as a flag on the card with `tax_admin` to publish (tpt-erp-rust 2ad7cd5, 134f495, aaf4e59)
+- [x] Once A34's shape is fixed, change the fee and rate fields in these docs to rate-card references (done: each domain doc has a rate-card line and the plugin-based fee notes now point to the cards; tpt-app-erp-rust docs, not committed): ar, re, oms, pos, subs, psa, con, rent, marina, scrap, brew, tms, aqua, nurs
 - [ ] Decide the card roles: `rate_admin`, `tax_admin`, and who may read cards
 - [ ] Design test cases for the rate editor: rounding per line versus per total, overlapping tiers, second-person publish
 
@@ -425,39 +426,39 @@ Keeping the docs honest
 
 File each as an issue in `tpt-erp-rust` before the app depends on it.
 
-- [ ] A1: CORS layer on erp-server (workaround: same-origin proxy)
+- [x] A1: CORS layer on erp-server (workaround: same-origin proxy): built in tpt-erp-rust (0b54af0; opt-in via TPT_CORS_ORIGINS); not filed
 - [x] A2: Journal listing `GET /gl/journal` (workaround: none): built on tpt-erp-rust master, 3ac79bd (direct, not filed)
 - [x] A3: Trial balance `GET /gl/trial-balance` (workaround: client-side sum, advisory): built in 3ac79bd
-- [ ] A4: Idempotency key on `POST /gl/journal` (workaround: disable submit in flight)
-- [ ] A5: Auth configuration discovery (workaround: build-time config)
+- [x] A4: Idempotency key on `POST /gl/journal` (workaround: disable submit in flight): built in tpt-erp-rust (0b54af0); not filed
+- [x] A5: Auth configuration discovery (workaround: build-time config): `GET /auth/config` in tpt-erp-rust (afe02e0); the client id stays client configuration; not filed
 - [x] A6: Period listing and status (workaround: free-text period): `GET /gl/periods` in 3ac79bd
-- [ ] A7: HTTP routes for WMS and MES (blocks wms and mes in wave 3)
+- [x] A7: HTTP routes for WMS and MES, implemented on master in tpt-erp-rust (7c5924f); not filed
 - [ ] A8: OpenAPI document for GL routes (workaround: hand-written client)
 - [ ] A9: Persistent tenant storage (workaround: app tolerates resets)
-- [ ] A10: Consistent JSON errors and role checks on OMS, POS and TMS routes (findings F7, F8)
-- [ ] A11: Inventory vertical (inv)
-- [ ] A12: Receivables and billing vertical (ar)
-- [ ] A13: Payables vertical (ap)
-- [ ] A14: Procurement vertical (proc)
-- [ ] A15: Quality and compliance vertical (qms)
-- [ ] A16: Maintenance vertical (cmms)
-- [ ] A17: CRM and sales vertical (crm)
-- [ ] A18: Subscriptions vertical (subs)
-- [ ] A19: Fixed assets vertical (fa)
-- [ ] A20: Projects and time vertical (psa)
-- [ ] A21: Field service vertical (fsm)
-- [ ] A22: Construction vertical (con)
-- [ ] A23: Property and real estate vertical (re)
-- [ ] A24: Rentals and bookings vertical (rent)
-- [ ] A25: Craft beverage vertical (brew)
-- [ ] A26: Scrap and recycling vertical (scrap)
-- [ ] A27: Aquaculture vertical (aqua)
-- [ ] A28: Marina vertical (marina)
-- [ ] A29: Nursery vertical (nurs)
+- [x] A10: Consistent JSON errors and role checks on OMS, POS and TMS routes (findings F7, F8): role checks and JSON errors on checkout, sale and score (tpt-erp-rust 90d74e7 and earlier); malformed path and query answered as JSON 400 after the role check (908d9c6)
+- [x] A11: Inventory vertical (inv), implemented on master in tpt-erp-rust (463c3c3); not filed
+- [x] A12: Receivables and billing vertical (ar), implemented on master in tpt-erp-rust (db22dcc); not filed
+- [x] A13: Payables vertical (ap), implemented on master in tpt-erp-rust (c42b1c7); not filed
+- [x] A14: Procurement vertical (proc), implemented on master in tpt-erp-rust (ff40695); not filed
+- [x] A15: Quality and compliance vertical (qms), implemented on master in tpt-erp-rust (d0822d0); not filed
+- [x] A16: Maintenance vertical (cmms), implemented on master in tpt-erp-rust (895653f); not filed
+- [x] A17: CRM and sales vertical (crm), implemented on master in tpt-erp-rust (6b4faa2); not filed
+- [x] A18: Subscriptions vertical (subs), implemented on master in tpt-erp-rust (8c557c8); not filed
+- [x] A19: Fixed assets vertical (fa), implemented on master in tpt-erp-rust (39596b9); not filed
+- [x] A20: Projects and time vertical (psa), implemented on master in tpt-erp-rust (2526378); not filed
+- [x] A21: Field service vertical (fsm), implemented on master in tpt-erp-rust (0694ee5); not filed
+- [x] A22: Construction vertical (con), implemented on master in tpt-erp-rust (2921474); not filed
+- [x] A23: Property and real estate vertical (re), implemented on master in tpt-erp-rust (4a7bd17); not filed
+- [x] A24: Rentals and bookings vertical (rent), implemented on master in tpt-erp-rust (b35dfee); not filed
+- [x] A25: Craft beverage vertical (brew), implemented on master in tpt-erp-rust (9a3d039); not filed
+- [x] A26: Scrap and recycling vertical (scrap), implemented on master in tpt-erp-rust (49a5c2c); not filed
+- [x] A27: Aquaculture vertical (aqua), implemented on master in tpt-erp-rust (a391d88); not filed
+- [x] A28: Marina vertical (marina), implemented on master in tpt-erp-rust (62e9137); not filed
+- [x] A29: Nursery vertical (nurs), implemented on master in tpt-erp-rust (30f4068); not filed
 - [ ] A30: TMS fleet routes: vehicles, drivers, trips, hours of service: fleet CRUD and optimise (13bb8c2), geofences, duty, hours and positions (fc1f3e1); the bus feed into the position store is not wired
 - [ ] A31: OMS returns, order transitions and backorder fulfilment routes: transition, return request and backorder fulfil built in tpt-erp-rust 2211ff1 (7 tests); return receive and refund routes not built
 - [ ] A32: POS returns, exchange, drawer reconciliation and loyalty routes; whole-cent amounts (finding F9): built in tpt-erp-rust edd7a97 (Money amounts with an integer fallback for one release; six routes; Idempotency-Key on the write routes). Pending: the app's register screens and removing the integer fallback next minor version
-- [ ] A33: GL reporting and period-close routes (extends A2, A3, A6): reports built in 3ac79bd (`/gl/reports/income-statement`, `/gl/reports/balance-sheet`); period transition route built in 1fc83f5 (the balanced-ledger gate on `closed` is not covered by a test, since postings always balance)
-- [ ] A34: Customer-editable rate cards, evaluated on the server (design: docs/domains/rates.md)
+- [x] A33: GL reporting and period-close routes (extends A2, A3, A6): reports built in 3ac79bd (`/gl/reports/income-statement`, `/gl/reports/balance-sheet`); period transition route built in 1fc83f5. The balanced-ledger gate on `closed` is exercised on its passing path by the close-graph test. Its refusal path cannot be reached through the public API, since every posting must balance, so no test covers it; not filed
+- [ ] A34: Customer-editable rate cards, evaluated on the server (design: docs/domains/rates.md). Slices 1 and 2 on master in tpt-erp-rust (model and evaluator 2ad7cd5; HTTP API, audit, impact 134f495; clippy fix aaf4e59). Open: slice 3 (gl tax migration, ar and pos integration), slice 4 (plugin composition)
 
 Issue text drafted, not yet filed: [A10](docs/asks/A10-consistent-errors-and-roles.md), [A32](docs/asks/A32-pos-cents-and-routes.md), [A34](docs/asks/A34-rate-cards.md).

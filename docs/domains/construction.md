@@ -1,7 +1,10 @@
 # Construction (con)
 
 Crate: tpt-app-erp-con      Wave: 5      Server: new vertical
-Asks: A22                   Status: design draft
+Asks: A22                   Status: server built (tpt-erp-rust construction crate, 2921474); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): retention percentage, markup. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Job costing for builders and trades: jobs, cost codes, budgets, subcontractors, change orders, and

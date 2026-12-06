@@ -1,6 +1,6 @@
 # A7: HTTP routes for WMS and MES
 
-Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: DRAFT, not filed
+Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Status: IMPLEMENTED on master in tpt-erp-rust (7c5924f, wms and mes routes); not filed
 Source: the server section of [wms.md](../domains/wms.md), [mes.md](../domains/mes.md). The routes below are copied from there.
 
 ## Problem

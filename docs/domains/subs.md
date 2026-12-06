@@ -1,7 +1,10 @@
 # Subscriptions and recurring billing (subs)
 
 Crate: tpt-app-erp-subs      Wave: 4      Server: new vertical
-Asks: A18                    Status: design draft
+Asks: A18                    Status: server built (tpt-erp-rust subs crate); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): plan price tiers, usage tiers, proration rule. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Sell recurring plans: plans, subscriptions, renewal, usage, and the invoices they generate. Invoices

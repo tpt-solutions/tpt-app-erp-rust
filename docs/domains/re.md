@@ -1,7 +1,10 @@
 # Property and real estate (re)
 
 Crate: tpt-app-erp-re      Wave: 5      Server: new vertical
-Asks: A23                  Status: design draft
+Asks: A23                  Status: server built (tpt-erp-rust property crate, 4a7bd17); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): late fee, interest. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Manage rental property: properties, units, leases, rent charges, tenant payments and maintenance
@@ -37,7 +40,7 @@ requests. It is a landlord and agent tool for ordinary leases.
 - Property, unit, tenant (personal data), lease (unit, tenant, start, end, rent as `Money`, deposit as `Money`, schedule).
 - Lease: `Draft => Active`, `Active => Renewed`, `Active => Terminated`, `Active => Expired`, `Draft => Cancelled`.
 - Deposits are held in a liability account; the app shows the held amount, never moves it directly.
-- Late fees are computed by a server plugin. No local arithmetic.
+- Late fees are computed from a rate card on the server. No local arithmetic.
 
 ## 5. Screens
 | Path | Screen | Access |

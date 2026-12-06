@@ -1,7 +1,7 @@
 # Manufacturing (mes)
 
 Crate: tpt-app-erp-mes      Wave: 3      Server: engine only (no HTTP routes)
-Asks: A7                    Status: design draft
+Asks: A7                    Status: server built (tpt-erp-rust mes crate, routes 7c5924f); app crate not started
 
 ## 1. Purpose and personas
 Plan material needs from a bill of materials, run work through the shop floor, and measure how well
@@ -91,6 +91,6 @@ Screens: illegal advance, exhausted rework, empty BOM. Contract (after A7): expl
 explode a BOM, run a unit to Finished and one through rework, read OEE.
 
 ## 11. Risks, legal notes and open questions
-- Blocked until A7. Machine telemetry (`telemetry.rs`) arrives over MQTT on the server; the app reads OEE only.
+- Unblocked: the A7 routes are live on the server (tpt-erp-rust 7c5924f). Machine telemetry (`telemetry.rs`) arrives over MQTT on the server; the app reads OEE only.
 - Industry rules (medical, aerospace traceability) are out of scope; `qms` carries the records.
 - Open: floats appear in OEE; keep them out of any money or quantity totals.

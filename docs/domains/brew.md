@@ -1,7 +1,10 @@
 # Craft beverage production (brew)
 
 Crate: tpt-app-erp-brew      Wave: 6 (niche)      Server: new vertical
-Asks: A25                    Status: design draft
+Asks: A25                    Status: server built (tpt-erp-rust brew crate, 9a3d039); app crate not started
+
+Rate cards (ask A34, `docs/domains/rates.md`): excise by product and strength, per-unit fees. Planned; the server holds the cards, the app shows the computed amounts.
+
 
 ## 1. Purpose and personas
 Run a brewery, winery or distillery: recipes, tanks and barrels, production batches, packaging
@@ -36,7 +39,7 @@ history and the duty working in one place.
 - Recipe: ingredients with quantities, target readings. Vessel: tank or barrel, capacity (decimal litres), current content, status.
 - Batch: recipe, vessels, volumes, readings, cost (`Money`). Packaging run: format, count, lot numbers, volume used.
 - Batch: `Planned => Brewing`, `Brewing => Fermenting`, `Fermenting => Conditioning`, `Conditioning => Packaged`, `Packaged => Closed`, `Fermenting => Dumped`, `Conditioning => Dumped`.
-- Volumes are decimal strings in litres. Strength is a decimal percentage. Duty is a server-plugin computation returning `Money` per period; rates are plugin data, not app code.
+- Volumes are decimal strings in litres. Strength is a decimal percentage. Duty is a server computation returning `Money` per period, from an excise rate card (`docs/domains/rates.md`), not app code.
 
 ## 5. Screens
 | Path | Screen | Access |
