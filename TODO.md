@@ -94,7 +94,7 @@ Still to do:
 - [x] After a successful post, refresh balances from the server; never compute locally (spec 5.4)
 - [x] Route guard: viewer opening `/gl/journal/new` sees "Not allowed", not a failing form
 - [x] Nav and in-app links are buttons that send `Msg::Navigate`. A plain `<a href>` reloads the page and drops the in-memory session; found in headless Chrome on 2026-12-07 when "Post journal entry" hit a 404 on the static server. The framework renders plain links, so this is a workaround until the framework intercepts link clicks (not filed in `tpt-erp-rust`)
-- [ ] A 404 from the API base reads "That item was not found." when no server is behind `/api` (found in headless Chrome, 2026-12-07). A 404 that is not erp-server's JSON error should read as "the server is not reachable"
+- [x] A 404 from the API base reads "That item was not found." when no server is behind `/api` (found in headless Chrome, 2026-12-07). Fixed: a 404 without erp-server's JSON envelope now maps to Network ("Could not reach the server"), checked in headless Chrome 2026-12-07.
 
 ### Input and display rules
 - [x] Decimal-only amount field: rejects letters, exponents, extra decimal places (the rule runs on the typed text when the draft is checked and submitted; the field itself accepts any text)

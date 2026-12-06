@@ -46,7 +46,10 @@ impl ApiError {
             400 => ApiError::BadRequest(message),
             401 => ApiError::Unauthorized,
             403 => ApiError::Forbidden,
-            404 => ApiError::NotFound,
+            // erp-server answers a missing item with its JSON envelope. Any other 404 comes from
+            // the proxy or the static host, which means erp-server was not reached at all.
+            404 if serde_json::from_str::<ErrorBody>(body).is_ok() => ApiError::NotFound,
+            404 => ApiError::Network,
             409 => ApiError::PeriodClosed(message),
             422 => ApiError::Invalid(message),
             500 => ApiError::Internal,
@@ -97,7 +100,10 @@ mod tests {
     fn maps_each_status_to_its_variant() {
         assert_eq!(ApiError::from_response(401, ""), ApiError::Unauthorized);
         assert_eq!(ApiError::from_response(403, ""), ApiError::Forbidden);
-        assert_eq!(ApiError::from_response(404, ""), ApiError::NotFound);
+        assert_eq!(
+            ApiError::from_response(404, r#"{"error":"no such account"}"#),
+            ApiError::NotFound
+        );
         assert_eq!(
             ApiError::from_response(500, "secret detail"),
             ApiError::Internal
@@ -116,6 +122,18 @@ mod tests {
         assert_eq!(
             ApiError::from_response(409, closed),
             ApiError::PeriodClosed("period 2026-11 is closed or locked".into())
+        );
+    }
+
+    #[test]
+    fn a_404_without_the_server_envelope_means_the_server_was_not_reached() {
+        // The static host's page for an unknown path, behind an API base with no server.
+        let page = "<html><body>File not found.</body></html>";
+        assert_eq!(ApiError::from_response(404, page), ApiError::Network);
+        assert_eq!(ApiError::from_response(404, ""), ApiError::Network);
+        assert_eq!(
+            ApiError::from_response(404, page).user_message(),
+            "Could not reach the server. Check your connection."
         );
     }
 
