@@ -140,6 +140,7 @@ pub fn journal(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
         for (index, row) in draft.legs.rows().iter().enumerate() {
             let number = index + 1;
             c.with(UITree::container(|leg: &mut ContainerBuilder<Msg>| {
+                leg.text(format!("Leg {number}"));
                 leg.select(options.clone(), row.kind.account.clone())
                     .aria("label", format!("Account for leg {number}"))
                     .on_input(move |v| msg(GlMsg::LegAccount(index, v)));
@@ -157,6 +158,7 @@ pub fn journal(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
                         };
                         msg(GlMsg::LegSide(index, side))
                     });
+                leg.text("Amount");
                 leg.input(row.amount_text.clone())
                     .aria("label", format!("Amount for leg {number}"))
                     .on_input(move |v| msg(GlMsg::LegAmount(index, v)));

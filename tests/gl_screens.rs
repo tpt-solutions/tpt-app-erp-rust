@@ -513,3 +513,16 @@ fn navigation_is_by_button_so_the_session_survives_a_move() {
     );
     assert!(state.session.current().is_some());
 }
+
+#[test]
+fn journal_fields_have_visible_labels_as_well_as_accessible_names() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    let text = all_text(&render(&state, "/gl/journal/new"));
+    for label in ["Period", "Memo", "Leg 1", "Leg 2", "Amount"] {
+        assert!(
+            text.contains(label),
+            "missing visible label {label}: {text}"
+        );
+    }
+}

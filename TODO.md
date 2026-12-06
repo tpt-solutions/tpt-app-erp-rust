@@ -114,7 +114,7 @@ Still to do:
 - [ ] AppFront accessibility check run for each screen (spec 8.3, 11)
 
 ### Accessibility and responsive (spec 8.3, 8.5)
-- [ ] Every control has a label; errors use `role="alert"` and are tied to their field. Labels: every control has an accessible name, and the Period and Memo fields also have visible labels; the amount fields and the leg selects have no visible label. Alerts use `role="alert"` but are not tied to a field (checked in headless Chrome, 2026-12-07)
+- [ ] Every control has a label; errors use `role="alert"` and are tied to their field. Labels: every control has an accessible name. Visible labels now cover Period, Memo, each leg ("Leg n") and each amount; the leg selects show their chosen account or side as their visible text. Alerts use `role="alert"` but are not tied to a field (checked in headless Chrome, 2026-12-07)
 - [x] Every action reachable by Tab; legs list add and remove by keyboard (headless Chrome, 2026-12-07: Tab walks the header, the nav, the form fields, the leg controls and "Add leg" in order; "Post entry" is skipped while disabled)
 - [ ] Usable at 360 px wide; legs stack vertically below that width. No horizontal overflow at 360 px or 1280 px (headless Chrome, 2026-12-07). Not yet a rule: the app has no styles, so the legs always stack and the width rule has nothing to change.
 - [ ] Table scrolls horizontally instead of hiding columns
