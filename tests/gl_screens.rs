@@ -620,3 +620,45 @@ fn every_screen_passes_the_accessibility_lint_in_each_state() {
         assert_accessible(&render(&state, path));
     }
 }
+
+/// Whether some node has attribute `name` set to `value`.
+fn node_with_attr(ui: &UITree<Msg>, name: &str, value: &str) -> bool {
+    walk(ui)
+        .into_iter()
+        .any(|node| node.meta.attrs.iter().any(|(n, v)| n == name && v == value))
+}
+
+#[test]
+fn a_mistyped_amount_is_named_next_to_its_field_and_linked_to_it() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    gl(&state, GlMsg::LegAmount(0, "abc".into()));
+    let screen = render(&state, "/gl/journal/new");
+    let text = all_text(&screen);
+    assert!(text.contains("Enter a number such as 100.00."), "{text}");
+    // The error has an id, and the amount input points at it.
+    assert!(node_with_attr(&screen, "id", "amount-error-leg-1"));
+    assert!(node_with_attr(&screen, "role", "alert"));
+    assert!(node_with_attr(&screen, "aria-live", "polite"));
+    assert!(node_with_attr(
+        &screen,
+        "aria-describedby",
+        "amount-error-leg-1"
+    ));
+    assert_accessible(&screen);
+}
+
+#[test]
+fn an_empty_amount_is_not_flagged_before_the_user_types() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, "/gl/journal/new");
+    let screen = render(&state, "/gl/journal/new");
+    assert!(!node_with_attr(&screen, "id", "amount-error-leg-1"));
+    assert!(!node_with_attr(
+        &screen,
+        "aria-describedby",
+        "amount-error-leg-1"
+    ));
+}

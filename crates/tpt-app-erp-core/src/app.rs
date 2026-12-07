@@ -262,15 +262,24 @@ fn shell(
     })
 }
 
-/// The token sign-in screen. Development sign-in: production uses OIDC (spec M2).
+/// Whether this build offers the development token sign-in (spec 6.2). Debug builds (`trunk serve`,
+/// `trunk build`) offer it. Release builds, which are the production builds, do not: the token
+/// field is left out and `Msg::SignIn` does nothing. Production sign-in is OIDC (spec M2).
+pub const DEV_SIGN_IN: bool = cfg!(debug_assertions);
+
+/// The token sign-in screen. In a release build it says sign-in is not available yet.
 pub fn sign_in_view(header_text: &str, draft: &str, error: Option<&str>) -> UITree<Msg> {
     let form = UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Sign in".to_string());
-        c.text("Development sign-in: paste an access token issued for your tenant.");
-        c.input(draft.to_string())
-            .aria("label", "Access token")
-            .on_input(Msg::TokenDraft);
-        c.button("Sign in").on_click(Msg::SignIn);
+        if DEV_SIGN_IN {
+            c.text("Development sign-in: paste an access token issued for your tenant.");
+            c.input(draft.to_string())
+                .aria("label", "Access token")
+                .on_input(Msg::TokenDraft);
+            c.button("Sign in").on_click(Msg::SignIn);
+        } else {
+            c.text("Sign-in is not available in this build. Production sign-in is not built yet.");
+        }
         if let Some(message) = error {
             c.with(ui::alert(message));
         }
@@ -389,6 +398,7 @@ pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<
             state.token_draft.set(text);
             None
         }
+        Msg::SignIn if !DEV_SIGN_IN => None,
         Msg::SignIn => {
             let draft = state.token_draft.get();
             match Session::from_token(&draft) {

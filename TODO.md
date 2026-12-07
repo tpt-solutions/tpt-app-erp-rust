@@ -81,7 +81,7 @@ Still to do:
 
 ### Screens (spec 8.1)
 - [x] Sign-in screen: token field, "development only" label, error banner (spec 6.2)
-- [ ] Disable the dev sign-in in production builds via a build flag (spec 6.2)
+- [x] Disable the dev sign-in in production builds via a build flag (spec 6.2): `DEV_SIGN_IN = cfg!(debug_assertions)` in `app.rs`. Debug builds (`trunk serve`, `trunk build`) keep the token form; release builds (`trunk build --release`) show "Sign-in is not available in this build" and `Msg::SignIn` does nothing. Checked in headless Chrome on both builds (2026-12-07)
 - [x] Chart of accounts: sortable table of code, name, type; row click opens balance
 - [x] Chart of accounts: empty state "No accounts for this tenant"; skeleton loading state (the loading state is a text placeholder, not a visual skeleton)
 - [x] Account balance panel: debits, credits, balance, code; refresh button
@@ -114,7 +114,7 @@ Still to do:
 - [x] AppFront accessibility check run for each screen (spec 8.3, 11): `every_screen_passes_the_accessibility_lint_in_each_state` runs `assert_accessible` on every mounted screen, loaded, failed and signed out. Browser-level checks are still open under "Every control has a label"
 
 ### Accessibility and responsive (spec 8.3, 8.5)
-- [ ] Every control has a label; errors use `role="alert"` and are tied to their field. Labels: every control has an accessible name. Visible labels now cover Period, Memo, each leg ("Leg n") and each amount; the leg selects show their chosen account or side as their visible text. Alerts use `role="alert"` but are not tied to a field (checked in headless Chrome, 2026-12-07)
+- [x] Every control has a label; errors use `role="alert"` and are tied to their field. Every control has an accessible name, and the visible labels cover Period, Memo, each leg and each amount. A mistyped amount shows its message next to the field, linked with `aria-describedby`. Server banners stay page-level, because a server error is not about one field. Found and fixed (2026-12-07): `aria("role", ...)` emitted `aria-role`, and attributes set on text nodes never reached the DOM, so no alert had `role="alert"`. Alerts and the balance line are now wrapper elements. Checked in headless Chrome on the debug build (`field_check`, `cdp_check` at 360 and 1280 px)
 - [x] Every action reachable by Tab; legs list add and remove by keyboard (headless Chrome, 2026-12-07: Tab walks the header, the nav, the form fields, the leg controls and "Add leg" in order; "Post entry" is skipped while disabled)
 - [ ] Usable at 360 px wide; legs stack vertically below that width. No horizontal overflow at 360 px or 1280 px (headless Chrome, 2026-12-07). Not yet a rule: the app has no styles, so the legs always stack and the width rule has nothing to change.
 - [ ] Table scrolls horizontally instead of hiding columns
@@ -133,7 +133,7 @@ Still to do:
 - [ ] Authorization-code flow with PKCE against `TPT_OIDC_ISSUER` (primitives in `auth/pkce.rs`: verifier, S256 challenge, state, authorize URL, tested against the RFC 7636 example; the redirect, token exchange and wiring into sign-in are not built)
 - [ ] Reject a forged redirect `state` (`pkce::states_match` is a constant-time check, tested; nothing calls it yet because the redirect is not built)
 - [x] Sign-out clears the token (session held in memory and dropped on sign-out; test `sign_out_clears_the_session_and_goes_to_sign_in`)
-- [ ] Remove or keep the dev sign-in per build flag (decide and record)
+- [x] Remove or keep the dev sign-in per build flag (decided, following the recommendation in spec 6.2): keep it in debug builds, remove it from release builds, using `DEV_SIGN_IN`. Production sign-in is M2 (OIDC)
 - [ ] Rely on framework asks A5 (issuer discovery) or configure at build time (workaround)
 
 ---
@@ -437,7 +437,7 @@ File each as an issue in `tpt-erp-rust` before the app depends on it.
 - [x] A6: Period listing and status (workaround: free-text period): `GET /gl/periods` in 3ac79bd
 - [x] A7: HTTP routes for WMS and MES, implemented on master in tpt-erp-rust (7c5924f); not filed
 - [ ] A8: OpenAPI document for GL routes (workaround: hand-written client)
-- [ ] A9: Persistent tenant storage (workaround: app tolerates resets)
+- [ ] A9: Persistent tenant storage (workaround: app tolerates resets). Partly built in tpt-erp-rust, uncommitted: with `TPT_DATA_DIR` set, erp-server restores and saves 15 verticals (ar, ap, proc, inv, cmms, aqua, con, fa, fsm, marina, nurs, re, rent, scrap, rates) every `TPT_SNAPSHOT_SECS` seconds and at shutdown. Not yet: oms, pos, tms, gl, mes, qms, wms, crm, subs, psa, brew; rate-card plugins are not persisted and the server registers none
 - [x] A10: Consistent JSON errors and role checks on OMS, POS and TMS routes (findings F7, F8): role checks and JSON errors on checkout, sale and score (tpt-erp-rust 90d74e7 and earlier); malformed path and query answered as JSON 400 after the role check (908d9c6)
 - [x] A11: Inventory vertical (inv), implemented on master in tpt-erp-rust (463c3c3); not filed
 - [x] A12: Receivables and billing vertical (ar), implemented on master in tpt-erp-rust (db22dcc); not filed
@@ -458,10 +458,10 @@ File each as an issue in `tpt-erp-rust` before the app depends on it.
 - [x] A27: Aquaculture vertical (aqua), implemented on master in tpt-erp-rust (a391d88); not filed
 - [x] A28: Marina vertical (marina), implemented on master in tpt-erp-rust (62e9137); not filed
 - [x] A29: Nursery vertical (nurs), implemented on master in tpt-erp-rust (30f4068); not filed
-- [ ] A30: TMS fleet routes: vehicles, drivers, trips, hours of service: fleet CRUD and optimise (13bb8c2), geofences, duty, hours and positions (fc1f3e1); the bus feed into the position store is built (`TmsApp::start_position_feed`, b38defa) but the erp-server does not start it yet
+- [ ] A30: TMS fleet routes: vehicles, drivers, trips, hours of service: fleet CRUD and optimise (13bb8c2), geofences, duty, hours and positions (fc1f3e1); the bus feed into the position store is built (`TmsApp::start_position_feed`, b38defa) and the erp-server starts it for each tenant (uncommitted)
 - [x] A31: OMS returns, order transitions and backorder fulfilment routes: transition, return request and backorder fulfil built in tpt-erp-rust 2211ff1 (7 tests); authorise, receive and refund routes built in tpt-erp-rust 2d70031 (2 tests)
 - [ ] A32: POS returns, exchange, drawer reconciliation and loyalty routes; whole-cent amounts (finding F9): built in tpt-erp-rust edd7a97 (Money amounts with an integer fallback for one release; six routes; Idempotency-Key on the write routes). Pending: the app's register screens and removing the integer fallback next minor version
 - [x] A33: GL reporting and period-close routes (extends A2, A3, A6): reports built in 3ac79bd (`/gl/reports/income-statement`, `/gl/reports/balance-sheet`); period transition route built in 1fc83f5. The balanced-ledger gate on `closed` is exercised on its passing path by the close-graph test. Its refusal path cannot be reached through the public API, since every posting must balance, so no test covers it; not filed
-- [ ] A34: Customer-editable rate cards, evaluated on the server (design: docs/domains/rates.md). Slices 1 and 2 on master in tpt-erp-rust (model and evaluator 2ad7cd5; HTTP API, audit, impact 134f495; clippy fix aaf4e59). Open: slice 3 (gl tax migration, ar and pos integration), slice 4 (plugin composition)
+- [ ] A34: Customer-editable rate cards, evaluated on the server (design: docs/domains/rates.md). Slices 1 and 2 on master in tpt-erp-rust (model and evaluator 2ad7cd5; HTTP API, audit, impact 134f495; clippy fix aaf4e59). Slice 3 (gl tax migration, ar late fees, pos promotions) and slice 4 (plugin composition with a per-card bound) are built and tested in tpt-erp-rust, uncommitted
 
 Issue text drafted, not yet filed: [A10](docs/asks/A10-consistent-errors-and-roles.md), [A32](docs/asks/A32-pos-cents-and-routes.md), [A34](docs/asks/A34-rate-cards.md).

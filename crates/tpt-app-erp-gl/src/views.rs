@@ -137,8 +137,16 @@ pub fn journal(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
             });
         }
 
+        let parsed = draft.legs.parsed();
         for (index, row) in draft.legs.rows().iter().enumerate() {
             let number = index + 1;
+            // An amount that was typed but does not parse is named next to its field. An empty
+            // amount is not an error yet, because a new leg starts empty.
+            let amount_error = match &parsed[index] {
+                Err(e) if !row.amount_text.trim().is_empty() => Some(format!("{e}.")),
+                _ => None,
+            };
+            let amount_error_id = format!("amount-error-leg-{number}");
             c.with(UITree::container(|leg: &mut ContainerBuilder<Msg>| {
                 leg.text(format!("Leg {number}"));
                 leg.select(options.clone(), row.kind.account.clone())
@@ -159,16 +167,23 @@ pub fn journal(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
                         msg(GlMsg::LegSide(index, side))
                     });
                 leg.text("Amount");
-                leg.input(row.amount_text.clone())
+                let amount = leg
+                    .input(row.amount_text.clone())
                     .aria("label", format!("Amount for leg {number}"))
                     .on_input(move |v| msg(GlMsg::LegAmount(index, v)));
+                if amount_error.is_some() {
+                    amount.aria("describedby", amount_error_id.clone());
+                }
+                if let Some(message) = &amount_error {
+                    leg.with(ui::field_error(&amount_error_id, message));
+                }
                 leg.button(format!("Remove leg {number}"))
                     .on_click(msg(GlMsg::RemoveLeg(index)));
             }));
         }
         c.button("Add leg").on_click(msg(GlMsg::AddLeg));
 
-        c.text(balance_line(&draft)).aria("live", "polite");
+        c.with(ui::live_text(&balance_line(&draft)));
 
         let disabled = reason.is_some() || in_flight;
         let submit = c.button("Post entry").on_click(msg(GlMsg::Submit));
