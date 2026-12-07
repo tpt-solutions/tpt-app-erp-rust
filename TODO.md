@@ -110,7 +110,7 @@ Still to do:
 - [x] Closed period shows the 409 banner
 - [x] Expired token returns to sign-in with no stack trace
 - [x] Unit tests for `money.rs` with exact-decimal cases, boundary cases (zero, large, 2 vs 3 places)
-- [ ] Harness tests for each screen: loading, empty, error, forbidden. Covered in `tests/gl_screens.rs`: chart of accounts (loading, empty, error); balance (loading, error); journal (loading, forbidden for viewers, in-flight, errors). Balance empty (an account with no postings shows 0.00 figures) and refused (a server 403 shows the role message, no figures) are covered. Viewers may read balances and the chart, so no role refusal applies to those screens.
+- [x] Harness tests for each screen: loading, empty, error, forbidden. Covered in `tests/gl_screens.rs`: chart of accounts (loading, empty, error); balance (loading, error); journal (loading, forbidden for viewers, in-flight, errors). Balance empty (an account with no postings shows 0.00 figures) and refused (a server 403 shows the role message, no figures) are covered. Viewers may read balances and the chart, so no role refusal applies to those screens.
 - [x] AppFront accessibility check run for each screen (spec 8.3, 11): `every_screen_passes_the_accessibility_lint_in_each_state` runs `assert_accessible` on every mounted screen, loaded, failed and signed out. Browser-level checks are still open under "Every control has a label"
 
 ### Accessibility and responsive (spec 8.3, 8.5)
