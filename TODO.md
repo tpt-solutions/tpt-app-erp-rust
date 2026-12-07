@@ -105,7 +105,7 @@ Still to do:
 
 ### Acceptance (M1)
 - [x] Accountant token lists accounts; viewer token lists accounts and hides the journal route (`tests/gl_screens.rs`, against a fake server)
-- [ ] Posting a balanced entry returns 201 and the balance panel shows new figures (201 and the refresh are tested; the fake server returns the same figures, so a change in figures is not asserted)
+- [x] Posting a balanced entry returns 201 and the balance panel shows new figures (`balanced_entry_posts_and_then_refreshes_from_the_server` and `balance_panel_shows_the_figures_the_server_returns_after_a_post`)
 - [x] Unbalanced input cannot be submitted
 - [x] Closed period shows the 409 banner
 - [x] Expired token returns to sign-in with no stack trace
@@ -120,7 +120,7 @@ Still to do:
 - [ ] Table scrolls horizontally instead of hiding columns
 
 ### Testing (spec 11)
-- [ ] `tests/screens.rs` drives the real route table on the host
+- [x] `tests/screens.rs` drives the real route table on the host (10 tests, no browser)
 - [ ] Wasm parity smoke test per screen, run in CI with a headless browser
 - [ ] Contract test script: every endpoint in spec 3.3 with a known token, asserts status and field names
 - [ ] Nightly end-to-end run against a real `erp-server` (mint accountant and viewer tokens)

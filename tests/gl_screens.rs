@@ -563,3 +563,27 @@ fn balance_refused_by_the_server_shows_the_role_message_and_no_figures() {
     assert!(!text.contains("role required"), "{text}");
     assert_accessible(&screen);
 }
+
+#[test]
+fn balance_panel_shows_the_figures_the_server_returns_after_a_post() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, ACCOUNTANT);
+    // Load the balance first, so the post has a loaded balance to refresh.
+    assert!(all_text(&render(&state, "/gl/accounts/a1")).contains("Debits 100.00"));
+
+    // The server now reports the account after the entry: debits rose by 50.00.
+    server.answer(
+        "GET /api/gl/accounts/a1/balance",
+        200,
+        r#"{"id":"a1","code":"1000","debits":"150.00","credits":"0","balance":"150.00","version":4}"#,
+    );
+    render(&state, "/gl/journal/new");
+    fill_balanced(&state, "50.00", "50.00");
+    gl(&state, GlMsg::Submit);
+    assert!(all_text(&render(&state, "/gl/journal/new")).contains("Posted transaction tx-1."));
+
+    let text = all_text(&render(&state, "/gl/accounts/a1"));
+    assert!(text.contains("Debits 150.00"), "{text}");
+    assert!(text.contains("Balance 150.00"), "{text}");
+    assert!(!text.contains("Debits 100.00"), "{text}");
+}
