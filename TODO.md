@@ -111,7 +111,7 @@ Still to do:
 - [x] Expired token returns to sign-in with no stack trace
 - [x] Unit tests for `money.rs` with exact-decimal cases, boundary cases (zero, large, 2 vs 3 places)
 - [ ] Harness tests for each screen: loading, empty, error, forbidden. Covered in `tests/gl_screens.rs`: chart of accounts (loading, empty, error); balance (loading, error); journal (loading, forbidden for viewers, in-flight, errors). Balance empty (an account with no postings shows 0.00 figures) and refused (a server 403 shows the role message, no figures) are covered. Viewers may read balances and the chart, so no role refusal applies to those screens.
-- [ ] AppFront accessibility check run for each screen (spec 8.3, 11)
+- [x] AppFront accessibility check run for each screen (spec 8.3, 11): `every_screen_passes_the_accessibility_lint_in_each_state` runs `assert_accessible` on every mounted screen, loaded, failed and signed out. Browser-level checks are still open under "Every control has a label"
 
 ### Accessibility and responsive (spec 8.3, 8.5)
 - [ ] Every control has a label; errors use `role="alert"` and are tied to their field. Labels: every control has an accessible name. Visible labels now cover Period, Memo, each leg ("Leg n") and each amount; the leg selects show their chosen account or side as their visible text. Alerts use `role="alert"` but are not tied to a field (checked in headless Chrome, 2026-12-07)

@@ -587,3 +587,36 @@ fn balance_panel_shows_the_figures_the_server_returns_after_a_post() {
     assert!(text.contains("Balance 150.00"), "{text}");
     assert!(!text.contains("Debits 100.00"), "{text}");
 }
+
+#[test]
+fn every_screen_passes_the_accessibility_lint_in_each_state() {
+    // Loaded, failed and signed-out states of each mounted screen, plus the not-found page.
+    let paths = [
+        "/gl",
+        "/gl/accounts/a1",
+        "/gl/journal/new",
+        "/diagnostics",
+        "/gl/nope",
+    ];
+    for path in paths {
+        let server = FakeServer::new();
+        let state = signed_in(&server, ACCOUNTANT);
+        assert_accessible(&render(&state, path));
+    }
+    for path in ["/gl", "/gl/accounts/a1"] {
+        let server = FakeServer::new();
+        server.answer("GET /api/gl/accounts", 500, r#"{"error":"boom"}"#);
+        server.answer(
+            "GET /api/gl/accounts/a1/balance",
+            500,
+            r#"{"error":"boom"}"#,
+        );
+        let state = signed_in(&server, ACCOUNTANT);
+        assert_accessible(&render(&state, path));
+    }
+    let server = FakeServer::new();
+    let state = AppState::new().with_transport(server.clone());
+    for path in ["/gl", "/gl/accounts/a1", "/diagnostics"] {
+        assert_accessible(&render(&state, path));
+    }
+}
