@@ -129,12 +129,12 @@ Still to do:
 
 ## M2: OIDC sign-in (spec 6.2)
 
-- [ ] Confirm issuer and client registration model with the operator (TO CONFIRM)
+- [ ] Confirm issuer and client registration model with the operator (TO CONFIRM). Decided per spec 16.2: configured at deployment (M2). Still to confirm with the operator before M2 starts
 - [ ] Authorization-code flow with PKCE against `TPT_OIDC_ISSUER` (primitives in `auth/pkce.rs`: verifier, S256 challenge, state, authorize URL, tested against the RFC 7636 example; the redirect, token exchange and wiring into sign-in are not built)
 - [ ] Reject a forged redirect `state` (`pkce::states_match` is a constant-time check, tested; nothing calls it yet because the redirect is not built)
 - [x] Sign-out clears the token (session held in memory and dropped on sign-out; test `sign_out_clears_the_session_and_goes_to_sign_in`)
 - [x] Remove or keep the dev sign-in per build flag (decided, following the recommendation in spec 6.2): keep it in debug builds, remove it from release builds, using `DEV_SIGN_IN`. Production sign-in is M2 (OIDC)
-- [ ] Rely on framework asks A5 (issuer discovery) or configure at build time (workaround)
+- [x] Rely on framework asks A5 (issuer discovery) or configure at build time (workaround): decided, configure at build time (spec 6.2 table, the recommended workaround). Issuer discovery comes later with A5
 
 ---
 
