@@ -26,6 +26,11 @@ impl Transport for FetchTransport {
                 .set("Content-Type", "application/json")
                 .map_err(|_| ApiError::Network)?;
         }
+        if let Some(version) = &request.if_match {
+            headers
+                .set("If-Match", version)
+                .map_err(|_| ApiError::Network)?;
+        }
         if let Some(token) = &request.bearer {
             headers
                 .set("Authorization", &format!("Bearer {token}"))
@@ -50,9 +55,11 @@ impl Transport for FetchTransport {
             .await
             .map_err(|_| ApiError::Network)?;
 
-        Ok(Response {
-            status,
-            body: text.as_string().unwrap_or_default(),
-        })
+        let etag = response.headers().get("ETag").ok().flatten();
+        let mut reply = Response::new(status, text.as_string().unwrap_or_default());
+        if let Some(etag) = etag {
+            reply = reply.with_etag(etag);
+        }
+        Ok(reply)
     }
 }

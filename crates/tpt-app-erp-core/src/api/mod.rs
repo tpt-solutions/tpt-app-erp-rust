@@ -29,6 +29,8 @@ use crate::config;
 pub enum Method {
     Get,
     Post,
+    /// Used by the versioned edits (K7), which send `If-Match`.
+    Put,
 }
 
 impl Method {
@@ -36,6 +38,7 @@ impl Method {
         match self {
             Method::Get => "GET",
             Method::Post => "POST",
+            Method::Put => "PUT",
         }
     }
 }
@@ -51,14 +54,17 @@ pub struct Request {
     pub bearer: Option<String>,
     /// JSON body, for POST.
     pub body: Option<String>,
+    /// Sent as `If-Match` when present: the version the caller last read (kit K7).
+    pub if_match: Option<String>,
 }
 
-/// A raw response: status and body text.
+/// A raw response: status, body text, and the `ETag` header when the server sent one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Response {
     pub status: u16,
     pub body: String,
+    pub etag: Option<String>,
 }
 
 impl Response {
@@ -67,8 +73,22 @@ impl Response {
         Self {
             status,
             body: body.into(),
+            etag: None,
         }
     }
+
+    /// The same response with its `ETag`.
+    pub fn with_etag(mut self, etag: impl Into<String>) -> Self {
+        self.etag = Some(etag.into());
+        self
+    }
+}
+
+/// A successful reply: the body and the version tag, if the server sent one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reply {
+    pub body: String,
+    pub etag: Option<String>,
 }
 
 /// Sends requests. Implementations: the browser ([`FetchTransport`]) and fakes in tests.
@@ -159,15 +179,34 @@ impl<T: Transport> ApiClient<T> {
         bearer: Option<&str>,
         body: Option<String>,
     ) -> Result<String, ApiError> {
+        self.call_with(method, path, bearer, body, None)
+            .await
+            .map(|reply| reply.body)
+    }
+
+    /// Like [`ApiClient::call`], with an optional `If-Match` version (kit K7). The reply keeps the
+    /// `ETag` so the caller can send it back on the next edit.
+    pub async fn call_with(
+        &self,
+        method: Method,
+        path: &str,
+        bearer: Option<&str>,
+        body: Option<String>,
+        if_match: Option<&str>,
+    ) -> Result<Reply, ApiError> {
         let request = Request {
             method,
             path: format!("{}{}", self.base, path),
             bearer: bearer.map(str::to_string),
             body,
+            if_match: if_match.map(str::to_string),
         };
         let response = self.transport.send(request).await?;
         if (200..300).contains(&response.status) {
-            Ok(response.body)
+            Ok(Reply {
+                body: response.body,
+                etag: response.etag,
+            })
         } else {
             Err(ApiError::from_response(response.status, &response.body))
         }
@@ -254,10 +293,7 @@ mod session_tests {
     impl Transport for Recorder {
         async fn send(&self, request: Request) -> Result<Response, ApiError> {
             self.bearers.borrow_mut().push(request.bearer);
-            Ok(Response {
-                status: self.status,
-                body: "{}".into(),
-            })
+            Ok(Response::new(self.status, "{}"))
         }
     }
 
@@ -335,5 +371,74 @@ mod session_tests {
         let result = block_on(api.call_session(&store, 1_000, Method::Get, "/gl/journal", None));
         assert_eq!(result, Err(ApiError::Forbidden));
         assert!(store.current().is_some());
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// Answers with a fixed response and records what it was asked to send.
+    struct Versioned {
+        response: Response,
+        seen: RefCell<Vec<Request>>,
+    }
+
+    impl Transport for Versioned {
+        async fn send(&self, request: Request) -> Result<Response, ApiError> {
+            self.seen.borrow_mut().push(request);
+            Ok(self.response.clone())
+        }
+    }
+
+    #[test]
+    fn the_version_is_sent_as_if_match_and_the_etag_comes_back() {
+        let transport = Versioned {
+            response: Response::new(200, "{}").with_etag("\"v7\""),
+            seen: RefCell::new(Vec::new()),
+        };
+        let client = ApiClient::new("/api", transport);
+        let reply = block_on(client.call_with(
+            Method::Put,
+            "/crm/accounts/1",
+            Some("t"),
+            Some("{}".into()),
+            Some("\"v6\""),
+        ))
+        .unwrap();
+        assert_eq!(reply.etag.as_deref(), Some("\"v7\""));
+        assert_eq!(
+            client.transport.seen.borrow()[0].if_match.as_deref(),
+            Some("\"v6\"")
+        );
+    }
+
+    #[test]
+    fn a_plain_call_sends_no_if_match() {
+        let transport = Versioned {
+            response: Response::new(200, "{}"),
+            seen: RefCell::new(Vec::new()),
+        };
+        let client = ApiClient::new("/api", transport);
+        block_on(client.call(Method::Get, "/gl/accounts", None, None)).unwrap();
+        assert_eq!(client.transport.seen.borrow()[0].if_match, None);
+    }
+
+    #[test]
+    fn a_stale_version_is_the_version_changed_error() {
+        let transport = Versioned {
+            response: Response::new(412, r#"{"error":"stale"}"#),
+            seen: RefCell::new(Vec::new()),
+        };
+        let client = ApiClient::new("/api", transport);
+        let result = block_on(client.call_with(
+            Method::Put,
+            "/crm/accounts/1",
+            Some("t"),
+            None,
+            Some("\"v6\""),
+        ));
+        assert_eq!(result, Err(ApiError::VersionChanged));
     }
 }

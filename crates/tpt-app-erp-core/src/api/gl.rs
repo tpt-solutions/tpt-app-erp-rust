@@ -245,10 +245,7 @@ mod tests {
     impl Transport for Canned {
         async fn send(&self, request: Request) -> Result<Response, ApiError> {
             self.seen.borrow_mut().push(request);
-            Ok(Response {
-                status: self.status,
-                body: self.body.clone(),
-            })
+            Ok(Response::new(self.status, self.body.clone()))
         }
     }
 
