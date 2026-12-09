@@ -76,6 +76,100 @@ fn bounds(values: &[f64]) -> (f64, f64) {
         })
 }
 
+/// The chart as an SVG line, drawn as an image. The image's `alt` gives the reading in words.
+/// The table from [`table`] is shown with it, so the data does not depend on the picture.
+pub fn chart<Msg: Clone + 'static>(series: &Series, width: u32, height: u32) -> UITree<Msg> {
+    let src = svg_data_uri(series, width, height);
+    let alt = summary(series);
+    UITree::container(|c| {
+        c.image(src, alt);
+        c.with(table::<Msg>(series));
+    })
+}
+
+/// A plain-words summary for the image's `alt`: the series, its points, and where it starts and
+/// ends.
+pub fn summary(series: &Series) -> String {
+    match (series.points.first(), series.points.last()) {
+        (Some(first), Some(last)) => format!(
+            "{}: {} readings, from {} at {} to {} at {}.",
+            series.label,
+            series.points.len(),
+            first.y,
+            first.x,
+            last.y,
+            last.x
+        ),
+        _ => format!("{}: no readings.", series.label),
+    }
+}
+
+/// The SVG for the series, as a `data:` URI (allowed by the release CSP's `img-src`).
+pub fn svg_data_uri(series: &Series, width: u32, height: u32) -> String {
+    let (w, h) = (width as f64, height as f64);
+    let margin = 24.0;
+    let plot = series.scaled(w - 2.0 * margin, h - 2.0 * margin);
+    let points: Vec<String> = plot
+        .iter()
+        .map(|(x, y)| format!("{:.1},{:.1}", x + margin, y + margin))
+        .collect();
+    let mut svg = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\">"
+    );
+    svg.push_str(&format!(
+        "<rect width=\"{width}\" height=\"{height}\" fill=\"#fff\"/>"
+    ));
+    svg.push_str(&format!(
+        "<path d=\"M{margin},{margin} V{} H{}\" stroke=\"#555\" fill=\"none\"/>",
+        h - margin,
+        w - margin
+    ));
+    if !points.is_empty() {
+        svg.push_str(&format!(
+            "<polyline points=\"{}\" stroke=\"#1d4ed8\" stroke-width=\"2\" fill=\"none\"/>",
+            points.join(" ")
+        ));
+    }
+    if let (Some(lo), Some(hi)) = (
+        series.points.iter().map(|p| p.y).min(),
+        series.points.iter().map(|p| p.y).max(),
+    ) {
+        svg.push_str(&format!(
+            "<text x=\"2\" y=\"{}\" font-size=\"10\">{}</text>",
+            margin + 4.0,
+            xml_escape(&hi.to_string())
+        ));
+        svg.push_str(&format!(
+            "<text x=\"2\" y=\"{}\" font-size=\"10\">{}</text>",
+            h - margin,
+            xml_escape(&lo.to_string())
+        ));
+    }
+    svg.push_str("</svg>");
+    format!("data:image/svg+xml;charset=utf-8,{}", percent_encode(&svg))
+}
+
+fn xml_escape(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// Percent-encode everything but the unreserved characters, so the SVG survives inside a URI.
+fn percent_encode(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(byte as char)
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
 /// The series as a table: one row per point. This is the text alternative to the picture.
 pub fn table<Msg: Clone + 'static>(series: &Series) -> UITree<Msg> {
     UITree::container(|c| {
@@ -111,6 +205,35 @@ mod tests {
         let out = s.scaled(100.0, 50.0);
         assert_eq!(out[0], (0.0, 50.0), "lowest value at the bottom left");
         assert_eq!(out[1], (100.0, 0.0), "highest value at the top right");
+    }
+
+    #[test]
+    fn the_chart_is_an_svg_data_uri_with_no_raw_markup_in_the_url() {
+        let s = Series::new("oee", vec![p(0, "0.61"), p(1, "0.72"), p(2, "0.58")]).unwrap();
+        let uri = svg_data_uri(&s, 320, 160);
+        assert!(
+            uri.starts_with("data:image/svg+xml;charset=utf-8,"),
+            "{uri}"
+        );
+        let payload = &uri["data:image/svg+xml;charset=utf-8,".len()..];
+        assert!(!payload.contains('<') && !payload.contains('"') && !payload.contains(' '));
+        assert!(payload.contains("%3Cpolyline"), "the line is drawn");
+        assert!(payload.contains("%3Ctext"), "the extremes are labelled");
+    }
+
+    #[test]
+    fn the_chart_alt_text_says_what_it_shows() {
+        let s = Series::new("oee", vec![p(1, "0.5"), p(2, "0.6")]).unwrap();
+        assert_eq!(summary(&s), "oee: 2 readings, from 0.5 at 1 to 0.6 at 2.");
+        let empty = Series::new("oee", vec![]).unwrap();
+        assert_eq!(summary(&empty), "oee: no readings.");
+    }
+
+    #[test]
+    fn the_chart_view_builds_for_a_series_and_for_an_empty_one() {
+        let s = Series::new("oee", vec![p(0, "1"), p(1, "2")]).unwrap();
+        let _ = chart::<()>(&s, 320, 160);
+        let _ = chart::<()>(&Series::new("oee", vec![]).unwrap(), 320, 160);
     }
 
     #[test]

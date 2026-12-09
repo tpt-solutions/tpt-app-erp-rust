@@ -99,6 +99,40 @@ impl BookingGrid {
     }
 }
 
+/// The grid as a table: one row per resource, one column per day, each cell naming what covers it.
+/// A table is the accessible form of the grid, so each cell is read with its row and column.
+pub fn view<Msg: Clone + 'static>(grid: &BookingGrid) -> tpt_appfront::prelude::UITree<Msg> {
+    use tpt_appfront::prelude::ContainerBuilder;
+    let columns: Vec<String> = std::iter::once("Resource".to_string())
+        .chain(grid.days.iter().cloned())
+        .collect();
+    let rows: Vec<Vec<String>> = grid
+        .resources
+        .iter()
+        .enumerate()
+        .map(|(r, name)| {
+            std::iter::once(name.clone())
+                .chain((0..grid.days.len()).map(|d| {
+                    let covering = grid.cell(r, d);
+                    if covering.is_empty() {
+                        "Free".to_string()
+                    } else {
+                        covering
+                            .iter()
+                            .map(|b| b.label.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }
+                }))
+                .collect()
+        })
+        .collect();
+    tpt_appfront::prelude::UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Bookings".to_string());
+        c.data_grid(columns, rows);
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +178,11 @@ mod tests {
             g.move_focus(Move::Right);
         }
         assert_eq!(g.focus(), (1, 2));
+    }
+
+    #[test]
+    fn the_grid_view_builds_from_the_bookings_it_was_given() {
+        let _ = view::<()>(&grid());
     }
 
     #[test]

@@ -18,5 +18,6 @@
 pub mod booking;
 pub mod lineage;
 pub mod rate_card;
+pub mod rates_module;
 pub mod scale;
 pub mod series;

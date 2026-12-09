@@ -54,6 +54,7 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 tpt-app-erp-core.workspace = true
 tpt-app-erp-gl.workspace = true
+tpt-app-erp-widgets.workspace = true
 tpt-appfront = { workspace = true, features = ["dom"] }
 
 # Reads tpt-app-erp.toml at build time. Host-only: not in the wasm bundle.

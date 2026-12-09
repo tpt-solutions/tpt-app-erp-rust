@@ -7,6 +7,7 @@ use std::any::Any;
 
 use tpt_app_erp_core::app::{self as core_app, Module, NavLink, Screen, Update};
 use tpt_app_erp_gl::GlModule;
+use tpt_app_erp_widgets::rates_module::RatesModule;
 use tpt_appfront::core::RouteTable;
 
 pub use tpt_app_erp_core::app::{AppState, Msg};
@@ -18,6 +19,7 @@ use crate::config;
 fn module_for(id: &str) -> Box<dyn Module> {
     let module: Box<dyn Module> = match id {
         "gl" => Box::new(GlModule),
+        "rates" => Box::new(RatesModule),
         other => panic!("no module constructor for `{other}`"),
     };
     Box::new(Relabelled(module))

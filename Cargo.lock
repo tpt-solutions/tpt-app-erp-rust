@@ -577,6 +577,7 @@ dependencies = [
  "toml",
  "tpt-app-erp-core",
  "tpt-app-erp-gl",
+ "tpt-app-erp-widgets",
  "tpt-appfront",
  "wasm-bindgen",
 ]

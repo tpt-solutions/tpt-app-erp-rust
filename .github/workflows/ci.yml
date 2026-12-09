@@ -67,6 +67,31 @@ jobs:
           name: dist
           path: dist/
 
+  # Wasm parity smoke test (TODO: per screen, headless browser). A debug build, because release
+  # builds leave out the development token form the test signs in with. Runs against the static
+  # bundle only: the API is not running, so the screens are checked for rendering and errors, not data.
+  parity-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install trunk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Debug bundle (token sign-in is in debug builds only)
+        run: trunk build
+      - name: Serve the bundle
+        run: |
+          python3 -m http.server 8080 --directory dist > /tmp/serve.log 2>&1 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:8080/
+      - name: Screens render in wasm with no errors
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: node scripts/parity-smoke.mjs http://127.0.0.1:8080/
+
   # Runs only for a version tag. Publishes the bundle and an SBOM to a GitHub release (spec 12, 15.4).
   release:
     if: startsWith(github.ref, 'refs/tags/v')

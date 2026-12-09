@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 
 /// Module ids this app can compile in. Each must have a constructor in `src/app.rs`.
-const KNOWN_MODULES: &[&str] = &["gl"];
+const KNOWN_MODULES: &[&str] = &["gl", "rates"];
 
 const CONFIG_FILE: &str = "tpt-app-erp.toml";
 const DEFAULT_NAME: &str = "TPT ERP";

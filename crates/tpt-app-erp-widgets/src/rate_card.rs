@@ -419,11 +419,88 @@ impl Editor {
             (RuleKind::Step { amount, .. }, "amount") => *amount = value,
             (RuleKind::Cap { min, .. }, "min") => *min = optional,
             (RuleKind::Cap { max, .. }, "max") => *max = optional,
-            (RuleKind::Discount { off }, "percent") => *off = Off::Percent(value),
-            (RuleKind::Discount { off }, "flat") => *off = Off::Flat(value),
+            (RuleKind::Discount { off }, "off") => {
+                *off = match off {
+                    Off::Percent(_) => Off::Percent(value),
+                    Off::Flat(_) => Off::Flat(value),
+                }
+            }
             _ => return false,
         }
         true
+    }
+
+    /// Choose whether a discount is a fraction off (`percent`) or a flat amount off. The amount
+    /// is kept, so switching the kind does not lose what was typed.
+    pub fn set_discount_kind(&mut self, index: usize, percent: bool) -> bool {
+        let Some(rule) = self.rules.get_mut(index) else {
+            return false;
+        };
+        match &mut rule.kind {
+            RuleKind::Discount { off } => {
+                let text = match off {
+                    Off::Percent(t) | Off::Flat(t) => t.clone(),
+                };
+                *off = if percent {
+                    Off::Percent(text)
+                } else {
+                    Off::Flat(text)
+                };
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Replace a tiered or banded rule's bands from the text form the screen shows. Tiered: one
+    /// band per line, `up_to rate` with `-` for the open last band. Banded: `from to unit`, with
+    /// `-` for the open last band. Blank lines are skipped. A line that does not fit is an error.
+    pub fn set_bands(&mut self, index: usize, text: &str) -> Result<(), String> {
+        let Some(rule) = self.rules.get_mut(index) else {
+            return Err("No such rule.".into());
+        };
+        let lines: Vec<Vec<&str>> = text
+            .lines()
+            .map(|l| l.split_whitespace().collect::<Vec<_>>())
+            .filter(|parts| !parts.is_empty())
+            .collect();
+        let open = |s: &str| if s == "-" { None } else { Some(s.to_string()) };
+        match &mut rule.kind {
+            RuleKind::Tiered { bands } => {
+                let mut out = Vec::new();
+                for parts in &lines {
+                    match parts.as_slice() {
+                        [up, rate] => out.push(TierBand {
+                            up_to: open(up),
+                            rate: rate.to_string(),
+                        }),
+                        _ => return Err("Each tier band needs two values: up_to and rate.".into()),
+                    }
+                }
+                *bands = out;
+                Ok(())
+            }
+            RuleKind::Banded { bands } => {
+                let mut out = Vec::new();
+                for parts in &lines {
+                    match parts.as_slice() {
+                        [from, to, unit] => out.push(PriceBand {
+                            from: from.to_string(),
+                            to: open(to),
+                            unit: unit.to_string(),
+                        }),
+                        _ => {
+                            return Err(
+                                "Each price band needs three values: from, to and unit.".into()
+                            )
+                        }
+                    }
+                }
+                *bands = out;
+                Ok(())
+            }
+            _ => Err("This rule has no bands.".into()),
+        }
     }
 
     fn renumber(&mut self) {
@@ -754,6 +831,56 @@ pub fn evaluate_path() -> &'static str {
     "/rates/evaluate"
 }
 
+/// The text of one parameter of a rule, as the editor shows it in its input.
+pub fn field_text(kind: &RuleKind, field: &str) -> String {
+    match (kind, field) {
+        (RuleKind::Flat { amount }, "amount") => amount.clone(),
+        (RuleKind::Percent { rate }, "rate") | (RuleKind::PerUnit { rate }, "rate") => rate.clone(),
+        (RuleKind::Step { per, .. }, "per") => per.clone(),
+        (RuleKind::Step { amount, .. }, "amount") => amount.clone(),
+        (RuleKind::Cap { min, .. }, "min") => min.clone().unwrap_or_default(),
+        (RuleKind::Cap { max, .. }, "max") => max.clone().unwrap_or_default(),
+        (
+            RuleKind::Discount {
+                off: Off::Percent(t) | Off::Flat(t),
+            },
+            "off",
+        ) => t.clone(),
+        _ => String::new(),
+    }
+}
+
+/// The bands of a tiered or banded rule in the text form [`Editor::set_bands`] reads.
+pub fn bands_text(kind: &RuleKind) -> String {
+    match kind {
+        RuleKind::Tiered { bands } => bands
+            .iter()
+            .map(|b| format!("{} {}", b.up_to.as_deref().unwrap_or("-"), b.rate))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        RuleKind::Banded { bands } => bands
+            .iter()
+            .map(|b| format!("{} {} {}", b.from, b.to.as_deref().unwrap_or("-"), b.unit))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
+/// The label an input for a parameter is given.
+pub fn field_label(field: &str) -> &'static str {
+    match field {
+        "amount" => "Amount",
+        "rate" => "Rate",
+        "per" => "Block size",
+        "min" => "Minimum (blank for none)",
+        "max" => "Maximum (blank for none)",
+        "off" => "Discount amount",
+        "bands" => "Bands",
+        _ => "Value",
+    }
+}
+
 // ---- views ----------------------------------------------------------------------------------
 
 /// The draft's rules in priority order, with the problems listed under the list.
@@ -1000,6 +1127,50 @@ mod tests {
         assert!(!valid_date("2026-7-1"));
         assert!(!valid_date("2026-13-01"));
         assert!(!valid_date("2026/07/01"));
+    }
+
+    #[test]
+    fn bands_are_read_from_their_text_form_and_back() {
+        let mut editor = editor_with(vec![]);
+        editor.add_rule(Kind::Tiered);
+        editor.set_bands(0, "100 2.00\n- 0.50\n").unwrap();
+        assert_eq!(bands_text(&editor.rules[0].kind), "100 2.00\n- 0.50");
+        assert!(
+            editor.set_bands(0, "100").is_err(),
+            "a band with one value is refused"
+        );
+        editor.add_rule(Kind::Banded);
+        editor.set_bands(1, "0 9 5.00\n10 - 4.00").unwrap();
+        assert_eq!(bands_text(&editor.rules[1].kind), "0 9 5.00\n10 - 4.00");
+        assert!(
+            editor.set_bands(0, "").is_ok(),
+            "no bands is an empty list, which the checks refuse"
+        );
+        assert!(editor
+            .problems(&[])
+            .iter()
+            .any(|p| p.message.contains("add at least one band")));
+    }
+
+    #[test]
+    fn switching_a_discount_kind_keeps_the_amount_typed() {
+        let mut editor = editor_with(vec![]);
+        editor.add_rule(Kind::Discount);
+        assert!(editor.set_field(0, "off", "10"));
+        assert!(editor.set_discount_kind(0, false));
+        assert_eq!(field_text(&editor.rules[0].kind, "off"), "10");
+        assert_eq!(
+            editor.rules[0].kind,
+            RuleKind::Discount {
+                off: Off::Flat("10".into())
+            }
+        );
+        assert!(
+            editor.set_discount_kind(0, true),
+            "switching back keeps it a discount"
+        );
+        assert_eq!(field_text(&editor.rules[0].kind, "off"), "10");
+        assert!(!editor.set_discount_kind(1, true), "no rule 1 here");
     }
 
     #[test]
