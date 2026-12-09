@@ -58,3 +58,21 @@ Not checked: the page itself in a browser. No browser tool was available, so the
 
 Not run here: the GitHub Actions workflow (`.github/workflows/ci.yml`). Its YAML parses. Its jobs,
 the tagged release and the nginx example have not run anywhere yet.
+
+## 2026-12-10, table scroll at 360 px (TODO item: table scrolls instead of hiding columns)
+
+Machine: Windows 11, Google Chrome headless (debug build). Commit: working tree after the K1/K2 logic commit.
+
+| Step | Command | Result |
+|------|---------|--------|
+| Debug bundle | `trunk build` | pass |
+| Serve app and a fake `/api/gl/accounts` with one 80-character unbroken name | `node scripts/scroll-check-server.mjs dist 8099` | serving |
+| Chart of accounts at 360 px | `node scripts/scroll-check.mjs http://127.0.0.1:8099/ <png>` | pass |
+
+What the check showed:
+
+- Production styles: the table is in `.table-scroll` with `overflow-x: auto`, all three columns are displayed, and the page never scrolls sideways (360 px). The long name wraps inside its cell (`overflow-wrap: anywhere` in `styles/app.css`), so the table fits and does not scroll. Nothing is hidden.
+- Forced no-wrap cells (test-only style, not shipped): the table is 806 px inside a 328 px box, the wrapper scrolls to reveal the far columns (`scrollLeft` 478), the page still does not scroll, and no column is hidden.
+- No page exceptions or console errors.
+
+Limit: the GL chart has three short columns, so with the production styles it never needs to scroll. The scroll path is verified with the forced style, not with real content. A table with unbreakable content would reach it.

@@ -10,8 +10,8 @@
 //! - K14 has no drawn chart yet: AppFront has no SVG element. It gives the table and the scaled
 //!   coordinates a drawing would use.
 //! - K15 rate card editor ([`rate_card`]): wire model, draft editor and local checks, preview
-//!   request and breakdown, rules and breakdown views. The editor screen (buttons, route, calls to
-//!   the routes) is not built yet.
+//!   request and breakdown, rules and breakdown views. The editor screens are in [`rates_module`]
+//!   (module `rates`), which a build ships by listing `"rates"` in `enabled_modules`.
 //!
 //! Each widget depends on `tpt-app-erp-core` only, the same rule as the domain modules.
 

@@ -129,6 +129,19 @@ card id, so no domain writes its own.
 - Publish, with the impact count and the second-person step.
 Accessibility follows spec 8.3; every control has a label and errors are announced.
 
+### 7.1 Test cases for the editor
+Each case names the test that covers it. Server tests are in `tpt-erp-rust/crates/tpt-erp-rates/tests/rates.rs`; app tests are in `tests/rates_screens.rs` and the widget unit tests in `crates/tpt-app-erp-widgets/src/rate_card.rs`; the live check is `scripts/contract-test.py` (`check_rates`).
+
+| Case | Covered by | Gap |
+|------|------------|-----|
+| Rounding per line differs from rounding on the total | server `rounding_scope_changes_the_total` | none; the editor does not set rounding (it is a card setting, not a draft field) |
+| Overlapping tiers are refused, naming the rule | server `an_overlapping_tier_is_refused_naming_the_rule`; app `overlapping_tier_limits_are_named_on_the_rule_before_the_server_sees_them` and `a_draft_with_overlapping_bands_is_never_sent` | none |
+| Bands must be contiguous and open at the end | server `price_bands_must_be_contiguous_and_open_at_the_end` | none in the app (the server answers 422 and the editor shows it) |
+| Author cannot publish their own draft | server `the_author_cannot_publish_their_own_draft`; contract test (HTTP 403); app `a_refused_publish_names_the_second_admin_rule_not_the_role` | none |
+| Publish only after the impact check, and only when asked | app `impact_is_checked_then_publish_is_sent_only_when_asked`; `an_edit_after_a_save_clears_the_impact_check` | none |
+| A published version is never changed | server `a_published_version_is_immutable` | none |
+| Viewer cannot draft or save | app `a_viewer_reads_the_card_but_cannot_draft_or_save` | none |
+
 ## 8. What this does not do
 - No scripting or free-form formulas in v1. A formula language is a large attack and support surface.
 - No cross-entity logic ("cheaper if the customer also bought X over the last year"). Use a plugin.

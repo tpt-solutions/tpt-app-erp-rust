@@ -19,22 +19,22 @@ server verticals themselves, not by this app.
 | accountant | yes | yes | yes | PROPOSED: soft close and reconcile |
 | admin | yes | yes | yes | PROPOSED: close, lock, reopen |
 
-Role names VERIFIED: `examples/gl/src/http.rs:33` (`POSTING_ROLES`), `:124` and `:146` (read roles).
+Role names VERIFIED: `examples/gl/src/http.rs:41` (`POSTING_ROLES`), `:44` (`READ_ROLES`).
 
 ## 3. Server contract
 | Method | Path | Roles | Success | Errors | Status |
 |--------|------|-------|---------|--------|--------|
-| GET | /gl/accounts | accountant, viewer, admin | 200 `{"accounts":[{id,code,name,type}]}` | 401, 403 | VERIFIED `http.rs:56`, `:124` |
-| GET | /gl/accounts/{id}/balance | accountant, viewer, admin | 200 `{id,code,debits,credits,balance,version}` | 401, 403, 404 | VERIFIED `http.rs:57`, `:146` |
-| POST | /gl/journal | accountant, admin | 201 `{"transaction_id"}` | 400, 401, 403, 409, 422 | VERIFIED `http.rs:58`, `:192` |
+| GET | /gl/accounts | accountant, viewer, admin | 200 `{"accounts":[{id,code,name,type}]}` | 401, 403 | VERIFIED `http.rs:187` (route), `:266` (role check) |
+| GET | /gl/accounts/{id}/balance | accountant, viewer, admin | 200 `{id,code,debits,credits,balance,version}` | 401, 403, 404 | VERIFIED `http.rs:188` (route), `:288` (role check) |
+| POST | /gl/journal | accountant, admin | 201 `{"transaction_id"}` | 400, 401, 403, 409, 422 | VERIFIED `http.rs:189` (route), `:336` (role check) |
 | GET | /gl/periods | read roles | 200 `{"periods":[{id,name,status}]}` | 401, 403 | PROPOSED A6, A33 |
-| POST | /gl/periods/{id}/transition | accountant, admin | 200 `{name,status}` | 401, 403, 404, 409, 422 | VERIFIED A33 (tpt-erp-rust 1fc83f5, `http.rs` `transition_period`) |
-| GET | /gl/reports/trial-balance | read roles | 200 `{balanced, total_debits, total_credits, rows}` | 401, 403 | VERIFIED A3, A33 (3ac79bd) |
-| GET | /gl/reports/income-statement | read roles | 200 | 401, 403 | VERIFIED A33 (3ac79bd) |
-| GET | /gl/reports/balance-sheet | read roles | 200 | 401, 403 | VERIFIED A33 (3ac79bd) |
+| POST | /gl/periods/{id}/transition | accountant, admin | 200 `{name,status}` | 401, 403, 404, 409, 422 | VERIFIED A33 (tpt-erp-rust 1fc83f5, `http.rs:191` route, `:531` role check) |
+| GET | /gl/reports/trial-balance | read roles | 200 `{balanced, total_debits, total_credits, rows}` | 401, 403 | VERIFIED A3, A33 (3ac79bd), `http.rs:195` |
+| GET | /gl/reports/income-statement | read roles | 200 | 401, 403 | VERIFIED A33 (3ac79bd), `http.rs:196` |
+| GET | /gl/reports/balance-sheet | read roles | 200 | 401, 403 | VERIFIED A33 (3ac79bd), `http.rs:197` |
 | GET | /gl/journal | read roles | 200 page of transactions | 401, 403 | PROPOSED A2 |
 
-Journal body (VERIFIED `http.rs`, `PostRequest`): `{"period":"2026-12","memo":"","entries":[{"account":"<uuid>","side":"debit|credit","amount":"100.00"}]}`.
+Journal body (VERIFIED `http.rs:321`, `PostRequest`): `{"period":"2026-12","memo":"","entries":[{"account":"<uuid>","side":"debit|credit","amount":"100.00"}]}`.
 Validation on the server: period non-empty; at least two legs; each leg positive and at minor-unit
 scale; debits equal credits. A closed or locked period returns 409 `period <p> is closed or locked`
 (`http.rs:83`). Error bodies are JSON `{"error"}`. `version` in the balance is opaque.

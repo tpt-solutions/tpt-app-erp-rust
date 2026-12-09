@@ -267,6 +267,31 @@ fn impact_is_checked_then_publish_is_sent_only_when_asked() {
 }
 
 #[test]
+fn a_refused_publish_names_the_second_admin_rule_not_the_role() {
+    let server = FakeServer::new();
+    server.answer(SAVE, 201, SAVED_V2);
+    server.answer(
+        IMPACT_2,
+        200,
+        r#"{"card":"c1","version":2,"affected_documents":0}"#,
+    );
+    server.answer(PUBLISH_2, 403, r#"{"error":"the author cannot publish"}"#);
+    let state = signed_in(&server, ADMIN);
+    render(&state, "/rates/cards/c1");
+    rates(&state, RatesMsg::SetEffectiveFrom("2026-07-01".into()));
+    rates(&state, RatesMsg::Save);
+    rates(&state, RatesMsg::Publish(2));
+
+    let text = all_text(&render(&state, "/rates/cards/c1"));
+    assert!(
+        text.contains("A different rate admin must publish a version you drafted."),
+        "{text}"
+    );
+    assert!(!text.contains("Your role does not allow"), "{text}");
+    assert!(!text.contains("Published version 2."), "{text}");
+}
+
+#[test]
 fn an_edit_after_a_save_clears_the_impact_check() {
     let server = FakeServer::new();
     server.answer(SAVE, 201, SAVED_V2);

@@ -47,6 +47,11 @@ pub enum Preview {
     Failed(ApiError),
 }
 
+/// Shown when the server refuses a publish with 403. The usual cause is that the same person drafted
+/// the version, and a second rate admin must publish it.
+const PUBLISH_REFUSED: &str =
+    "The server did not publish this version. A different rate admin must publish a version you drafted.";
+
 /// Where the last save or publish stands.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Save {
@@ -54,6 +59,9 @@ pub enum Save {
     InFlight,
     Saved(u32),
     Published(u32),
+    /// The server refused a publish with 403. Shown as the rule, not as a role error: the same
+    /// author cannot publish their own version (rates.md 3.4).
+    Refused(&'static str),
     Failed(ApiError),
 }
 
@@ -493,6 +501,7 @@ fn publish(state: &AppState, rates: &Rc<RatesState>, version: u32) {
                 save_slot.set(Save::Published(version));
                 load_card(&reload_state, &reload, &id);
             }
+            Err(ApiError::Forbidden) => save_slot.set(Save::Refused(PUBLISH_REFUSED)),
             Err(error) => save_slot.set(Save::Failed(error)),
         },
     );
@@ -738,6 +747,9 @@ fn save_section(c: &mut ContainerBuilder<Msg>, rates: &Rc<RatesState>) {
         }
         Save::Published(number) => {
             c.with(ui::live_text(&format!("Published version {number}.")));
+        }
+        Save::Refused(text) => {
+            c.with(ui::alert(text));
         }
         Save::Failed(error) => {
             c.with(ui::alert(&error.user_message()));
