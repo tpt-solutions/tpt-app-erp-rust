@@ -21,6 +21,7 @@ use crate::api::{DefaultTransport, DynTransport};
 
 /// How many failures the diagnostics screen keeps.
 pub const DIAGNOSTICS_CAPACITY: usize = 50;
+use crate::auth::oidc::{self, SignInMode};
 use crate::auth::store::SessionStore;
 use crate::auth::Session;
 use crate::ui;
@@ -41,6 +42,12 @@ pub struct AppState {
     pub token_draft: Signal<String>,
     /// Why the last sign-in attempt failed, if it did.
     pub sign_in_error: Signal<Option<String>>,
+    /// How this server signs users in, read from `GET /auth/config` at start-up. `None` until the
+    /// read finishes, or if it failed.
+    pub sign_in_mode: Signal<Option<SignInMode>>,
+    /// The OIDC client id for this build (build configuration, not published by the server).
+    /// Empty means this build cannot start an OIDC sign-in.
+    pub oidc_client_id: &'static str,
     /// How requests reach erp-server. The browser build uses `fetch`; tests inject a fake.
     pub transport: Rc<dyn DynTransport>,
     /// Recent API failures, for the diagnostics screen (spec 14). Shared by every module.
@@ -57,6 +64,8 @@ impl AppState {
             session: SessionStore::new(),
             token_draft: Signal::new(String::new()),
             sign_in_error: Signal::new(None),
+            sign_in_mode: Signal::new(None),
+            oidc_client_id: "",
             transport: Rc::new(DefaultTransport::default()),
             diagnostics: Signal::new(Diagnostics::new(DIAGNOSTICS_CAPACITY)),
             module_states: Rc::new(RefCell::new(HashMap::new())),
@@ -68,6 +77,18 @@ impl AppState {
         self.app_name = app_name;
         self.header_text = header_text;
         self
+    }
+
+    /// Set the OIDC client id this build signs in with.
+    pub fn with_oidc_client_id(mut self, client_id: &'static str) -> Self {
+        self.oidc_client_id = client_id;
+        self
+    }
+
+    /// Whether an OIDC sign-in can start from this build right now.
+    pub fn oidc_available(&self) -> bool {
+        !self.oidc_client_id.is_empty()
+            && matches!(self.sign_in_mode.get(), Some(SignInMode::Oidc(_)))
     }
 
     /// Use another transport for every request. Tests pass a fake server here.
@@ -106,6 +127,8 @@ impl Default for AppState {
 pub enum Msg {
     TokenDraft(String),
     SignIn,
+    /// Start the provider sign-in (M2). Leaves the page on a browser build.
+    OidcSignIn,
     SignOut,
     /// Move to a path inside the app. Links are buttons that send this, not `<a href>`: a plain
     /// link reloads the page, which drops the in-memory session.
@@ -120,6 +143,7 @@ impl fmt::Debug for Msg {
             // The draft holds a token. It is never printed.
             Msg::TokenDraft(_) => f.write_str("TokenDraft(..)"),
             Msg::SignIn => f.write_str("SignIn"),
+            Msg::OidcSignIn => f.write_str("OidcSignIn"),
             Msg::SignOut => f.write_str("SignOut"),
             Msg::Navigate(path) => write!(f, "Navigate({path})"),
             Msg::Module(_) => f.write_str("Module(..)"),
@@ -267,18 +291,29 @@ fn shell(
 /// field is left out and `Msg::SignIn` does nothing. Production sign-in is OIDC (spec M2).
 pub const DEV_SIGN_IN: bool = cfg!(debug_assertions);
 
-/// The token sign-in screen. In a release build it says sign-in is not available yet.
-pub fn sign_in_view(header_text: &str, draft: &str, error: Option<&str>) -> UITree<Msg> {
+/// The sign-in screen. `oidc` offers the provider sign-in (M2). The token form is offered only in
+/// debug builds. A build with neither says sign-in is not available.
+pub fn sign_in_view(
+    header_text: &str,
+    draft: &str,
+    error: Option<&str>,
+    oidc: bool,
+) -> UITree<Msg> {
     let form = UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Sign in".to_string());
+        if oidc {
+            c.text("You will be sent to your sign-in provider and brought back here.");
+            c.button("Sign in with your organisation")
+                .on_click(Msg::OidcSignIn);
+        }
         if DEV_SIGN_IN {
             c.text("Development sign-in: paste an access token issued for your tenant.");
             c.input(draft.to_string())
                 .aria("label", "Access token")
                 .on_input(Msg::TokenDraft);
             c.button("Sign in").on_click(Msg::SignIn);
-        } else {
-            c.text("Sign-in is not available in this build. Production sign-in is not built yet.");
+        } else if !oidc {
+            c.text("Sign-in is not available in this build.");
         }
         if let Some(message) = error {
             c.with(ui::alert(message));
@@ -355,8 +390,27 @@ fn session_for(state: &AppState) -> Option<Session> {
 }
 
 /// The prompt shown in place of a guarded screen when there is no usable session.
-fn sign_in_prompt(header_text: &str) -> UITree<Msg> {
-    sign_in_view(header_text, "", Some("Sign in to continue."))
+fn sign_in_prompt(state: &AppState) -> UITree<Msg> {
+    sign_in_view(
+        state.header_text,
+        "",
+        Some("Sign in to continue."),
+        state.oidc_available(),
+    )
+}
+
+/// The page shown on the way back from the provider (M2). Sign-in finishes in the background;
+/// this page only waits, or shows why it failed.
+fn callback_view(state: &AppState) -> UITree<Msg> {
+    let error = state.sign_in_error.get();
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Signing you in".to_string());
+        if let Some(message) = error {
+            c.with(ui::alert(&message));
+        } else {
+            c.text("Completing sign-in. This page will move on shortly.");
+        }
+    })
 }
 
 /// Run a module screen behind the shared guard: session first, then the screen's access rule.
@@ -370,7 +424,7 @@ fn guarded(
 ) -> UITree<Msg> {
     let header = state.header_text;
     match session_for(state) {
-        None => sign_in_prompt(header),
+        None => sign_in_prompt(state),
         Some(s) if !access.allows(&s) => not_allowed_view(header, &s, nav, access),
         Some(s) => shell(header, Some(&s), nav, view(params)),
     }
@@ -417,6 +471,18 @@ pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<
                 }
             }
         }
+        Msg::OidcSignIn => {
+            let Some(SignInMode::Oidc(endpoints)) = state.sign_in_mode.get() else {
+                return None;
+            };
+            #[cfg(target_arch = "wasm32")]
+            if let Err(error) = oidc::browser::start_login(&endpoints, state.oidc_client_id) {
+                state.sign_in_error.set(Some(error.user_message()));
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let _ = endpoints;
+            None
+        }
         Msg::SignOut => {
             state.session.sign_out();
             Some("/signin".to_string())
@@ -458,11 +524,16 @@ pub fn route_table(
                     c.text("Choose a screen above.");
                 }),
             ),
-            None => sign_in_view(root_state.header_text, "", None),
+            None => sign_in_view(
+                root_state.header_text,
+                "",
+                None,
+                root_state.oidc_available(),
+            ),
         })?
         .route("/diagnostics", move |_| {
             match session_for(&diagnostics_state) {
-                None => sign_in_prompt(diagnostics_state.header_text),
+                None => sign_in_prompt(&diagnostics_state),
                 Some(s) => shell(
                     diagnostics_state.header_text,
                     Some(&s),
@@ -474,8 +545,15 @@ pub fn route_table(
         .route("/signin", move |_| {
             let draft = signin_state.token_draft.get();
             let error = signin_state.sign_in_error.get();
-            sign_in_view(signin_state.header_text, &draft, error.as_deref())
+            sign_in_view(
+                signin_state.header_text,
+                &draft,
+                error.as_deref(),
+                signin_state.oidc_available(),
+            )
         })?;
+    let callback_state = state.clone();
+    table = table.route(oidc::CALLBACK_PATH, move |_| callback_view(&callback_state))?;
 
     for module in modules {
         for screen in module.screens(&state) {
@@ -560,8 +638,52 @@ pub fn mount(modules: Vec<Box<dyn Module>>, state: AppState) -> Result<(), wasm_
         dispatch_router.navigate(&target);
     });
 
+    let boot_state = state.clone();
+    let boot_dispatch = dispatch.clone();
+    crate::api::spawn(async move { boot_sign_in(boot_state, boot_dispatch, path).await });
     tpt_appfront::dom::mount_router(&container, &router, dispatch)?;
     Ok(())
+}
+
+/// Read the server's sign-in mode, then finish an OIDC login if this page is the callback (M2).
+/// Runs in the background after mount. Either way the page is asked to render again, so the
+/// sign-in screen picks up the mode.
+#[cfg(target_arch = "wasm32")]
+async fn boot_sign_in(state: AppState, dispatch: Rc<dyn Fn(Msg)>, path: String) {
+    use crate::api::{ApiClient, ApiError, DefaultTransport, Method};
+
+    let loaded: Result<SignInMode, ApiError> = ApiClient::<DefaultTransport>::default_client()
+        .call(Method::Get, "/auth/config", None, None)
+        .await
+        .and_then(|body| oidc::parse_auth_config(&body).map_err(ApiError::Decode));
+    if let Ok(mode) = loaded {
+        state.sign_in_mode.set(Some(mode));
+    }
+
+    if path != oidc::CALLBACK_PATH {
+        dispatch(Msg::Navigate(path));
+        return;
+    }
+    let mode = state.sign_in_mode.get();
+    let result = match mode {
+        Some(SignInMode::Oidc(endpoints)) => {
+            oidc::browser::finish_login(&endpoints, state.oidc_client_id).await
+        }
+        _ => Err(oidc::LoginError::NotConfigured(
+            "this server does not use a sign-in provider".into(),
+        )),
+    };
+    match result {
+        Ok(session) => {
+            state.session.sign_in(session);
+            state.sign_in_error.set(None);
+            dispatch(Msg::Navigate("/gl".into()));
+        }
+        Err(error) => {
+            state.sign_in_error.set(Some(error.user_message()));
+            dispatch(Msg::Navigate("/signin".into()));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -601,5 +723,41 @@ mod route_tests {
         assert!(is_mounted(&["/"], "/"));
         assert!(!is_mounted(&["/"], "/gl"));
         assert!(!is_mounted(PATTERNS, "/"));
+    }
+}
+
+#[cfg(test)]
+mod oidc_offer_tests {
+    use super::*;
+    use crate::auth::oidc::Endpoints;
+
+    fn oidc_mode() -> SignInMode {
+        SignInMode::Oidc(Endpoints {
+            issuer: None,
+            authorization_endpoint: "https://id.example.com/authorize".into(),
+            token_endpoint: Some("https://id.example.com/token".into()),
+        })
+    }
+
+    #[test]
+    fn the_provider_sign_in_needs_an_oidc_server_and_a_client_id() {
+        let state = AppState::new().with_oidc_client_id("client-1");
+        assert!(!state.oidc_available(), "mode not loaded yet");
+
+        state.sign_in_mode.set(Some(oidc_mode()));
+        assert!(state.oidc_available());
+
+        state.sign_in_mode.set(Some(SignInMode::Token));
+        assert!(
+            !state.oidc_available(),
+            "a token-mode server offers no provider"
+        );
+
+        let no_client = AppState::new();
+        no_client.sign_in_mode.set(Some(oidc_mode()));
+        assert!(
+            !no_client.oidc_available(),
+            "a build without a client id cannot start one"
+        );
     }
 }

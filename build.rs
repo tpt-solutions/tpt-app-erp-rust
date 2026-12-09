@@ -27,6 +27,9 @@ struct Config {
     enabled_modules: Vec<String>,
     #[serde(default)]
     nav_labels: BTreeMap<String, String>,
+    /// The OIDC client id this build signs in with (spec 6.2, M2). Empty means no OIDC sign-in.
+    #[serde(default)]
+    oidc_client_id: String,
 }
 
 fn default_name() -> String {
@@ -75,6 +78,12 @@ fn main() {
             .join(", ")
     ));
 
+    out.push_str(&format!(
+        "pub const OIDC_CLIENT_ID: &str = {:?};
+",
+        config.oidc_client_id
+    ));
+
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by cargo"));
     fs::write(out_dir.join("build_config.rs"), out).expect("write build_config.rs");
 }
@@ -103,6 +112,9 @@ fn validate(config: &Config) {
             panic!("{CONFIG_FILE}: module `{module}` is listed twice");
         }
         seen.push(module);
+    }
+    if config.oidc_client_id.chars().any(char::is_whitespace) {
+        panic!("{CONFIG_FILE}: `oidc_client_id` must not contain spaces");
     }
     for (path, label) in &config.nav_labels {
         if !path.starts_with('/') {

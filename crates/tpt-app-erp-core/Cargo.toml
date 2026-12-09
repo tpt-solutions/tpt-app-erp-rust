@@ -27,7 +27,7 @@ wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 # Extra web-sys features for the fetch transport (api/browser.rs).
-web-sys = { workspace = true, features = ["Headers", "Request", "RequestInit", "Response"] }
+web-sys = { workspace = true, features = ["Headers", "Request", "RequestInit", "Response", "Storage"] }
 
 [dev-dependencies]
 tpt-appfront = { workspace = true, features = ["dom", "test"] }

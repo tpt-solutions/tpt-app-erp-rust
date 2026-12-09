@@ -130,8 +130,8 @@ Still to do:
 ## M2: OIDC sign-in (spec 6.2)
 
 - [ ] Confirm issuer and client registration model with the operator (TO CONFIRM). Decided per spec 16.2: configured at deployment (M2). Still to confirm with the operator before M2 starts
-- [ ] Authorization-code flow with PKCE against `TPT_OIDC_ISSUER` (primitives in `auth/pkce.rs`: verifier, S256 challenge, state, authorize URL, tested against the RFC 7636 example; the redirect, token exchange and wiring into sign-in are not built)
-- [ ] Reject a forged redirect `state` (`pkce::states_match` is a constant-time check, tested; nothing calls it yet because the redirect is not built)
+- [ ] Authorization-code flow with PKCE against `TPT_OIDC_ISSUER`. Built, not yet run against a live provider: `auth/oidc.rs` (config read, pending login, callback, token request, session), wired into `app.rs` (sign-in button, `/auth/callback`, start-up read of `/auth/config`). Client id is `oidc_client_id` in `tpt-app-erp.toml` and is empty until the operator confirms it. Pending login is kept in `sessionStorage` across the redirect (verifier and state only, never the token; a decision to confirm against spec 6.4)
+- [x] Reject a forged redirect `state`: `oidc::verify` checks it with the constant-time `pkce::states_match` before any token request (tests `a_forged_state_is_rejected`, `a_callback_with_no_pending_login_is_rejected`). Host-tested only; not yet exercised in a browser against a provider
 - [x] Sign-out clears the token (session held in memory and dropped on sign-out; test `sign_out_clears_the_session_and_goes_to_sign_in`)
 - [x] Remove or keep the dev sign-in per build flag (decided, following the recommendation in spec 6.2): keep it in debug builds, remove it from release builds, using `DEV_SIGN_IN`. Production sign-in is M2 (OIDC)
 - [x] Rely on framework asks A5 (issuer discovery) or configure at build time (workaround): decided, configure at build time (spec 6.2 table, the recommended workaround). Issuer discovery comes later with A5

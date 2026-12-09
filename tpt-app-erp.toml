@@ -10,6 +10,10 @@ header_text = "TPT ERP"
 # Modules compiled into this build, in nav order. Known ids: "gl". Unknown ids fail the build.
 enabled_modules = ["gl"]
 
+# OIDC client id for the provider sign-in (spec 6.2, M2). Public, so it may live here. Empty
+# leaves the provider sign-in off. TO CONFIRM with the operator (spec 16.2, decision 2).
+oidc_client_id = ""
+
 # Overrides for header nav labels, keyed by route path. A path that no module links to is ignored.
 [nav_labels]
 "/gl" = "Chart of accounts"

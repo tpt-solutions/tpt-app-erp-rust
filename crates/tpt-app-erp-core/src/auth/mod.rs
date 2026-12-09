@@ -4,6 +4,7 @@
 //! must not try. The server verifies every request. The app reads the claims only to show who is
 //! signed in and to hide controls the role does not allow. The server remains the authority.
 
+pub mod oidc;
 pub mod pkce;
 pub mod store;
 

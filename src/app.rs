@@ -33,7 +33,9 @@ pub fn modules() -> Vec<Box<dyn Module>> {
 
 /// The state this build starts with: its names from the config.
 pub fn initial_state() -> AppState {
-    AppState::new().with_branding(config::APP_NAME, config::HEADER_TEXT)
+    AppState::new()
+        .with_branding(config::APP_NAME, config::HEADER_TEXT)
+        .with_oidc_client_id(config::OIDC_CLIENT_ID)
 }
 
 /// The route table for this build.
