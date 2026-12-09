@@ -91,6 +91,83 @@ def has_fields(obj, fields):
     return isinstance(obj, dict) and all(field in obj for field in fields)
 
 
+def check_rates():
+    """Rate cards (ask A34, rates.md section 5). Used by the rates module, which a build enables
+    with `enabled_modules = ["gl", "rates"]`. Drafting needs rate_admin; a second rate_admin
+    publishes, and the author may not publish their own version."""
+    viewer = mint(["viewer"], "contract-viewer")
+    no_role = mint([], "contract-none")
+    author = mint(["rate_admin"], "contract-rate-author")
+    approver = mint(["rate_admin"], "contract-rate-approver")
+
+    status, _ = call("GET", "/rates/cards", no_role)
+    check("GET /rates/cards with no rates role is 403", status == 403, f"got {status}")
+
+    status, body = call("GET", "/rates/cards", viewer)
+    check("GET /rates/cards as viewer is 200", status == 200, f"got {status}")
+    check("GET /rates/cards returns a list", isinstance(body, list), f"body {body!r}")
+
+    card_body = {
+        "name": f"contract {uuid.uuid4().hex[:8]}",
+        "currency": "USD",
+        "facts_schema": [{"name": "class", "kind": "text"}],
+        "rounding": {"mode": "half_up", "scale": 2, "scope": "per_line"},
+    }
+    status, _ = call("POST", "/rates/cards", viewer, card_body)
+    check("POST /rates/cards as viewer is 403", status == 403, f"got {status}")
+
+    status, card = call("POST", "/rates/cards", author, card_body)
+    check("POST /rates/cards as rate_admin is 201", status == 201, f"got {status} {card!r}")
+    check(
+        "a new card carries id, name, currency, versions",
+        has_fields(card, ["id", "name", "currency", "versions"]),
+        f"body {card!r}",
+    )
+    if not has_fields(card, ["id"]):
+        return
+    card_id = card["id"]
+
+    draft = {
+        "effective_from": "2026-01-01",
+        "rules": [{"label": "late fee", "kind": "flat", "amount": "25.00"}],
+    }
+    status, version = call("POST", f"/rates/cards/{card_id}/versions", author, draft)
+    check("POST a draft version as rate_admin is 201", status == 201, f"got {status} {version!r}")
+    number = version.get("number") if isinstance(version, dict) else None
+    check("a draft carries its version number", isinstance(number, int), f"body {version!r}")
+    if not isinstance(number, int):
+        return
+
+    status, _ = call("POST", f"/rates/cards/{card_id}/versions/{number}/publish", author)
+    check("the author may not publish their own version (403)", status == 403, f"got {status}")
+
+    status, _ = call("POST", f"/rates/cards/{card_id}/versions/{number}/publish", approver)
+    check("a second rate_admin publishes (200)", status == 200, f"got {status}")
+
+    facts = {"date": "2026-02-01", "qty": "1", "base": "0", "attrs": {"class": "gold"}}
+    status, body = call("POST", "/rates/evaluate", viewer, {"card": card_id, "facts": facts})
+    check("POST /rates/evaluate as viewer is 200", status == 200, f"got {status} {body!r}")
+    check(
+        "evaluate returns a breakdown with lines and a total",
+        has_fields(body, ["card", "version", "lines", "total"]),
+        f"body {body!r}",
+    )
+    total = body.get("total") if isinstance(body, dict) else None
+    check(
+        "the total is a Money object with a decimal string amount",
+        has_fields(total, ["amount", "currency"]) and isinstance(total.get("amount"), str),
+        f"total {total!r}",
+    )
+
+    status, body = call("GET", f"/rates/cards/{card_id}/impact?version={number}", author)
+    check("GET impact as rate_admin is 200", status == 200, f"got {status}")
+    check(
+        "impact carries affected_documents",
+        has_fields(body, ["affected_documents"]),
+        f"body {body!r}",
+    )
+
+
 def main():
     if len(SECRET.encode()) < 32:
         raise SystemExit("TPT_JWT_SECRET must be set and at least 32 bytes")
@@ -200,6 +277,9 @@ def main():
 
     status, body = call("POST", "/gl/journal", accountant, {"period": 7})
     check("POST /gl/journal body with a wrong field type is 422", status == 422, f"got {status}")
+
+    if os.environ.get("TPT_CONTRACT_RATES", "1") != "0":
+        check_rates()
 
     # Routes the app reaches through the client (not all in spec 3.3, kept to catch drift).
     status, body = call("GET", "/auth/config")
