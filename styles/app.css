@@ -1,0 +1,127 @@
+/* Layout and states for TPT ERP. Mobile first: the app must work at 360 px wide with no sideways
+   scrolling of the page (spec 8.5). Sideways scrolling is allowed only inside `.table-scroll`
+   (spec 8.5: the table scrolls instead of hiding columns). Colours keep at least 4.5:1 contrast
+   for text (spec 8.3). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1b1b1b;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+body > div {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin: 0.5rem 0;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 1rem 0 0.5rem;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #6b6b6b;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1b1b1b;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+}
+
+button {
+  width: auto;
+  background: #1f4e8c;
+  border-color: #1f4e8c;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+button:disabled {
+  background: #e4e4e4;
+  border-color: #b0b0b0;
+  color: #595959;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid #b35c00;
+  outline-offset: 2px;
+}
+
+/* Each leg of a journal entry: the fields stack on a narrow screen and sit in a row when wide. */
+.leg-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.leg-row > * {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+@media (min-width: 40rem) {
+  .leg-row > * {
+    flex: 1 1 0;
+  }
+}
+
+/* A wide table scrolls inside its own box; the page itself never does. */
+.table-scroll {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+th,
+td {
+  padding: 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid #e0e0e0;
+  vertical-align: top;
+}
+
+/* Error and status banners: the text carries the meaning; the colour only reinforces it. */
+[role="alert"] {
+  border-left: 4px solid #a40000;
+  background: #fdf0f0;
+  padding: 0.5rem 0.75rem;
+  margin: 0.5rem 0;
+}

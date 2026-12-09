@@ -339,12 +339,16 @@ fn diagnostics_body(state: &AppState) -> UITree<Msg> {
         if entries.is_empty() {
             c.text("No failures recorded in this session.");
         } else {
-            c.data_grid(
-                ["Time (Unix seconds)", "What happened"],
-                entries
-                    .iter()
-                    .map(|(at, message)| [at.to_string(), message.clone()]),
-            );
+            // A wrapper scrolls sideways on a narrow screen; the table keeps its columns.
+            c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                t.data_grid(
+                    ["Time (Unix seconds)", "What happened"],
+                    entries
+                        .iter()
+                        .map(|(at, message)| [at.to_string(), message.clone()]),
+                );
+            }))
+            .class("table-scroll");
         }
     })
 }

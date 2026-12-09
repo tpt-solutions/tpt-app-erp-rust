@@ -116,8 +116,8 @@ Still to do:
 ### Accessibility and responsive (spec 8.3, 8.5)
 - [x] Every control has a label; errors use `role="alert"` and are tied to their field. Every control has an accessible name, and the visible labels cover Period, Memo, each leg and each amount. A mistyped amount shows its message next to the field, linked with `aria-describedby`. Server banners stay page-level, because a server error is not about one field. Found and fixed (2026-12-07): `aria("role", ...)` emitted `aria-role`, and attributes set on text nodes never reached the DOM, so no alert had `role="alert"`. Alerts and the balance line are now wrapper elements. Checked in headless Chrome on the debug build (`field_check`, `cdp_check` at 360 and 1280 px)
 - [x] Every action reachable by Tab; legs list add and remove by keyboard (headless Chrome, 2026-12-07: Tab walks the header, the nav, the form fields, the leg controls and "Add leg" in order; "Post entry" is skipped while disabled)
-- [ ] Usable at 360 px wide; legs stack vertically below that width. No horizontal overflow at 360 px or 1280 px (headless Chrome, 2026-12-07). Not yet a rule: the app has no styles, so the legs always stack and the width rule has nothing to change.
-- [ ] Table scrolls horizontally instead of hiding columns
+- [x] Usable at 360 px wide; legs stack vertically below that width. No horizontal overflow at 360 px or 1280 px. Checked in headless Chrome on 2026-12-09 with `styles/app.css`: at 360 px the page is exactly the viewport width and each leg field is full width; at 1280 px the leg fields sit in a row (`.leg-row`, `@media (min-width: 40rem)`)
+- [ ] Table scrolls horizontally instead of hiding columns. The grids sit in a `.table-scroll` wrapper with `overflow-x: auto`, and the table keeps all its columns. Not yet shown: the chart of accounts fits at 360 px, so the scroll never triggered in the check
 
 ### Testing (spec 11)
 - [x] `tests/screens.rs` drives the real route table on the host (10 tests, no browser)

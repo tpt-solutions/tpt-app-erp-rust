@@ -45,12 +45,16 @@ pub fn accounts(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
                         .aria("pressed", if key == sort { "true" } else { "false" })
                         .on_click(msg(GlMsg::Sort(key)));
                 }
-                c.data_grid(
-                    ["Code", "Name", "Type"],
-                    sorted
-                        .iter()
-                        .map(|a| [a.code.clone(), a.name.clone(), a.kind.clone()]),
-                );
+                // A wrapper scrolls sideways on a narrow screen; the table keeps its columns.
+                c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                    t.data_grid(
+                        ["Code", "Name", "Type"],
+                        sorted
+                            .iter()
+                            .map(|a| [a.code.clone(), a.name.clone(), a.kind.clone()]),
+                    );
+                }))
+                .class("table-scroll");
                 c.list(|list| {
                     for account in &sorted {
                         list.button(format!("Balance for {} {}", account.code, account.name))
@@ -179,7 +183,8 @@ pub fn journal(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
                 }
                 leg.button(format!("Remove leg {number}"))
                     .on_click(msg(GlMsg::RemoveLeg(index)));
-            }));
+            }))
+            .class("leg-row");
         }
         c.button("Add leg").on_click(msg(GlMsg::AddLeg));
 
