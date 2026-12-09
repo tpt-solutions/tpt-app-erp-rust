@@ -20,6 +20,8 @@ pub enum ApiError {
     Invalid(String),
     /// 409: the period is closed or locked. The message names the period.
     PeriodClosed(String),
+    /// 412: the record changed since the form was opened (kit K7). Reload, then compare the edits.
+    VersionChanged,
     /// 500: the server failed. Fixed text only; no backend detail arrives here.
     Internal,
     /// The request never got a response: offline, DNS, server down.
@@ -51,6 +53,7 @@ impl ApiError {
             404 if serde_json::from_str::<ErrorBody>(body).is_ok() => ApiError::NotFound,
             404 => ApiError::Network,
             409 => ApiError::PeriodClosed(message),
+            412 => ApiError::VersionChanged,
             422 => ApiError::Invalid(message),
             500 => ApiError::Internal,
             other => ApiError::Unexpected(other),
@@ -78,6 +81,9 @@ impl ApiError {
             ApiError::BadRequest(_) | ApiError::Invalid(_) => "The request was rejected.".into(),
             ApiError::PeriodClosed(p) if !p.is_empty() => p.clone(),
             ApiError::PeriodClosed(_) => "That period is closed.".into(),
+            ApiError::VersionChanged => {
+                "This record changed since you opened it. Reload to see the latest version.".into()
+            }
             ApiError::Internal => "The server had a problem. Try again.".into(),
             ApiError::Network => "Could not reach the server. Check your connection.".into(),
             ApiError::Decode(_) => "The server sent a response the app could not read.".into(),

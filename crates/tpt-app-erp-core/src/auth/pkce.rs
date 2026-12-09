@@ -97,7 +97,7 @@ pub fn authorize_url(
 }
 
 /// Percent-encode everything outside the RFC 3986 unreserved set.
-pub(super) fn percent_encode(text: &str) -> String {
+pub(crate) fn percent_encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {
         match byte {
