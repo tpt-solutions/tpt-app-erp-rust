@@ -132,3 +132,57 @@ fn draft_typing_is_kept_in_state() {
     assert_eq!(apply(&state, Msg::TokenDraft("abc".into())), None);
     assert_eq!(state.token_draft.get(), "abc");
 }
+
+#[test]
+fn event_view_asks_for_sign_in_without_a_session() {
+    let state = AppState::new();
+    let screen = render(&state, "/admin/events");
+    assert!(all_text(&screen).contains("Sign in"));
+}
+
+#[test]
+fn event_view_refuses_a_non_admin_role() {
+    let state = AppState::new();
+    signed_in(
+        &state,
+        r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#,
+    );
+    let screen = render(&state, "/admin/events");
+    assert!(all_text(&screen).contains("Not allowed"));
+    assert!(!all_text(&screen).contains("Start watching"));
+    assert_accessible(&screen);
+}
+
+#[test]
+fn admin_sees_the_cross_tenant_notice_and_can_start_watching() {
+    use tpt_app_erp_core::events::CROSS_TENANT_NOTICE;
+    let state = AppState::new();
+    signed_in(&state, r#"{"sub":"root","tenant":"ops","roles":["admin"]}"#);
+    let screen = render(&state, "/admin/events");
+    let text = all_text(&screen);
+    assert!(text.contains(CROSS_TENANT_NOTICE));
+    assert!(text.contains("Start watching"));
+    assert!(text.contains("No events yet"));
+    assert_accessible(&screen);
+}
+
+#[test]
+fn start_and_stop_change_the_watching_state() {
+    let state = AppState::new();
+    signed_in(&state, r#"{"sub":"root","tenant":"ops","roles":["admin"]}"#);
+    apply(&state, Msg::AdminWatchStart);
+    assert!(state.watching.get());
+    let watching = render(&state, "/admin/events");
+    assert!(all_text(&watching).contains("Stop watching"));
+    apply(&state, Msg::AdminWatchStop);
+    assert!(!state.watching.get());
+}
+
+#[test]
+fn signing_out_stops_the_event_stream() {
+    let state = AppState::new();
+    signed_in(&state, r#"{"sub":"root","tenant":"ops","roles":["admin"]}"#);
+    apply(&state, Msg::AdminWatchStart);
+    apply(&state, Msg::SignOut);
+    assert!(!state.watching.get());
+}

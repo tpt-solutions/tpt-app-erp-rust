@@ -18,6 +18,7 @@ use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
 use crate::api::diagnostics::Diagnostics;
 use crate::api::{DefaultTransport, DynTransport};
+use crate::events::{self, EventLog};
 
 /// How many failures the diagnostics screen keeps.
 pub const DIAGNOSTICS_CAPACITY: usize = 50;
@@ -25,6 +26,9 @@ use crate::auth::oidc::{self, SignInMode};
 use crate::auth::store::SessionStore;
 use crate::auth::Session;
 use crate::ui;
+
+/// A callback that asks the shell to draw again.
+type Redraw = Rc<dyn Fn()>;
 
 /// Route parameters, for example `id` in `/gl/accounts/:id`.
 pub type Params = HashMap<String, String>;
@@ -52,6 +56,16 @@ pub struct AppState {
     pub transport: Rc<dyn DynTransport>,
     /// Recent API failures, for the diagnostics screen (spec 14). Shared by every module.
     pub diagnostics: Signal<Diagnostics>,
+    /// The admin event view (M5): events received so far, newest kept.
+    pub admin_events: Signal<EventLog>,
+    /// Whether the event stream is being read.
+    pub watching: Signal<bool>,
+    /// Bumped on every start and stop. A reader whose generation is no longer current stops.
+    pub watch_generation: Signal<u64>,
+    /// Why the event stream failed, if it did (for example the role does not allow it).
+    pub event_error: Signal<Option<String>>,
+    /// Asks the shell to draw again. Set at mount; background tasks use it after a change.
+    redraw: Rc<RefCell<Option<Redraw>>>,
     /// One shared value per module type, so state survives the module list being rebuilt.
     module_states: Rc<RefCell<HashMap<TypeId, Rc<dyn Any>>>>,
 }
@@ -68,6 +82,11 @@ impl AppState {
             oidc_client_id: "",
             transport: Rc::new(DefaultTransport::default()),
             diagnostics: Signal::new(Diagnostics::new(DIAGNOSTICS_CAPACITY)),
+            admin_events: Signal::new(EventLog::new()),
+            watching: Signal::new(false),
+            watch_generation: Signal::new(0),
+            event_error: Signal::new(None),
+            redraw: Rc::new(RefCell::new(None)),
             module_states: Rc::new(RefCell::new(HashMap::new())),
         }
     }
@@ -89,6 +108,19 @@ impl AppState {
     pub fn oidc_available(&self) -> bool {
         !self.oidc_client_id.is_empty()
             && matches!(self.sign_in_mode.get(), Some(SignInMode::Oidc(_)))
+    }
+
+    /// Set how the shell is asked to draw again. Called once at mount.
+    pub fn set_redraw(&self, redraw: Rc<dyn Fn()>) {
+        *self.redraw.borrow_mut() = Some(redraw);
+    }
+
+    /// Ask the shell to draw again, if a redraw is set.
+    pub fn redraw(&self) {
+        let redraw = self.redraw.borrow().clone();
+        if let Some(redraw) = redraw {
+            redraw();
+        }
     }
 
     /// Use another transport for every request. Tests pass a fake server here.
@@ -127,6 +159,10 @@ impl Default for AppState {
 pub enum Msg {
     TokenDraft(String),
     SignIn,
+    /// Start reading the admin event stream (M5).
+    AdminWatchStart,
+    /// Stop reading the admin event stream.
+    AdminWatchStop,
     /// Start the provider sign-in (M2). Leaves the page on a browser build.
     OidcSignIn,
     SignOut,
@@ -144,6 +180,8 @@ impl fmt::Debug for Msg {
             Msg::TokenDraft(_) => f.write_str("TokenDraft(..)"),
             Msg::SignIn => f.write_str("SignIn"),
             Msg::OidcSignIn => f.write_str("OidcSignIn"),
+            Msg::AdminWatchStart => f.write_str("AdminWatchStart"),
+            Msg::AdminWatchStop => f.write_str("AdminWatchStop"),
             Msg::SignOut => f.write_str("SignOut"),
             Msg::Navigate(path) => write!(f, "Navigate({path})"),
             Msg::Module(_) => f.write_str("Module(..)"),
@@ -487,7 +525,16 @@ pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<
             let _ = endpoints;
             None
         }
+        Msg::AdminWatchStart => {
+            start_admin_watch(state);
+            None
+        }
+        Msg::AdminWatchStop => {
+            stop_admin_watch(state);
+            None
+        }
         Msg::SignOut => {
+            stop_admin_watch(state);
             state.session.sign_out();
             Some("/signin".to_string())
         }
@@ -502,6 +549,107 @@ pub fn apply(state: &AppState, modules: &[Box<dyn Module>], msg: Msg) -> Option<
             }
             None
         }
+    }
+}
+
+/// Start reading the admin event stream. Only a browser build reads it. A new start supersedes any
+/// reader already running.
+pub fn start_admin_watch(state: &AppState) {
+    let generation = state.watch_generation.get() + 1;
+    state.watch_generation.set(generation);
+    state.watching.set(true);
+    state.event_error.set(None);
+    #[cfg(target_arch = "wasm32")]
+    if let Some(session) = state.session.current() {
+        let token = session.token().to_string();
+        let reader_state = state.clone();
+        crate::api::spawn(async move { run_admin_watch(reader_state, generation, token).await });
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = generation;
+}
+
+/// Stop reading the admin event stream. The reader stops at its next chunk.
+pub fn stop_admin_watch(state: &AppState) {
+    let generation = state.watch_generation.get() + 1;
+    state.watch_generation.set(generation);
+    state.watching.set(false);
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn run_admin_watch(state: AppState, generation: u64, token: String) {
+    let still_current = state.clone();
+    let collect = state.clone();
+    let result = events::browser::watch(
+        crate::config::API_BASE,
+        &token,
+        move || still_current.watch_generation.get() == generation,
+        move |batch| {
+            let mut log = collect.admin_events.get();
+            for event in batch {
+                log.push(event);
+            }
+            collect.admin_events.set(log);
+            collect.redraw();
+        },
+    )
+    .await;
+    if let Err(status) = result {
+        if status == 401 {
+            state.session.sign_out();
+        }
+        state.event_error.set(Some(match status {
+            401 => "Your session has ended. Sign in again.".into(),
+            403 => "Your role does not allow the event stream.".into(),
+            _ => "The event stream could not be read.".into(),
+        }));
+    }
+    if state.watch_generation.get() == generation {
+        state.watching.set(false);
+    }
+    state.redraw();
+}
+
+/// The admin event view body (M5). The stream is cross-tenant, and the screen says so.
+fn admin_events_body(state: &AppState) -> UITree<Msg> {
+    let log = state.admin_events.get();
+    let watching = state.watching.get();
+    let error = state.event_error.get();
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Event stream".to_string());
+        c.with(ui::alert(events::CROSS_TENANT_NOTICE));
+        if watching {
+            c.button("Stop watching").on_click(Msg::AdminWatchStop);
+        } else {
+            c.button("Start watching").on_click(Msg::AdminWatchStart);
+        }
+        if let Some(message) = error {
+            c.with(ui::alert(&message));
+        }
+        if log.is_empty() {
+            c.text("No events yet. Press Start watching to follow the stream.");
+        } else {
+            // One block per event, so each reads on its own line. The payload keeps its line
+            // breaks (`.event` in styles/app.css).
+            for event in log.newest_first() {
+                c.with(UITree::container(|e: &mut ContainerBuilder<Msg>| {
+                    e.text(format!("{} · {}", event.at, event.subject));
+                    e.text(event.payload.clone());
+                }))
+                .class("event");
+            }
+        }
+    })
+}
+
+/// The admin event route: signed in, and the `admin` role.
+fn events_route(state: &AppState, nav: &[NavLink]) -> UITree<Msg> {
+    let header = state.header_text;
+    let access = Access::Roles(&["admin"]);
+    match session_for(state) {
+        None => sign_in_prompt(state),
+        Some(s) if !access.allows(&s) => not_allowed_view(header, &s, nav, access),
+        Some(s) => shell(header, Some(&s), nav, admin_events_body(state)),
     }
 }
 
@@ -558,6 +706,11 @@ pub fn route_table(
         })?;
     let callback_state = state.clone();
     table = table.route(oidc::CALLBACK_PATH, move |_| callback_view(&callback_state))?;
+    let events_state = state.clone();
+    let events_nav = nav.clone();
+    table = table.route(events::VIEW_PATH, move |_| {
+        events_route(&events_state, &events_nav)
+    })?;
 
     for module in modules {
         for screen in module.screens(&state) {
@@ -642,6 +795,11 @@ pub fn mount(modules: Vec<Box<dyn Module>>, state: AppState) -> Result<(), wasm_
         dispatch_router.navigate(&target);
     });
 
+    let redraw_dispatch = dispatch.clone();
+    let redraw_router = router.clone();
+    state.set_redraw(Rc::new(move || {
+        redraw_dispatch(Msg::Navigate(redraw_router.current_path()));
+    }));
     let boot_state = state.clone();
     let boot_dispatch = dispatch.clone();
     crate::api::spawn(async move { boot_sign_in(boot_state, boot_dispatch, path).await });

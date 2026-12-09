@@ -395,8 +395,8 @@ Keeping the docs honest
 
 ## M5: administration (spec 9)
 
-- [ ] Event view for the `admin` role, embedding or linking `/admin/events`
-- [ ] Label the view as cross-tenant (the event bus is not tenant-isolated)
+- [x] Event view for the `admin` role, embedding or linking `/admin/events`: built as a live view at `/admin/events` that reads the server stream with `fetch` and the bearer token (an `EventSource` cannot send it). Role-gated in the shell. Checked in headless Chrome against a local erp-server with the demo flow: admin signs in, sees the view, starts watching, and events arrive. No nav link yet; reached by route
+- [x] Label the view as cross-tenant (the event bus is not tenant-isolated): the notice is on the screen (host screen test checks it and the accessibility lint)
 
 ---
 
