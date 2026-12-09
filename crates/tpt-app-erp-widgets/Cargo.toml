@@ -12,3 +12,5 @@ publish.workspace = true
 tpt-app-erp-core.workspace = true
 tpt-appfront = { workspace = true, features = ["dom"] }
 rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
