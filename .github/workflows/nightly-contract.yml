@@ -1,0 +1,42 @@
+name: Nightly contract test
+
+# Spec 11: builds erp-server from tpt-erp-rust and checks every endpoint the app uses (spec 3.3)
+# against it. Runs nightly, not on every PR, because it needs the server build.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: tpt-solutions/tpt-erp-rust
+          path: tpt-erp-rust
+      - name: Build erp-server
+        working-directory: tpt-erp-rust
+        run: cargo build -p erp-server
+      - name: Make a throwaway JWT secret
+        run: echo "TPT_JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Start erp-server
+        working-directory: tpt-erp-rust
+        env:
+          TPT_BIND: 127.0.0.1:3000
+        run: |
+          ./target/debug/erp-server > "$RUNNER_TEMP/erp-server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/erp-server.log"
+          exit 1
+      - name: Contract test
+        env:
+          TPT_CONTRACT_BASE: http://127.0.0.1:3000
+        run: python3 scripts/contract-test.py

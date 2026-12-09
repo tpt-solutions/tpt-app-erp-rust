@@ -123,7 +123,7 @@ Still to do:
 - [x] `tests/screens.rs` drives the real route table on the host (10 tests, no browser)
 - [ ] Wasm parity smoke test per screen, run in CI with a headless browser
 - [x] Contract test script: every endpoint in spec 3.3 with a known token, asserts status and field names (`scripts/contract-test.py`, stdlib only; all checks pass against a local erp-server build from tpt-erp-rust, 2026-12-09. Not yet run in CI or nightly)
-- [ ] Nightly end-to-end run against a real `erp-server` (mint accountant and viewer tokens)
+- [ ] Nightly end-to-end run against a real `erp-server` (mint accountant and viewer tokens). Workflow added (`.github/workflows/nightly-contract.yml`): builds `erp-server` from tpt-erp-rust and runs `scripts/contract-test.py`. Not yet run in CI, and the M1 acceptance flow through the proxy is not in it yet
 
 ---
 
