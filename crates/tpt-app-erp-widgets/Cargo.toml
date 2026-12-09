@@ -11,3 +11,4 @@ publish.workspace = true
 [dependencies]
 tpt-app-erp-core.workspace = true
 tpt-appfront = { workspace = true, features = ["dom"] }
+rust_decimal.workspace = true

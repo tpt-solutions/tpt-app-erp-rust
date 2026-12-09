@@ -585,6 +585,7 @@ dependencies = [
 name = "tpt-app-erp-widgets"
 version = "0.1.0"
 dependencies = [
+ "rust_decimal",
  "tpt-app-erp-core",
  "tpt-appfront",
 ]

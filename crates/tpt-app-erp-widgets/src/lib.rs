@@ -4,8 +4,16 @@
 //! only some domains need them, so they sit in their own crate and a module opts in by depending
 //! on it. A module that does not need a widget does not pull it in.
 //!
-//! Status: the crate is in place. No widget is built yet. Planned, in build order:
-//! - K15 rate card editor, first (needs the rate-card ask A34 on the server);
-//! - K11 scale ticket, K12 lot trace, K13 booking grid, K14 time series.
+//! Status:
+//! - K11 scale and weight entry ([`scale`]), K12 trace tree ([`lineage`]), K13 booking grid
+//!   ([`booking`]) and K14 time series ([`series`]) are built as logic, tested on the host.
+//! - K14 has no drawn chart yet: AppFront has no SVG element. It gives the table and the scaled
+//!   coordinates a drawing would use.
+//! - K15 rate card editor is not built. It needs the rate-card routes (A34) and the card schema.
 //!
 //! Each widget depends on `tpt-app-erp-core` only, the same rule as the domain modules.
+
+pub mod booking;
+pub mod lineage;
+pub mod scale;
+pub mod series;
