@@ -122,7 +122,7 @@ Still to do:
 ### Testing (spec 11)
 - [x] `tests/screens.rs` drives the real route table on the host (10 tests, no browser)
 - [ ] Wasm parity smoke test per screen, run in CI with a headless browser
-- [ ] Contract test script: every endpoint in spec 3.3 with a known token, asserts status and field names
+- [x] Contract test script: every endpoint in spec 3.3 with a known token, asserts status and field names (`scripts/contract-test.py`, stdlib only; all checks pass against a local erp-server build from tpt-erp-rust, 2026-12-09. Not yet run in CI or nightly)
 - [ ] Nightly end-to-end run against a real `erp-server` (mint accountant and viewer tokens)
 
 ---
@@ -420,7 +420,7 @@ Keeping the docs honest
 - [x] Currency: USD, two decimals (spec 16.2 decision 4)
 - [x] Confirm the exact `trunk` loader requirements for the CSP (spec 6.5): loader is inline and needs its hash, and wasm needs `'wasm-unsafe-eval'`; browser check passed 2026-12-07 (headless Chrome under the generated policy)
 - [x] Confirm the wasm size measurement tool (spec 13): `gzip -9 -n` via `scripts/wasm-size.sh`, baseline 98,077 bytes
-- [ ] Confirm whether `erp-server` echoes a request ID (spec 14)
+- [x] Confirm whether `erp-server` echoes a request ID (spec 14): it does not. Checked 2026-12-09 against a local build: a request sent with `X-Request-Id` gets no such header back on `/health` or on a 401 from `/gl/accounts`
 - [ ] Confirm the framework release for the compatibility matrix (spec 3.5)
 
 ---
@@ -437,7 +437,7 @@ File each as an issue in `tpt-erp-rust` before the app depends on it.
 - [x] A6: Period listing and status (workaround: free-text period): `GET /gl/periods` in 3ac79bd
 - [x] A7: HTTP routes for WMS and MES, implemented on master in tpt-erp-rust (7c5924f); not filed
 - [ ] A8: OpenAPI document for GL routes (workaround: hand-written client)
-- [ ] A9: Persistent tenant storage (workaround: app tolerates resets). Partly built in tpt-erp-rust, uncommitted: with `TPT_DATA_DIR` set, erp-server restores and saves 15 verticals (ar, ap, proc, inv, cmms, aqua, con, fa, fsm, marina, nurs, re, rent, scrap, rates) every `TPT_SNAPSHOT_SECS` seconds and at shutdown. Not yet: oms, pos, tms, gl, mes, qms, wms, crm, subs, psa, brew; rate-card plugins are not persisted and the server registers none
+- [x] A9: Persistent tenant storage (workaround: app tolerates resets). In tpt-erp-rust (uncommitted): with `TPT_DATA_DIR` set, erp-server restores and saves the snapshot-capable verticals every `TPT_SNAPSHOT_SECS` seconds and at shutdown: ar, ap, proc, inv, cmms, aqua, con, fa, fsm, marina, nurs, re, rent, scrap, qms, crm, subs, psa, brew, mes, wms, rates, and now gl (journal and idempotent replies), oms (catalog, orders, returns, reservation log, ledger), pos (sales, loyalty, sync log, replies) and tms (fleet, duty, positions, dispatch demand). Plugins (promo, pricing, dispatch, rate-card) are not persisted and must be registered again at start-up. Tested by `examples/erp-server/tests/persistence.rs` and `examples/oms/tests/snapshot.rs`
 - [x] A10: Consistent JSON errors and role checks on OMS, POS and TMS routes (findings F7, F8): role checks and JSON errors on checkout, sale and score (tpt-erp-rust 90d74e7 and earlier); malformed path and query answered as JSON 400 after the role check (908d9c6)
 - [x] A11: Inventory vertical (inv), implemented on master in tpt-erp-rust (463c3c3); not filed
 - [x] A12: Receivables and billing vertical (ar), implemented on master in tpt-erp-rust (db22dcc); not filed

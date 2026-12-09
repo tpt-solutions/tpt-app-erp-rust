@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Contract test: calls each endpoint the app uses (spec 3.3) against a running erp-server.
+
+Checks the status code and the response field names, so drift between this app and the server
+shows up as a failure. Standard library only.
+
+Usage (server started from tpt-erp-rust with the same secret):
+
+    export TPT_JWT_SECRET=...          # at least 32 bytes, same value the server uses
+    export TPT_CONTRACT_BASE=http://127.0.0.1:3000   # optional, this is the default
+    export TPT_CONTRACT_TENANT=gl-demo               # optional, the tenant slug in the token
+    python scripts/contract-test.py
+
+Exit status is 0 when every check passes and 1 otherwise.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+BASE = os.environ.get("TPT_CONTRACT_BASE", "http://127.0.0.1:3000").rstrip("/")
+TENANT = os.environ.get("TPT_CONTRACT_TENANT", "gl-demo")
+SECRET = os.environ.get("TPT_JWT_SECRET", "")
+PERIOD = os.environ.get("TPT_CONTRACT_PERIOD", "2026-12")
+
+failures = []
+
+
+def b64url(raw: bytes) -> str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def mint(roles, subject="contract-test"):
+    """HS256 token with the claims the server reads: sub, tenant, roles, exp."""
+    header = b64url(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
+    claims = {
+        "sub": subject,
+        "tenant": TENANT,
+        "roles": roles,
+        "exp": int(time.time()) + 3600,
+    }
+    payload = b64url(json.dumps(claims).encode())
+    signing = f"{header}.{payload}".encode("ascii")
+    signature = b64url(hmac.new(SECRET.encode(), signing, hashlib.sha256).digest())
+    return f"{header}.{payload}.{signature}"
+
+
+def call(method, path, token=None, body=None):
+    """Return (status, parsed JSON or None). HTTP errors are returned, not raised."""
+    data = None
+    headers = {"Accept": "application/json"}
+    if token is not None:
+        headers["Authorization"] = f"Bearer {token}"
+    if isinstance(body, bytes):
+        data = body
+        headers["Content-Type"] = "application/json"
+    elif body is not None:
+        data = json.dumps(body).encode("utf-8")
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            status, raw = response.status, response.read()
+    except urllib.error.HTTPError as error:
+        status, raw = error.code, error.read()
+    except urllib.error.URLError as error:
+        raise SystemExit(f"cannot reach {BASE}: {error.reason}")
+    try:
+        parsed = json.loads(raw.decode("utf-8")) if raw else None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        parsed = None
+    return status, parsed
+
+
+def check(name, condition, detail=""):
+    if condition:
+        print(f"PASS  {name}")
+    else:
+        print(f"FAIL  {name}{(' - ' + detail) if detail else ''}")
+        failures.append(name)
+
+
+def has_fields(obj, fields):
+    return isinstance(obj, dict) and all(field in obj for field in fields)
+
+
+def main():
+    if len(SECRET.encode()) < 32:
+        raise SystemExit("TPT_JWT_SECRET must be set and at least 32 bytes")
+
+    accountant = mint(["accountant"], "contract-accountant")
+    viewer = mint(["viewer"], "contract-viewer")
+    no_role = mint([], "contract-none")
+
+    # GET /health: no auth.
+    status, _ = call("GET", "/health")
+    check("GET /health is 200 without a token", status == 200, f"got {status}")
+
+    # GET /gl/accounts (spec 3.3).
+    status, body = call("GET", "/gl/accounts")
+    check("GET /gl/accounts without a token is 401", status == 401, f"got {status}")
+
+    status, body = call("GET", "/gl/accounts", no_role)
+    check("GET /gl/accounts with no GL role is 403", status == 403, f"got {status}")
+
+    status, body = call("GET", "/gl/accounts", viewer)
+    check("GET /gl/accounts as viewer is 200", status == 200, f"got {status}")
+    accounts = body.get("accounts") if isinstance(body, dict) else None
+    check("GET /gl/accounts has an 'accounts' list", isinstance(accounts, list), f"body {body!r}")
+    accounts = accounts or []
+    check("GET /gl/accounts returns at least two accounts", len(accounts) >= 2, f"{len(accounts)}")
+    check(
+        "account objects carry id, code, name, type",
+        all(has_fields(a, ["id", "code", "name", "type"]) for a in accounts),
+    )
+
+    status, body = call("GET", "/gl/accounts", accountant)
+    check("GET /gl/accounts as accountant is 200", status == 200, f"got {status}")
+
+    # GET /gl/accounts/{id}/balance (spec 3.3).
+    if accounts:
+        account_id = accounts[0]["id"]
+        status, body = call("GET", f"/gl/accounts/{account_id}/balance", viewer)
+        check("GET balance as viewer is 200", status == 200, f"got {status}")
+        check(
+            "balance carries id, code, debits, credits, balance, version",
+            has_fields(body, ["id", "code", "debits", "credits", "balance", "version"]),
+            f"body {body!r}",
+        )
+        check(
+            "balance amounts are decimal strings",
+            isinstance(body, dict)
+            and all(isinstance(body.get(k), str) for k in ["debits", "credits", "balance"]),
+        )
+
+    status, body = call("GET", f"/gl/accounts/{uuid.uuid4()}/balance", viewer)
+    check("GET balance of an unknown account is 404", status == 404, f"got {status}")
+    check(
+        "error bodies are {\"error\": ...}",
+        status != 404 or has_fields(body, ["error"]),
+        f"body {body!r}",
+    )
+
+    status, _ = call("GET", f"/gl/accounts/{accounts[0]['id'] if accounts else 'x'}/balance")
+    check("GET balance without a token is 401", status == 401, f"got {status}")
+
+    # POST /gl/journal (spec 3.3).
+    if len(accounts) >= 2:
+        debit_id, credit_id = accounts[0]["id"], accounts[1]["id"]
+        balanced = {
+            "period": PERIOD,
+            "memo": "contract test",
+            "entries": [
+                {"account": debit_id, "side": "debit", "amount": "1.00"},
+                {"account": credit_id, "side": "credit", "amount": "1.00"},
+            ],
+        }
+
+        status, body = call("POST", "/gl/journal", viewer, balanced)
+        check("POST /gl/journal as viewer is 403", status == 403, f"got {status}")
+
+        status, body = call("POST", "/gl/journal", accountant, balanced)
+        check(
+            f"POST /gl/journal balanced entry in period {PERIOD} is 201",
+            status == 201,
+            f"got {status} {body!r}",
+        )
+        check(
+            "POST /gl/journal reply carries transaction_id",
+            has_fields(body, ["transaction_id"]),
+            f"body {body!r}",
+        )
+
+        unbalanced = {
+            "period": PERIOD,
+            "memo": "contract test",
+            "entries": [
+                {"account": debit_id, "side": "debit", "amount": "1.00"},
+                {"account": credit_id, "side": "credit", "amount": "2.00"},
+            ],
+        }
+        status, body = call("POST", "/gl/journal", accountant, unbalanced)
+        check("POST /gl/journal unbalanced entry is 422", status == 422, f"got {status}")
+        check(
+            "422 reply is {\"error\": ...}",
+            has_fields(body, ["error"]),
+            f"body {body!r}",
+        )
+
+    # Spec 3.3: 400 for bad input (not JSON), 422 for JSON that does not fit the schema.
+    status, body = call("POST", "/gl/journal", accountant, b"not json")
+    check("POST /gl/journal body that is not JSON is 400", status == 400, f"got {status}")
+
+    status, body = call("POST", "/gl/journal", accountant, {"period": 7})
+    check("POST /gl/journal body with a wrong field type is 422", status == 422, f"got {status}")
+
+    # Routes the app reaches through the client (not all in spec 3.3, kept to catch drift).
+    status, body = call("GET", "/auth/config")
+    check("GET /auth/config is 200 (ask A5)", status == 200, f"got {status}")
+
+    print()
+    if failures:
+        print(f"{len(failures)} check(s) failed")
+        return 1
+    print("all contract checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
