@@ -22,7 +22,7 @@ Policy: no Apache-only dependencies (spec 15.3, enforced by `deny.toml`).
   - Baseline raised to 136,584 bytes gzipped on 2026-12-07 (M1 functionality, reason in scripts/wasm-size-baseline.txt); the local check passes. Before M1 the bundle was 98,714 bytes. Most of the growth is M1 code that is now reachable (serde_json decoding, the fetch glue, the GL module); Per-crate growth against HEAD: serde_json +25 KB raw, tpt_app_erp_core +13 KB, tpt_app_erp_gl +9 KB, generic code from core and alloc +10 to +20 KB each. Raising the baseline needs owner review (see scripts/wasm-size-baseline.txt)
 - [x] Decide and document the task runner: `just` (`justfile`, README, spec 4.5)
 - [x] Keep `Cargo.lock` committed and AppFront pinned to rev `58d0ea8` (spec 15.5): committed in a0c96b3; `Cargo.toml` pins the rev
-- [ ] Keep spec.txt in step with code: correct it in the same change (spec 0.3)
+- [x] Keep spec.txt in step with code: correct it in the same change (spec 0.3). Updated 2026-12-09 for M2 (oidc.rs, /auth/callback, oidc_client_id), styles/app.css, kit/, and the build config; the PKCE sessionStorage point is recorded as open decision 5 in 16.2
 
 ---
 
