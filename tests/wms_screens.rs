@@ -11,7 +11,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use tpt_app_erp_core::api::{ApiError, Request, Response, Transport};
 use tpt_app_erp_core::app::{apply, route_table, AppState, Module, Msg};
-use tpt_app_erp_wms::state::{PickField, ReceiptField};
+use tpt_app_erp_wms::state::{CountReason, PickField, ReceiptField};
 use tpt_app_erp_wms::{LookupField, WmsModule, WmsMsg};
 use tpt_appfront::core::UITree;
 use tpt_appfront::test::{assert_accessible, text_of, walk};
@@ -455,4 +455,119 @@ fn an_unknown_pallet_says_it_was_not_found() {
     render(&state, "/wms/pallets/PAL-404");
     let text = all_text(&render(&state, "/wms/pallets/PAL-404"));
     assert!(text.contains("That item was not found."), "{text}");
+}
+
+const SUPERVISOR: &str = r#"{"sub":"sam","tenant":"acme","roles":["supervisor"]}"#;
+const COUNT_START: &str = "POST /api/wms/counts";
+const COUNT_POST: &str = "POST /api/wms/counts/CNT-1/reconcile";
+const COUNT_BODY: &str = r#"{"id":"CNT-1","bin":"7d6e0a2a-0000-4000-8000-000000000001",
+"lines":["7d6e0a2a-0000-4000-8000-000000000002"]}"#;
+const RECONCILED_BODY: &str = r#"{"results":[{"item":"7d6e0a2a-0000-4000-8000-000000000002",
+"bin":"7d6e0a2a-0000-4000-8000-000000000001","expected":12,"counted":10,"delta":-2,
+"reason":"Damage","new_on_hand":10}]}"#;
+
+/// Start a count for BIN as a supervisor. Answers the start with COUNT_BODY.
+fn started_count(server: &Rc<FakeServer>) -> AppState {
+    server.answer(COUNT_START, 201, COUNT_BODY);
+    let state = signed_in(server, SUPERVISOR);
+    render(&state, "/wms/counts");
+    wms(&state, WmsMsg::CountBin(BIN.into()));
+    wms(&state, WmsMsg::StartCount);
+    state
+}
+
+#[test]
+fn a_count_is_started_for_a_bin_and_lists_its_items() {
+    let server = FakeServer::new();
+    let state = started_count(&server);
+
+    let sent = server.requests(COUNT_START);
+    assert_eq!(sent.len(), 1);
+    let body: serde_json::Value =
+        serde_json::from_str(sent[0].body.as_deref().unwrap_or("")).unwrap();
+    assert_eq!(body["bin"], BIN);
+
+    let text = all_text(&render(&state, "/wms/counts"));
+    assert!(text.contains("Count of bin"), "{text}");
+    assert_accessible(&render(&state, "/wms/counts"));
+}
+
+#[test]
+fn a_count_with_no_bin_is_never_started() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, SUPERVISOR);
+    render(&state, "/wms/counts");
+    wms(&state, WmsMsg::StartCount);
+    assert!(server.requests(COUNT_START).is_empty());
+}
+
+#[test]
+fn a_reconcile_sends_whole_counts_and_the_reason_and_shows_the_adjustments() {
+    let server = FakeServer::new();
+    server.answer(COUNT_POST, 200, RECONCILED_BODY);
+    let state = started_count(&server);
+    wms(&state, WmsMsg::CountEntry(ITEM.into(), "10".into()));
+    wms(&state, WmsMsg::CountReason(CountReason::Damage));
+    wms(&state, WmsMsg::PostCount);
+
+    let sent = server.requests(COUNT_POST);
+    assert_eq!(sent.len(), 1);
+    let body: serde_json::Value =
+        serde_json::from_str(sent[0].body.as_deref().unwrap_or("")).unwrap();
+    assert_eq!(body["reason"], "Damage");
+    assert_eq!(body["counts"][0]["item"], ITEM);
+    assert_eq!(body["counts"][0]["counted"], 10);
+
+    let text = all_text(&render(&state, "/wms/counts"));
+    assert!(text.contains("The count is reconciled."), "{text}");
+    assert!(text.contains("-2"), "the change is shown: {text}");
+    assert_accessible(&render(&state, "/wms/counts"));
+}
+
+#[test]
+fn a_reconcile_without_a_reason_or_with_a_fractional_count_is_never_sent() {
+    let server = FakeServer::new();
+    server.answer(COUNT_POST, 200, RECONCILED_BODY);
+    let state = started_count(&server);
+
+    wms(&state, WmsMsg::CountEntry(ITEM.into(), "10".into()));
+    wms(&state, WmsMsg::PostCount);
+    assert!(server.requests(COUNT_POST).is_empty(), "no reason, no post");
+
+    wms(&state, WmsMsg::CountReason(CountReason::Found));
+    wms(&state, WmsMsg::CountEntry(ITEM.into(), "1.5".into()));
+    wms(&state, WmsMsg::PostCount);
+    assert!(
+        server.requests(COUNT_POST).is_empty(),
+        "a fraction is not a count"
+    );
+
+    let text = all_text(&render(&state, "/wms/counts"));
+    assert!(text.contains("must be a whole number"), "{text}");
+}
+
+#[test]
+fn a_count_reconciled_twice_says_it_is_gone_and_asks_for_a_new_count() {
+    let server = FakeServer::new();
+    // No answer for the post: the fake server returns 404, as the server does once a count is gone.
+    let state = started_count(&server);
+    wms(&state, WmsMsg::CountEntry(ITEM.into(), "10".into()));
+    wms(&state, WmsMsg::CountReason(CountReason::Manual));
+    wms(&state, WmsMsg::PostCount);
+
+    let text = all_text(&render(&state, "/wms/counts"));
+    assert!(
+        text.contains("already reconciled or no longer exists"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_receiver_and_a_viewer_cannot_reach_the_count_screen() {
+    let server = FakeServer::new();
+    for claims in [RECEIVER, VIEWER] {
+        let state = signed_in(&server, claims);
+        let text = all_text(&render(&state, "/wms/counts"));
+        assert!(!text.contains("Start count"), "{text}");
+    }
 }

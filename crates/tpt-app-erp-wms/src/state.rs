@@ -174,6 +174,72 @@ pub enum MoveState {
     Failed(ApiError),
 }
 
+/// The reason a count reconciles with. The server takes these three codes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CountReason {
+    Found,
+    Damage,
+    Manual,
+}
+
+impl CountReason {
+    /// The code the server takes (`Reason` in the wms crate).
+    pub fn code(self) -> &'static str {
+        match self {
+            CountReason::Found => "Found",
+            CountReason::Damage => "Damage",
+            CountReason::Manual => "Manual",
+        }
+    }
+
+    /// The three reasons, in the order the screen offers them.
+    pub const ALL: [CountReason; 3] =
+        [CountReason::Found, CountReason::Damage, CountReason::Manual];
+}
+
+/// A cycle count for one bin: the server's id and the items the count covers.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct CountTask {
+    pub id: String,
+    pub bin: String,
+    pub lines: Vec<String>,
+}
+
+/// One item's reconciliation, as the server reports it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Adjustment {
+    pub item: String,
+    pub bin: String,
+    pub expected: i64,
+    pub counted: i64,
+    pub delta: i64,
+    pub reason: String,
+    pub new_on_hand: i64,
+}
+
+#[derive(Deserialize)]
+struct Reconciled {
+    results: Vec<Adjustment>,
+}
+
+/// Where starting a count stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CountStart {
+    Idle,
+    InFlight,
+    Failed(ApiError),
+}
+
+/// Where posting the counted quantities stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CountPost {
+    Idle,
+    InFlight,
+    Done(Vec<Adjustment>),
+    /// 404 after a count is posted means it was already reconciled; the screen says so.
+    Failed(ApiError),
+}
+
 /// The warehouse module's state. Shared through `AppState::module_state`.
 pub struct WmsState {
     scope: RefCell<Option<String>>,
@@ -188,6 +254,13 @@ pub struct WmsState {
     /// The bin typed into the move form.
     pub move_bin: Signal<String>,
     pub move_post: Signal<MoveState>,
+    pub count: Signal<Option<CountTask>>,
+    pub count_start: Signal<CountStart>,
+    pub count_bin: Signal<String>,
+    /// The counted quantity typed for each item, by item id.
+    pub count_entries: Signal<HashMap<String, String>>,
+    pub count_reason: Signal<Option<CountReason>>,
+    pub count_post: Signal<CountPost>,
 }
 
 impl Default for WmsState {
@@ -204,6 +277,12 @@ impl Default for WmsState {
             pallets: Signal::new(HashMap::new()),
             move_bin: Signal::new(String::new()),
             move_post: Signal::new(MoveState::Idle),
+            count: Signal::new(None),
+            count_start: Signal::new(CountStart::Idle),
+            count_bin: Signal::new(String::new()),
+            count_entries: Signal::new(HashMap::new()),
+            count_reason: Signal::new(None),
+            count_post: Signal::new(CountPost::Idle),
         }
     }
 }
@@ -222,6 +301,11 @@ impl WmsState {
             self.pallets.set(HashMap::new());
             self.move_bin.set(String::new());
             self.move_post.set(MoveState::Idle);
+            self.count.set(None);
+            self.count_start.set(CountStart::Idle);
+            self.count_entries.set(HashMap::new());
+            self.count_reason.set(None);
+            self.count_post.set(CountPost::Idle);
         }
     }
 
@@ -551,6 +635,104 @@ pub fn post_move(state: &AppState, wms: &Rc<WmsState>, lpn: &str) {
                 load_pallet(&state_done, &wms_done, &lpn_owned);
             }
             Err(error) => slot.set(MoveState::Failed(error)),
+        },
+    );
+}
+
+/// Check the counted quantities and the reason before posting. The server repeats these checks.
+/// Each problem is a sentence the screen can show.
+pub fn check_count(
+    task: &CountTask,
+    entries: &HashMap<String, String>,
+    reason: Option<CountReason>,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    for line in &task.lines {
+        match entries.get(line).map(|v| v.trim()) {
+            None | Some("") => problems.push(format!("Enter the counted quantity for {line}.")),
+            Some(value) if whole_number(value).is_none() => {
+                problems.push(format!("The count for {line} must be a whole number."))
+            }
+            Some(_) => {}
+        }
+    }
+    if reason.is_none() {
+        problems.push("Choose a reason for the count.".to_string());
+    }
+    problems
+}
+
+/// Start a count for the bin typed in the form (`POST /wms/counts`).
+pub fn start_count(state: &AppState, wms: &Rc<WmsState>) {
+    if matches!(wms.count_start.get(), CountStart::InFlight) {
+        return;
+    }
+    let bin = wms.count_bin.get();
+    if bin.trim().is_empty() {
+        wms.count_start.set(CountStart::Failed(ApiError::BadRequest(
+            "Enter the bin to count.".into(),
+        )));
+        return;
+    }
+    wms.count_start.set(CountStart::InFlight);
+    let body = serde_json::json!({ "bin": bin.trim() }).to_string();
+    let wms_done = wms.clone();
+    request(
+        state,
+        Method::Post,
+        "/wms/counts".into(),
+        Some(body),
+        move |result| match result.and_then(|text| decode::<CountTask>(&text)) {
+            Ok(task) => {
+                wms_done.count.set(Some(task));
+                wms_done.count_entries.set(HashMap::new());
+                wms_done.count_reason.set(None);
+                wms_done.count_post.set(CountPost::Idle);
+                wms_done.count_start.set(CountStart::Idle);
+            }
+            Err(error) => wms_done.count_start.set(CountStart::Failed(error)),
+        },
+    );
+}
+
+/// Post the counted quantities and the reason (`POST /wms/counts/{id}/reconcile`). Does nothing
+/// while a post is in flight or the form fails its checks.
+pub fn post_count(state: &AppState, wms: &Rc<WmsState>) {
+    if matches!(wms.count_post.get(), CountPost::InFlight) {
+        return;
+    }
+    let Some(task) = wms.count.get() else { return };
+    let entries = wms.count_entries.get();
+    let Some(reason) = wms.count_reason.get() else {
+        return;
+    };
+    if !check_count(&task, &entries, Some(reason)).is_empty() {
+        return;
+    }
+    let counts: Vec<serde_json::Value> = task
+        .lines
+        .iter()
+        .map(|line| {
+            let counted = entries
+                .get(line)
+                .and_then(|v| whole_number(v.trim()))
+                .unwrap_or(0);
+            serde_json::json!({ "item": line, "counted": counted })
+        })
+        .collect();
+    let body = serde_json::json!({ "reason": reason.code(), "counts": counts }).to_string();
+    wms.count_post.set(CountPost::InFlight);
+    let slot = wms.count_post.clone();
+    request(
+        state,
+        Method::Post,
+        format!("/wms/counts/{}/reconcile", percent_encode(&task.id)),
+        Some(body),
+        move |result| {
+            slot.set(match result.and_then(|text| decode::<Reconciled>(&text)) {
+                Ok(done) => CountPost::Done(done.results),
+                Err(error) => CountPost::Failed(error),
+            });
         },
     );
 }

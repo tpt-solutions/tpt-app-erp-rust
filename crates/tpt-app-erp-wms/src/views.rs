@@ -5,10 +5,12 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    check_pick, check_receipt, MoveState, Pallet, Pick, PickField, PickState, PostState, Receipt,
-    ReceiptField, Slot, WmsState,
+    check_count, check_pick, check_receipt, Adjustment, CountPost, CountReason, CountStart,
+    MoveState, Pallet, Pick, PickField, PickState, PostState, Receipt, ReceiptField, Slot,
+    WmsState,
 };
 use crate::{msg, LookupField, WmsMsg};
+use tpt_app_erp_core::api::ApiError;
 
 /// The stock lookup and its result.
 pub fn stock(wms: &WmsState) -> UITree<Msg> {
@@ -316,6 +318,113 @@ pub fn pallet(wms: &WmsState, lpn: &str, slot: Slot<Pallet>, can_move: bool) -> 
             }
             MoveState::Moved { .. } => {}
             MoveState::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+        }
+    })
+}
+
+/// The cycle count screen: start a count for a bin, enter the counted quantities, reconcile.
+pub fn counts(wms: &WmsState) -> UITree<Msg> {
+    let start = wms.count_start.get();
+    let start_busy = matches!(start, CountStart::InFlight);
+    let bin = wms.count_bin.get();
+    let task = wms.count.get();
+    let entries = wms.count_entries.get();
+    let reason = wms.count_reason.get();
+    let post = wms.count_post.get();
+    let post_busy = matches!(post, CountPost::InFlight);
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Cycle counts".to_string());
+        c.text("Start a count for one bin, then enter what was counted for each item.".to_string());
+        c.input(bin.clone())
+            .aria("label", "Bin to count")
+            .on_input(|v| msg(WmsMsg::CountBin(v)));
+        let start_button = c.button("Start count").on_click(msg(WmsMsg::StartCount));
+        if bin.trim().is_empty() || start_busy {
+            start_button.attr("disabled", "disabled");
+        }
+        match start {
+            CountStart::Idle | CountStart::InFlight => {}
+            CountStart::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+        }
+        let Some(task) = task else {
+            if start_busy {
+                c.text("Starting the count…".to_string());
+            }
+            return;
+        };
+        c.heading(3, format!("Count of bin {}", task.bin));
+        if task.lines.is_empty() {
+            c.text("This bin has no items to count.".to_string());
+        }
+        let problems = check_count(&task, &entries, reason);
+        for line in &task.lines {
+            let value = entries.get(line).cloned().unwrap_or_default();
+            let id = format!("wms-count-{line}");
+            let line_problem = problems.iter().find(|p| p.contains(line.as_str()));
+            let input = c
+                .input(value)
+                .aria("label", format!("Counted quantity for {line}"))
+                .on_input({
+                    let line = line.clone();
+                    move |v| msg(WmsMsg::CountEntry(line.clone(), v))
+                });
+            if let Some(message) = line_problem {
+                input.aria("describedby", &id);
+                c.with(ui::field_error(&id, message));
+            }
+        }
+        c.text("Reason for the adjustment:".to_string());
+        for choice in CountReason::ALL {
+            let label = choice.code();
+            let pressed = reason == Some(choice);
+            let button = c.button(label).on_click(msg(WmsMsg::CountReason(choice)));
+            button.attr("aria-pressed", if pressed { "true" } else { "false" });
+        }
+        let post_button = c.button("Reconcile count").on_click(msg(WmsMsg::PostCount));
+        if !problems.is_empty() || post_busy {
+            post_button.attr("disabled", "disabled");
+        }
+        match post {
+            CountPost::Idle => {}
+            CountPost::InFlight => {
+                c.text("Reconciling the count…".to_string());
+            }
+            CountPost::Done(results) => {
+                c.with(ui::live_text("The count is reconciled."));
+                c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                    t.data_grid(
+                        [
+                            "Item",
+                            "Expected",
+                            "Counted",
+                            "Change",
+                            "Reason",
+                            "New on hand",
+                        ],
+                        results.iter().map(|r: &Adjustment| {
+                            [
+                                r.item.clone(),
+                                r.expected.to_string(),
+                                r.counted.to_string(),
+                                r.delta.to_string(),
+                                r.reason.clone(),
+                                r.new_on_hand.to_string(),
+                            ]
+                        }),
+                    );
+                }))
+                .class("table-scroll");
+            }
+            CountPost::Failed(ApiError::NotFound) => {
+                c.with(ui::alert(
+                    "This count was already reconciled or no longer exists. Start a new count for the bin.",
+                ));
+            }
+            CountPost::Failed(error) => {
                 c.with(ui::alert(&error.user_message()));
             }
         }

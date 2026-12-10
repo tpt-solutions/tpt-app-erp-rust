@@ -2,7 +2,7 @@
 //!
 //! The screens read the loaded state in [`state`] and send their changes as [`WmsMsg`] values,
 //! which [`Module::update`] applies. The data comes from the server's `/wms` routes through the
-//! core's session-aware client. Pick, pallets, counts and waves are not built yet
+//! core's session-aware client. Waves and the handheld pick list are not built yet
 //! (docs/domains/wms.md, section 5).
 
 use std::any::Any;
@@ -14,7 +14,7 @@ use tpt_appfront::prelude::UITree;
 pub mod state;
 mod views;
 
-use state::{PickField, ReceiptField, WmsState};
+use state::{CountReason, PickField, ReceiptField, WmsState};
 
 /// Who may see stock. The server decides the rest (wms.md section 2).
 pub const VIEW_ROLES: &[&str] = &["viewer", "receiver", "picker", "supervisor", "admin"];
@@ -22,6 +22,8 @@ pub const VIEW_ROLES: &[&str] = &["viewer", "receiver", "picker", "supervisor", 
 pub const RECEIVE_ROLES: &[&str] = &["receiver", "supervisor", "admin"];
 /// Who may pick stock against orders (`POST /wms/picks`).
 pub const PICK_ROLES: &[&str] = &["picker", "supervisor", "admin"];
+/// Who may start and reconcile a cycle count (`POST /wms/counts`, `.../reconcile`).
+pub const COUNT_ROLES: &[&str] = &["supervisor", "admin"];
 
 /// The warehouse module. Its id is `wms`.
 pub struct WmsModule;
@@ -44,6 +46,11 @@ pub enum WmsMsg {
     PickStock,
     MoveBin(String),
     MovePallet(String),
+    CountBin(String),
+    StartCount,
+    CountEntry(String, String),
+    CountReason(CountReason),
+    PostCount,
 }
 
 /// Wrap a warehouse message for the shell.
@@ -74,6 +81,7 @@ impl Module for WmsModule {
                 Access::Roles(RECEIVE_ROLES),
             ),
             NavLink::new("Pick from a bin", "/wms/pick", Access::Roles(PICK_ROLES)),
+            NavLink::new("Cycle counts", "/wms/counts", Access::Roles(COUNT_ROLES)),
         ]
     }
 
@@ -82,6 +90,7 @@ impl Module for WmsModule {
         let receive_state = state.clone();
         let pick_state = state.clone();
         let pallet_state = state.clone();
+        let count_state = state.clone();
         vec![
             Screen::new(
                 "/wms/stock",
@@ -110,6 +119,11 @@ impl Module for WmsModule {
             Screen::new("/wms/pick", Access::Roles(PICK_ROLES), move |_: &Params| {
                 views::pick(&wms_state(&pick_state))
             }),
+            Screen::new(
+                "/wms/counts",
+                Access::Roles(COUNT_ROLES),
+                move |_: &Params| views::counts(&wms_state(&count_state)),
+            ),
         ]
     }
 
@@ -155,6 +169,15 @@ impl Module for WmsModule {
             WmsMsg::PickStock => state::post_pick(state, &wms),
             WmsMsg::MoveBin(value) => wms.move_bin.set(value),
             WmsMsg::MovePallet(lpn) => state::post_move(state, &wms, &lpn),
+            WmsMsg::CountBin(value) => wms.count_bin.set(value),
+            WmsMsg::StartCount => state::start_count(state, &wms),
+            WmsMsg::CountEntry(item, value) => {
+                let mut entries = wms.count_entries.get();
+                entries.insert(item, value);
+                wms.count_entries.set(entries);
+            }
+            WmsMsg::CountReason(reason) => wms.count_reason.set(Some(reason)),
+            WmsMsg::PostCount => state::post_count(state, &wms),
         }
         Update::Stay
     }
@@ -173,4 +196,9 @@ pub fn receive_screen(state: &AppState) -> UITree<Msg> {
 /// The pick screen body, for callers that build a view without the route table.
 pub fn pick_screen(state: &AppState) -> UITree<Msg> {
     views::pick(&wms_state(state))
+}
+
+/// The cycle count screen body, for callers that build a view without the route table.
+pub fn counts_screen(state: &AppState) -> UITree<Msg> {
+    views::counts(&wms_state(state))
 }
