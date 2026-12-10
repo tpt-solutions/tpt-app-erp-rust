@@ -155,3 +155,28 @@ App: pick list screen `/wms/pick-list` (picker, supervisor, admin). Host tests: 
 Note: the contract binary `target/debug/erp-server.exe` was rebuilt from the worktree branch, not
 from the sibling's working copy.
 
+
+## 2026-12-11, domain contract run after the served-route fix
+
+Machine: Windows 11, Rust 1.97.0. Server: `erp-server.exe` built from the sibling `tpt-erp-rust`
+checkout, started with `TPT_BIND=127.0.0.1:3000` and a throwaway JWT secret. The server was stopped
+after each run.
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Route table | Each resource's `GET {api}`, `GET {api}/{id}`, `PUT {api}/{id}` and `POST {api}` compared with the server's `.route(...)` tables | no missing routes across 94 resources in 22 modules (after the `served` flags were set) |
+| Tests | `cargo test --workspace --all-features` | pass |
+| Lints | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass |
+| Domain contract | `TPT_DOMAIN_MANIFEST=<file> cargo test --all-features --test domain_modules write_the_domain_manifest_when_asked`, then `python scripts/domain-contract-test.py <file>` | 0 failures, 85 validation notes (exit 0). Modules: ap, aqua, ar, brew, cmms, con, crm, fa, fsm, marina, mes, nurs, oms, pos, proc, psa, qms, re, rent, scrap, subs, tms |
+| GL and WMS contract | `python scripts/contract-test.py` | all contract checks passed (exit 0) |
+
+Notes:
+
+- The 85 validation notes are the placeholder bodies the server rejected with 400, 404, 409 or 422
+  after parsing. They are not failures. One is unexplained: `POST /marina/work-orders` returns 400
+  "malformed body: invalid character ... at line 1 column 35" for a body of two valid JSON text
+  fields. The server's parser, not the declaration, is the likely cause, and it has not been
+  investigated.
+- The route table comparison was run from a local helper that is not in this repository. It is
+  not reproducible from the repo, so treat this row as a record of the result, not as a CI check.
+- Inventory (`tpt-app-erp-inv`) is not in the manifest, so it has no domain contract run here.
