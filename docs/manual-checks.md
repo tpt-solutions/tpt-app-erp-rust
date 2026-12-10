@@ -123,3 +123,20 @@ a second reconcile 404. The reason codes `Found`, `Damage` and `Manual` match th
 
 Host tests: 6 new count tests in `tests/wms_screens.rs` (24 in that file, all pass). Clippy with
 `-D warnings` passes with and without `--all-features`; all workspace tests pass in both modes.
+
+## 2026-12-11, wave planner (wms)
+
+Contract: the local debug `erp-server.exe` answers 77 checks with all passing, including the new
+wave checks: planning as a picker is 403, a wave with no bins is 422, and a supervisor gets 200 with
+best, four distances and a route that visits every bin sent once. Server answer checked against
+`examples/wms/src/routes.rs` (`plan_wave`).
+
+Note on this run: an earlier server from a previous run was still listening on port 3000 with an
+old secret, so the first attempt failed with 401 on every call. The stale process was stopped by
+its Windows PID and the run was repeated on a fresh server. Stop servers by Windows PID
+(`taskkill /PID`), because the bash PID is not the Windows PID.
+
+Host tests: 3 new wave tests in `tests/wms_screens.rs` (27 in that file, all pass). Clippy with
+`-D warnings` passes with and without `--all-features`; the workspace tests pass in both modes
+(271 with features, 235 without).
+
