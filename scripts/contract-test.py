@@ -364,6 +364,33 @@ def check_wms():
     check("an unknown pallet with a well-formed id is 404", status == 404, f"got {status}")
 
 
+    # Pick waves (wms.md section 3): supervisors and admins plan a route over bins with coordinates.
+    wave_bins = [
+        {"id": str(uuid.uuid4()), "x": 1, "y": 2},
+        {"id": str(uuid.uuid4()), "x": 5, "y": 6},
+        {"id": str(uuid.uuid4()), "x": 9, "y": 1},
+    ]
+    status, _ = call("POST", "/wms/waves", picker, {"bins": wave_bins})
+    check("POST /wms/waves as picker is 403", status == 403, f"got {status}")
+
+    status, _ = call("POST", "/wms/waves", supervisor, {"bins": []})
+    check("a wave with no bins is 422", status == 422, f"got {status}")
+
+    status, body = call("POST", "/wms/waves", supervisor, {"bins": wave_bins})
+    check("POST /wms/waves as supervisor is 200", status == 200, f"got {status} {body!r}")
+    check(
+        "a wave answers with best, four distances and a route",
+        has_fields(body, ["best", "distances", "route"])
+        and has_fields(body.get("distances", {}), ["naive", "nearest_neighbor", "batch", "s_shape"]),
+        f"body {body!r}",
+    )
+    sent_ids = sorted(b["id"] for b in wave_bins)
+    check(
+        "a wave route visits every bin sent, once",
+        isinstance(body, dict) and sorted(body.get("route", [])) == sent_ids,
+        f"body {body!r}",
+    )
+
 def main():
     if len(SECRET.encode()) < 32:
         raise SystemExit("TPT_JWT_SECRET must be set and at least 32 bytes")
