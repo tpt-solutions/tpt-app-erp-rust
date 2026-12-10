@@ -1,0 +1,76 @@
+//! The point-of-sale module (pos, wave 1): returns, exchanges and drawer reconciliation.
+//!
+//! Built on [`tpt_app_erp_resource`]. These are form-only resources: the server has no list of
+//! sales to browse, so each resource is a create form. The register (ring a sale, tender it) is a
+//! touch-first screen the generic module does not cover; it is not built here.
+//!
+//! Money on the register is whole units until A32's decimal change; these forms follow the
+//! design doc (docs/domains/pos.md section 4) and are confirmed by the contract test.
+
+use tpt_app_erp_resource::{routes, Field, Kind, Resource, ResourceModule};
+
+/// Shift leads and admins make returns, exchanges and drawer reconciliations (pos.md section 2).
+const LEAD: &[&str] = &["shift_lead", "admin"];
+
+/// The return form: the sale being returned and what came back.
+const RETURNS: Resource = Resource {
+    routes: routes!("/pos/returns"),
+    api: "/pos/returns",
+    title: "Returns",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: LEAD,
+    columns: &[],
+    fields: &[
+        Field::new("txn_id", "Sale transaction id", Kind::Text).required(),
+        Field::new("lines", "Returned lines (JSON)", Kind::Json).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+/// The exchange form: the returned lines and the new sale that replaces them.
+const EXCHANGES: Resource = Resource {
+    routes: routes!("/pos/exchanges"),
+    api: "/pos/exchanges",
+    title: "Exchanges",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: LEAD,
+    columns: &[],
+    fields: &[
+        Field::new("txn_id", "Sale transaction id", Kind::Text).required(),
+        Field::new("returned", "Returned lines (JSON)", Kind::Json).required(),
+        Field::new("new_sale", "New sale lines (JSON)", Kind::Json).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+/// The drawer reconciliation: the counted cash against what the till expects.
+const DRAWER: Resource = Resource {
+    routes: routes!("/pos/drawer"),
+    api: "/pos/drawer/reconcile",
+    title: "Drawer",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: LEAD,
+    columns: &[],
+    fields: &[
+        Field::new("drawer", "Drawer", Kind::Text).required(),
+        Field::new("counted", "Counted cash (whole units)", Kind::Number).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+/// The module's resources.
+pub const RESOURCES: &[Resource] = &[RETURNS, EXCHANGES, DRAWER];
+
+/// The point-of-sale module. Its id is `pos`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("pos", RESOURCES)
+}

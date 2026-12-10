@@ -1,0 +1,101 @@
+//! The receivables module (ar, wave 2): customers, invoices, payments and credit notes.
+//!
+//! Built on [`tpt_app_erp_resource`]. The server computes tax, totals and the ledger posting; this
+//! crate describes the screens. The ageing report is a read-only summary, not a collection, and is
+//! not built here.
+
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+
+/// Billers write invoices and customers; admins do everything (ar.md section 3).
+const BILLER: &[&str] = &["biller", "admin"];
+/// Collectors record payments.
+const COLLECTOR: &[&str] = &["collector", "admin"];
+
+const CUSTOMERS: Resource = Resource {
+    routes: routes!("/ar/customers"),
+    api: "/ar/customers",
+    title: "Customers",
+    nav: Some("Customers"),
+    list_key: "items",
+    read: &[],
+    write: BILLER,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("terms", "Terms (days)", Kind::Number),
+        Field::new("credit_limit", "Credit limit", Kind::Money),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("terms", "Terms (days)", Kind::Number),
+        Field::new("credit_limit", "Credit limit", Kind::Money),
+        Field::new("tax_id", "Tax id", Kind::Text),
+        Field::new("active", "Active", Kind::Check),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const INVOICES: Resource = Resource {
+    routes: routes!("/ar/invoices"),
+    api: "/ar/invoices",
+    title: "Invoices",
+    nav: Some("Invoices"),
+    list_key: "items",
+    read: &[],
+    write: BILLER,
+    columns: &[
+        Field::new("number", "Number", Kind::Text),
+        Field::new("customer", "Customer", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+        Field::new("total", "Total", Kind::Money),
+        Field::new("balance", "Balance", Kind::Money),
+    ],
+    fields: &[
+        Field::new("customer", "Customer id", Kind::Text).required(),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+        Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
+        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+    ],
+    create: true,
+    actions: &[
+        Action::new("Issue", "issue", BILLER),
+        Action::new("Void", "void", &["admin"]),
+        Action::with_fields(
+            "Record payment",
+            "payments",
+            COLLECTOR,
+            &[
+                Field::new("amount", "Amount", Kind::Money).required(),
+                Field::new("method", "Method", Kind::Text),
+                Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+                Field::new("reference", "Reference", Kind::Text),
+            ],
+        ),
+    ],
+};
+
+const CREDIT_NOTES: Resource = Resource {
+    routes: routes!("/ar/credit-notes"),
+    api: "/ar/credit-notes",
+    title: "Credit notes",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: BILLER,
+    columns: &[],
+    fields: &[
+        Field::new("customer", "Customer id", Kind::Text).required(),
+        Field::new("invoice", "Against invoice id", Kind::Text),
+        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+/// The module's resources, in nav order.
+pub const RESOURCES: &[Resource] = &[CUSTOMERS, INVOICES, CREDIT_NOTES];
+
+/// The receivables module. Its id is `ar`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("ar", RESOURCES)
+}

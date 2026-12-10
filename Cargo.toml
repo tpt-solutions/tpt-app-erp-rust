@@ -5,6 +5,29 @@ members = [
     "crates/tpt-app-erp-gl",
     "crates/tpt-app-erp-widgets",
     "crates/tpt-app-erp-inv",
+    "crates/tpt-app-erp-resource",
+    "crates/tpt-app-erp-oms",
+    "crates/tpt-app-erp-pos",
+    "crates/tpt-app-erp-tms",
+    "crates/tpt-app-erp-ar",
+    "crates/tpt-app-erp-ap",
+    "crates/tpt-app-erp-proc",
+    "crates/tpt-app-erp-mes",
+    "crates/tpt-app-erp-qms",
+    "crates/tpt-app-erp-cmms",
+    "crates/tpt-app-erp-crm",
+    "crates/tpt-app-erp-subs",
+    "crates/tpt-app-erp-fa",
+    "crates/tpt-app-erp-psa",
+    "crates/tpt-app-erp-fsm",
+    "crates/tpt-app-erp-con",
+    "crates/tpt-app-erp-re",
+    "crates/tpt-app-erp-rent",
+    "crates/tpt-app-erp-brew",
+    "crates/tpt-app-erp-scrap",
+    "crates/tpt-app-erp-aqua",
+    "crates/tpt-app-erp-marina",
+    "crates/tpt-app-erp-nurs",
     "crates/tpt-app-erp-wms",
 ]
 
@@ -35,6 +58,29 @@ tpt-app-erp-core = { path = "crates/tpt-app-erp-core" }
 tpt-app-erp-gl = { path = "crates/tpt-app-erp-gl" }
 tpt-app-erp-widgets = { path = "crates/tpt-app-erp-widgets" }
 tpt-app-erp-inv = { path = "crates/tpt-app-erp-inv" }
+tpt-app-erp-resource = { path = "crates/tpt-app-erp-resource" }
+tpt-app-erp-oms = { path = "crates/tpt-app-erp-oms" }
+tpt-app-erp-pos = { path = "crates/tpt-app-erp-pos" }
+tpt-app-erp-tms = { path = "crates/tpt-app-erp-tms" }
+tpt-app-erp-ar = { path = "crates/tpt-app-erp-ar" }
+tpt-app-erp-ap = { path = "crates/tpt-app-erp-ap" }
+tpt-app-erp-proc = { path = "crates/tpt-app-erp-proc" }
+tpt-app-erp-mes = { path = "crates/tpt-app-erp-mes" }
+tpt-app-erp-qms = { path = "crates/tpt-app-erp-qms" }
+tpt-app-erp-cmms = { path = "crates/tpt-app-erp-cmms" }
+tpt-app-erp-crm = { path = "crates/tpt-app-erp-crm" }
+tpt-app-erp-subs = { path = "crates/tpt-app-erp-subs" }
+tpt-app-erp-fa = { path = "crates/tpt-app-erp-fa" }
+tpt-app-erp-psa = { path = "crates/tpt-app-erp-psa" }
+tpt-app-erp-fsm = { path = "crates/tpt-app-erp-fsm" }
+tpt-app-erp-con = { path = "crates/tpt-app-erp-con" }
+tpt-app-erp-re = { path = "crates/tpt-app-erp-re" }
+tpt-app-erp-rent = { path = "crates/tpt-app-erp-rent" }
+tpt-app-erp-brew = { path = "crates/tpt-app-erp-brew" }
+tpt-app-erp-scrap = { path = "crates/tpt-app-erp-scrap" }
+tpt-app-erp-aqua = { path = "crates/tpt-app-erp-aqua" }
+tpt-app-erp-marina = { path = "crates/tpt-app-erp-marina" }
+tpt-app-erp-nurs = { path = "crates/tpt-app-erp-nurs" }
 tpt-app-erp-wms = { path = "crates/tpt-app-erp-wms" }
 
 [package]
@@ -60,6 +106,28 @@ tpt-app-erp-core.workspace = true
 tpt-app-erp-gl.workspace = true
 tpt-app-erp-widgets = { workspace = true, optional = true }
 tpt-app-erp-inv = { workspace = true, optional = true }
+tpt-app-erp-oms = { workspace = true, optional = true }
+tpt-app-erp-pos = { workspace = true, optional = true }
+tpt-app-erp-tms = { workspace = true, optional = true }
+tpt-app-erp-ar = { workspace = true, optional = true }
+tpt-app-erp-ap = { workspace = true, optional = true }
+tpt-app-erp-proc = { workspace = true, optional = true }
+tpt-app-erp-mes = { workspace = true, optional = true }
+tpt-app-erp-qms = { workspace = true, optional = true }
+tpt-app-erp-cmms = { workspace = true, optional = true }
+tpt-app-erp-crm = { workspace = true, optional = true }
+tpt-app-erp-subs = { workspace = true, optional = true }
+tpt-app-erp-fa = { workspace = true, optional = true }
+tpt-app-erp-psa = { workspace = true, optional = true }
+tpt-app-erp-fsm = { workspace = true, optional = true }
+tpt-app-erp-con = { workspace = true, optional = true }
+tpt-app-erp-re = { workspace = true, optional = true }
+tpt-app-erp-rent = { workspace = true, optional = true }
+tpt-app-erp-brew = { workspace = true, optional = true }
+tpt-app-erp-scrap = { workspace = true, optional = true }
+tpt-app-erp-aqua = { workspace = true, optional = true }
+tpt-app-erp-marina = { workspace = true, optional = true }
+tpt-app-erp-nurs = { workspace = true, optional = true }
 tpt-app-erp-wms = { workspace = true, optional = true }
 tpt-appfront = { workspace = true, features = ["dom"] }
 
@@ -71,6 +139,28 @@ tpt-appfront = { workspace = true, features = ["dom"] }
 default = []
 rates = ["dep:tpt-app-erp-widgets"]
 inv = ["dep:tpt-app-erp-inv"]
+oms = ["dep:tpt-app-erp-oms"]
+pos = ["dep:tpt-app-erp-pos"]
+tms = ["dep:tpt-app-erp-tms"]
+ar = ["dep:tpt-app-erp-ar"]
+ap = ["dep:tpt-app-erp-ap"]
+proc = ["dep:tpt-app-erp-proc"]
+mes = ["dep:tpt-app-erp-mes"]
+qms = ["dep:tpt-app-erp-qms"]
+cmms = ["dep:tpt-app-erp-cmms"]
+crm = ["dep:tpt-app-erp-crm"]
+subs = ["dep:tpt-app-erp-subs"]
+fa = ["dep:tpt-app-erp-fa"]
+psa = ["dep:tpt-app-erp-psa"]
+fsm = ["dep:tpt-app-erp-fsm"]
+con = ["dep:tpt-app-erp-con"]
+re = ["dep:tpt-app-erp-re"]
+rent = ["dep:tpt-app-erp-rent"]
+brew = ["dep:tpt-app-erp-brew"]
+scrap = ["dep:tpt-app-erp-scrap"]
+aqua = ["dep:tpt-app-erp-aqua"]
+marina = ["dep:tpt-app-erp-marina"]
+nurs = ["dep:tpt-app-erp-nurs"]
 wms = ["dep:tpt-app-erp-wms"]
 
 # Reads tpt-app-erp.toml at build time. Host-only: not in the wasm bundle.
@@ -83,6 +173,7 @@ wasm-bindgen.workspace = true
 console_error_panic_hook.workspace = true
 
 [dev-dependencies]
+tpt-app-erp-resource.workspace = true
 # Harness and accessibility lint for host-side screen tests.
 tpt-appfront = { workspace = true, features = ["dom", "test"] }
 base64.workspace = true

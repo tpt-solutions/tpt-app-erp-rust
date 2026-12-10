@@ -1,0 +1,105 @@
+//! The subscriptions module (subs, wave 4): plans, subscriptions, usage and billing runs.
+//!
+//! Built on [`tpt_app_erp_resource`]. The server runs the billing runs and the metrics. The metrics
+//! view and the billing run results are read-only summaries and are not built here.
+
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+
+/// Billing admins manage plans and run billing.
+const BILLING_ADMIN: &[&str] = &["billing_admin", "admin"];
+/// Support staff manage subscriptions and record usage.
+const SUPPORT: &[&str] = &["support", "admin"];
+
+const PLANS: Resource = Resource {
+    routes: routes!("/subs/plans"),
+    api: "/subs/plans",
+    title: "Plans",
+    nav: Some("Plans"),
+    list_key: "items",
+    read: &[],
+    write: BILLING_ADMIN,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("price", "Price", Kind::Money),
+        Field::new("interval", "Interval", Kind::Text),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("price", "Price", Kind::Money).required(),
+        Field::new("interval", "Interval", Kind::Choice(&["month", "year"])).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const SUBSCRIPTIONS: Resource = Resource {
+    routes: routes!("/subs/subscriptions"),
+    api: "/subs/subscriptions",
+    title: "Subscriptions",
+    nav: Some("Subscriptions"),
+    list_key: "items",
+    read: &[],
+    write: SUPPORT,
+    columns: &[
+        Field::new("customer", "Customer", Kind::Text),
+        Field::new("plan", "Plan", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+    ],
+    fields: &[
+        Field::new("customer", "Customer id", Kind::Text).required(),
+        Field::new("plan", "Plan id", Kind::Text).required(),
+        Field::new("start", "Start (YYYY-MM-DD)", Kind::Text),
+    ],
+    create: true,
+    actions: &[
+        Action::new("Pause", "pause", SUPPORT),
+        Action::new("Resume", "resume", SUPPORT),
+        Action::new("Cancel", "cancel", SUPPORT),
+        Action::with_fields(
+            "Change plan",
+            "change-plan",
+            SUPPORT,
+            &[Field::new("plan", "New plan id", Kind::Text).required()],
+        ),
+    ],
+};
+
+const USAGE: Resource = Resource {
+    routes: routes!("/subs/usage"),
+    api: "/subs/usage",
+    title: "Usage",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: SUPPORT,
+    columns: &[],
+    fields: &[
+        Field::new("subscription", "Subscription id", Kind::Text).required(),
+        Field::new("quantity", "Quantity", Kind::Decimal).required(),
+        Field::new("at", "Taken at", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const BILLING_RUNS: Resource = Resource {
+    routes: routes!("/subs/billing"),
+    api: "/subs/billing-runs",
+    title: "Billing runs",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: BILLING_ADMIN,
+    columns: &[],
+    fields: &[Field::new("period", "Period (YYYY-MM)", Kind::Text).required()],
+    create: true,
+    actions: &[],
+};
+
+/// The module's resources, in nav order.
+pub const RESOURCES: &[Resource] = &[PLANS, SUBSCRIPTIONS, USAGE, BILLING_RUNS];
+
+/// The subscriptions module. Its id is `subs`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("subs", RESOURCES)
+}

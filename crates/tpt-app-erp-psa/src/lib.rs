@@ -1,0 +1,111 @@
+//! The professional services module (psa, wave 4): projects, tasks, time, expenses and billing.
+//!
+//! Built on [`tpt_app_erp_resource`]. The server checks timesheet states and budgets, and bills a
+//! project into the receivables module. The weekly timesheet grid and the budget burn chart are
+//! bespoke screens and are not built here.
+
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+
+/// Project managers run projects and tasks, and approve timesheets.
+const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
+/// Consultants record their own time and expenses.
+const CONSULTANT: &[&str] = &["consultant", "admin"];
+/// Finance bills projects.
+const FINANCE: &[&str] = &["finance", "admin"];
+
+const PROJECTS: Resource = Resource {
+    routes: routes!("/psa/projects"),
+    api: "/psa/projects",
+    title: "Projects",
+    nav: Some("Projects"),
+    list_key: "items",
+    read: &[],
+    write: PROJECT_MANAGER,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+        Field::new("budget", "Budget", Kind::Money),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("client", "Client id", Kind::Text),
+        Field::new("budget", "Budget", Kind::Money),
+    ],
+    create: true,
+    actions: &[Action::new("Bill project", "bill", FINANCE)],
+};
+
+const TASKS: Resource = Resource {
+    routes: routes!("/psa/tasks"),
+    api: "/psa/tasks",
+    title: "Tasks",
+    nav: Some("Tasks"),
+    list_key: "items",
+    read: &[],
+    write: PROJECT_MANAGER,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("project", "Project", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("project", "Project id", Kind::Text).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const TIME_ENTRIES: Resource = Resource {
+    routes: routes!("/psa/time"),
+    api: "/psa/time-entries",
+    title: "Time entries",
+    nav: Some("Time"),
+    list_key: "items",
+    read: &[],
+    write: CONSULTANT,
+    columns: &[
+        Field::new("date", "Date", Kind::Text),
+        Field::new("project", "Project", Kind::Text),
+        Field::new("hours", "Hours", Kind::Decimal),
+    ],
+    fields: &[
+        Field::new("project", "Project id", Kind::Text).required(),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
+        Field::new("hours", "Hours", Kind::Decimal).required(),
+        Field::new("note", "Note", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const EXPENSES: Resource = Resource {
+    routes: routes!("/psa/expenses"),
+    api: "/psa/expenses",
+    title: "Expenses",
+    nav: Some("Expenses"),
+    list_key: "items",
+    read: &[],
+    write: CONSULTANT,
+    columns: &[
+        Field::new("date", "Date", Kind::Text),
+        Field::new("project", "Project", Kind::Text),
+        Field::new("amount", "Amount", Kind::Money),
+    ],
+    fields: &[
+        Field::new("project", "Project id", Kind::Text).required(),
+        Field::new("amount", "Amount", Kind::Money).required(),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+        Field::new("note", "Note", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+/// The module's resources, in nav order.
+pub const RESOURCES: &[Resource] = &[PROJECTS, TASKS, TIME_ENTRIES, EXPENSES];
+
+/// The professional services module. Its id is `psa`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("psa", RESOURCES)
+}

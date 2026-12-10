@@ -543,6 +543,60 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 
 [[package]]
+name = "tpt-app-erp-ap"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-aqua"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-ar"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-brew"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-cmms"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-con"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
 name = "tpt-app-erp-core"
 version = "0.1.0"
 dependencies = [
@@ -557,6 +611,33 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "tpt-app-erp-crm"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-fa"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-fsm"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
 ]
 
 [[package]]
@@ -579,6 +660,108 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-app-erp-marina"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-mes"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-nurs"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-oms"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-pos"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-proc"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-psa"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-qms"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-re"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-rent"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-resource"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tpt-app-erp-core",
+ "tpt-appfront",
+]
+
+[[package]]
 name = "tpt-app-erp-rust"
 version = "0.1.0"
 dependencies = [
@@ -587,13 +770,63 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+ "tpt-app-erp-ap",
+ "tpt-app-erp-aqua",
+ "tpt-app-erp-ar",
+ "tpt-app-erp-brew",
+ "tpt-app-erp-cmms",
+ "tpt-app-erp-con",
  "tpt-app-erp-core",
+ "tpt-app-erp-crm",
+ "tpt-app-erp-fa",
+ "tpt-app-erp-fsm",
  "tpt-app-erp-gl",
  "tpt-app-erp-inv",
+ "tpt-app-erp-marina",
+ "tpt-app-erp-mes",
+ "tpt-app-erp-nurs",
+ "tpt-app-erp-oms",
+ "tpt-app-erp-pos",
+ "tpt-app-erp-proc",
+ "tpt-app-erp-psa",
+ "tpt-app-erp-qms",
+ "tpt-app-erp-re",
+ "tpt-app-erp-rent",
+ "tpt-app-erp-resource",
+ "tpt-app-erp-scrap",
+ "tpt-app-erp-subs",
+ "tpt-app-erp-tms",
  "tpt-app-erp-widgets",
  "tpt-app-erp-wms",
  "tpt-appfront",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "tpt-app-erp-scrap"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-subs"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-tms"
+version = "0.1.0"
+dependencies = [
+ "tpt-app-erp-core",
+ "tpt-app-erp-resource",
+ "tpt-appfront",
 ]
 
 [[package]]

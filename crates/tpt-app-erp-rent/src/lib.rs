@@ -1,0 +1,106 @@
+//! The rentals module (rent, wave 5): resources, customers, bookings and their check-out, check-in
+//! and charges.
+//!
+//! Built on [`tpt_app_erp_resource`]. The server checks availability, computes the deposit and fees
+//! and posts the charges. The booking calendar grid, the live availability check on the new-booking
+//! form and the due-back list are bespoke views and are not built here.
+
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+
+/// Rental managers write resources and their rates.
+const RENTAL_MANAGER: &[&str] = &["rental_manager", "admin"];
+/// Agents write customers and bookings.
+const AGENT: &[&str] = &["agent", "manager", "admin"];
+
+const RESOURCES_RES: Resource = Resource {
+    routes: routes!("/rent/resources"),
+    api: "/rent/resources",
+    title: "Rentable resources",
+    nav: Some("Resources"),
+    list_key: "items",
+    read: &[],
+    write: RENTAL_MANAGER,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("kind", "Kind", Kind::Text),
+        Field::new("rate", "Rate", Kind::Decimal),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new(
+            "kind",
+            "Kind",
+            Kind::Choice(&["vehicle", "equipment", "room", "other"]),
+        )
+        .required(),
+        Field::new("rate", "Rate", Kind::Decimal),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const CUSTOMERS: Resource = Resource {
+    routes: routes!("/rent/customers"),
+    api: "/rent/customers",
+    title: "Customers",
+    nav: Some("Customers"),
+    list_key: "items",
+    read: &[],
+    write: AGENT,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("email", "Email", Kind::Text),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("email", "Email", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const BOOKINGS: Resource = Resource {
+    routes: routes!("/rent/bookings"),
+    api: "/rent/bookings",
+    title: "Bookings",
+    nav: Some("Bookings"),
+    list_key: "items",
+    read: &[],
+    write: AGENT,
+    columns: &[
+        Field::new("resource", "Resource", Kind::Text),
+        Field::new("customer", "Customer", Kind::Text),
+        Field::new("starts", "Starts", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+    ],
+    fields: &[
+        Field::new("resource", "Resource id", Kind::Text).required(),
+        Field::new("customer", "Customer id", Kind::Text).required(),
+        Field::new("starts", "Starts (YYYY-MM-DD HH:MM)", Kind::Text).required(),
+        Field::new("ends", "Ends (YYYY-MM-DD HH:MM)", Kind::Text).required(),
+    ],
+    create: true,
+    actions: &[
+        Action::new("Confirm", "confirm", AGENT),
+        Action::new("Cancel", "cancel", AGENT),
+        Action::new("Check out", "checkout", AGENT),
+        Action::new("Check in", "checkin", AGENT),
+        Action::with_fields(
+            "Add charge",
+            "charges",
+            &["agent", "manager", "admin"],
+            &[
+                Field::new("amount", "Amount", Kind::Money).required(),
+                Field::new("description", "Description", Kind::Text).required(),
+            ],
+        ),
+    ],
+};
+
+/// The module's resources, in nav order.
+pub const RESOURCES: &[Resource] = &[RESOURCES_RES, CUSTOMERS, BOOKINGS];
+
+/// The rentals module. Its id is `rent`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("rent", RESOURCES)
+}

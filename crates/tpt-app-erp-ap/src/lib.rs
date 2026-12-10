@@ -1,0 +1,103 @@
+//! The payables module (ap, wave 2): vendors, bills, approvals and payments.
+//!
+//! Built on [`tpt_app_erp_resource`]. The server runs the three-way match, the approval rules and
+//! the ledger posting. The approval queue and the match panel are bespoke screens and are not
+//! built here; the generic bill screens and actions cover the flow.
+
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+
+/// AP clerks prepare vendors and bills.
+const CLERK: &[&str] = &["ap_clerk", "admin"];
+/// Approvers approve or reject bills and vendor bank changes. The server refuses a clerk approving
+/// their own bill.
+const APPROVER: &[&str] = &["approver", "admin"];
+/// Treasurers pay bills.
+const TREASURER: &[&str] = &["treasurer", "admin"];
+
+const VENDORS: Resource = Resource {
+    routes: routes!("/ap/vendors"),
+    api: "/ap/vendors",
+    title: "Vendors",
+    nav: Some("Vendors"),
+    list_key: "items",
+    read: &[],
+    write: CLERK,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("terms", "Terms (days)", Kind::Number),
+        Field::new("active", "Active", Kind::Check),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("terms", "Terms (days)", Kind::Number),
+        Field::new("tax_id", "Tax id", Kind::Text),
+        Field::new("active", "Active", Kind::Check),
+    ],
+    create: true,
+    actions: &[
+        Action::with_fields(
+            "Request bank change",
+            "bank-change",
+            CLERK,
+            &[Field::new("account", "New bank account", Kind::Text).required()],
+        ),
+        Action::new("Approve bank change", "bank-change/approve", APPROVER),
+    ],
+};
+
+const BILLS: Resource = Resource {
+    routes: routes!("/ap/bills"),
+    api: "/ap/bills",
+    title: "Bills",
+    nav: Some("Bills"),
+    list_key: "items",
+    read: &[],
+    write: CLERK,
+    columns: &[
+        Field::new("vendor", "Vendor", Kind::Text),
+        Field::new("vendor_ref", "Vendor reference", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+        Field::new("total", "Total", Kind::Money),
+    ],
+    fields: &[
+        Field::new("vendor", "Vendor id", Kind::Text).required(),
+        Field::new("vendor_ref", "Vendor reference", Kind::Text),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+        Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
+        Field::new("po", "Purchase order id", Kind::Text),
+        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+    ],
+    create: true,
+    actions: &[
+        Action::new("Submit for approval", "submit", CLERK),
+        Action::new("Approve", "approve", APPROVER),
+        Action::new("Reject", "reject", APPROVER),
+    ],
+};
+
+const PAYMENTS: Resource = Resource {
+    routes: routes!("/ap/payments"),
+    api: "/ap/payments",
+    title: "Payments",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: TREASURER,
+    columns: &[],
+    fields: &[
+        Field::new("bills", "Bills paid (JSON)", Kind::Json).required(),
+        Field::new("amount", "Amount", Kind::Money).required(),
+        Field::new("method", "Method", Kind::Text),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+/// The module's resources, in nav order.
+pub const RESOURCES: &[Resource] = &[VENDORS, BILLS, PAYMENTS];
+
+/// The payables module. Its id is `ap`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("ap", RESOURCES)
+}

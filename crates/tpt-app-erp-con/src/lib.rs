@@ -1,0 +1,176 @@
+//! The construction module (con, wave 5): jobs, cost codes, budgets, subcontracts, change orders,
+//! daily costs and progress claims.
+//!
+//! Built on [`tpt_app_erp_resource`]. The server owns the budget roll-up, the costing figures and
+//! the claim posting. The costing view (budget against actual) and the handheld daily cost entry
+//! are not built here; the cost entry form below is the same data.
+
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+
+/// Project managers run jobs, budgets and change orders.
+const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
+/// Foremen record daily costs.
+const FOREMAN: &[&str] = &["foreman", "project_manager", "admin"];
+/// Contracts admins write subcontracts.
+const CONTRACTS: &[&str] = &["contracts_admin", "admin"];
+/// Accounts and project managers raise progress claims.
+const CLAIMS: &[&str] = &["project_manager", "accounts", "admin"];
+
+const JOBS: Resource = Resource {
+    routes: routes!("/con/jobs"),
+    api: "/con/jobs",
+    title: "Jobs",
+    nav: Some("Jobs"),
+    list_key: "items",
+    read: &[],
+    write: PROJECT_MANAGER,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("client", "Client", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("client", "Client id", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const COST_CODES: Resource = Resource {
+    routes: routes!("/con/cost-codes"),
+    api: "/con/cost-codes",
+    title: "Cost codes",
+    nav: Some("Cost codes"),
+    list_key: "items",
+    read: &[],
+    write: PROJECT_MANAGER,
+    columns: &[
+        Field::new("code", "Code", Kind::Text),
+        Field::new("name", "Name", Kind::Text),
+    ],
+    fields: &[
+        Field::new("code", "Code", Kind::Text).required(),
+        Field::new("name", "Name", Kind::Text).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const BUDGETS: Resource = Resource {
+    routes: routes!("/con/budgets"),
+    api: "/con/budgets",
+    title: "Budgets",
+    nav: Some("Budgets"),
+    list_key: "items",
+    read: &[],
+    write: PROJECT_MANAGER,
+    columns: &[
+        Field::new("job", "Job", Kind::Text),
+        Field::new("total", "Total", Kind::Money),
+    ],
+    fields: &[
+        Field::new("job", "Job id", Kind::Text).required(),
+        Field::new("lines", "Budget lines per cost code (JSON)", Kind::Json).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const SUBCONTRACTS: Resource = Resource {
+    routes: routes!("/con/subcontracts"),
+    api: "/con/subcontracts",
+    title: "Subcontracts",
+    nav: Some("Subcontracts"),
+    list_key: "items",
+    read: &[],
+    write: CONTRACTS,
+    columns: &[
+        Field::new("job", "Job", Kind::Text),
+        Field::new("vendor", "Vendor", Kind::Text),
+        Field::new("value", "Value", Kind::Money),
+    ],
+    fields: &[
+        Field::new("job", "Job id", Kind::Text).required(),
+        Field::new("vendor", "Vendor id", Kind::Text).required(),
+        Field::new("value", "Value", Kind::Money).required(),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const CHANGE_ORDERS: Resource = Resource {
+    routes: routes!("/con/change-orders"),
+    api: "/con/change-orders",
+    title: "Change orders",
+    nav: Some("Change orders"),
+    list_key: "items",
+    read: &[],
+    write: PROJECT_MANAGER,
+    columns: &[
+        Field::new("job", "Job", Kind::Text),
+        Field::new("description", "Description", Kind::Text),
+        Field::new("value", "Value", Kind::Money),
+        Field::new("status", "Status", Kind::Text),
+    ],
+    fields: &[
+        Field::new("job", "Job id", Kind::Text).required(),
+        Field::new("description", "Description", Kind::Text).required(),
+        Field::new("value", "Value", Kind::Money).required(),
+    ],
+    create: true,
+    actions: &[Action::new("Approve", "approve", PROJECT_MANAGER)],
+};
+
+const COSTS: Resource = Resource {
+    routes: routes!("/con/costs"),
+    api: "/con/costs",
+    title: "Daily costs",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: FOREMAN,
+    columns: &[],
+    fields: &[
+        Field::new("job", "Job id", Kind::Text).required(),
+        Field::new("cost_code", "Cost code", Kind::Text).required(),
+        Field::new("amount", "Amount", Kind::Money).required(),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const CLAIMS_RES: Resource = Resource {
+    routes: routes!("/con/claims"),
+    api: "/con/claims",
+    title: "Progress claims",
+    nav: None,
+    list_key: "",
+    read: &[],
+    write: CLAIMS,
+    columns: &[],
+    fields: &[
+        Field::new("job", "Job id", Kind::Text).required(),
+        Field::new("period", "Period (YYYY-MM)", Kind::Text),
+        Field::new("amount", "Claimed amount", Kind::Money),
+    ],
+    create: true,
+    actions: &[],
+};
+
+/// The module's resources, in nav order.
+pub const RESOURCES: &[Resource] = &[
+    JOBS,
+    COST_CODES,
+    BUDGETS,
+    SUBCONTRACTS,
+    CHANGE_ORDERS,
+    COSTS,
+    CLAIMS_RES,
+];
+
+/// The construction module. Its id is `con`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("con", RESOURCES)
+}

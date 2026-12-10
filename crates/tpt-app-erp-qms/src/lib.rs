@@ -1,0 +1,158 @@
+//! The quality module (qms, wave 3): checklists, inspections, non-conformances, corrective and
+//! preventive actions, and controlled documents.
+//!
+//! Built on [`tpt_app_erp_resource`]. The server owns the non-conformance states and the document
+//! revisions. The lot trace (a read across domains) and the inspection runner are not built here.
+
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+
+/// Quality managers own checklists, actions and controlled documents.
+const QUALITY_MANAGER: &[&str] = &["quality_manager", "admin"];
+/// Inspectors run inspections and raise non-conformances.
+const INSPECTOR: &[&str] = &["inspector", "admin"];
+
+const CHECKLISTS: Resource = Resource {
+    routes: routes!("/qms/checklists"),
+    api: "/qms/checklists",
+    title: "Checklists",
+    nav: Some("Checklists"),
+    list_key: "items",
+    read: &[],
+    write: QUALITY_MANAGER,
+    columns: &[
+        Field::new("name", "Name", Kind::Text),
+        Field::new("kind", "Kind", Kind::Text),
+    ],
+    fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new(
+            "kind",
+            "Kind",
+            Kind::Choice(&["pass_fail", "numeric", "text"]),
+        ),
+        Field::new("items", "Items (JSON)", Kind::Json),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const INSPECTIONS: Resource = Resource {
+    routes: routes!("/qms/inspections"),
+    api: "/qms/inspections",
+    title: "Inspections",
+    nav: Some("Inspections"),
+    list_key: "items",
+    read: &[],
+    write: INSPECTOR,
+    columns: &[
+        Field::new("subject", "Subject", Kind::Text),
+        Field::new("checklist", "Checklist", Kind::Text),
+        Field::new("result", "Result", Kind::Text),
+    ],
+    fields: &[
+        Field::new("subject", "Subject (lot, unit or asset)", Kind::Text).required(),
+        Field::new("checklist", "Checklist id", Kind::Text),
+        Field::new("items", "Results (JSON)", Kind::Json),
+    ],
+    create: true,
+    actions: &[Action::new("Complete", "complete", INSPECTOR)],
+};
+
+const NON_CONFORMANCES: Resource = Resource {
+    routes: routes!("/qms/nonconformances"),
+    api: "/qms/nonconformances",
+    title: "Non-conformances",
+    nav: Some("Non-conformances"),
+    list_key: "items",
+    read: &[],
+    write: INSPECTOR,
+    columns: &[
+        Field::new("source", "Source", Kind::Text),
+        Field::new("severity", "Severity", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+    ],
+    fields: &[
+        Field::new(
+            "source",
+            "Source",
+            Kind::Choice(&["mes", "brew", "aqua", "manual"]),
+        ),
+        Field::new("subject", "Subject", Kind::Text).required(),
+        Field::new(
+            "severity",
+            "Severity",
+            Kind::Choice(&["minor", "major", "critical"]),
+        ),
+        Field::new("description", "Description", Kind::Text).required(),
+    ],
+    create: true,
+    actions: &[Action::with_fields(
+        "Move to state",
+        "transition",
+        QUALITY_MANAGER,
+        &[Field::new(
+            "to",
+            "New state",
+            Kind::Choice(&["UnderReview", "ActionRequired", "Verified", "Closed"]),
+        )
+        .required()],
+    )],
+};
+
+const ACTIONS: Resource = Resource {
+    routes: routes!("/qms/actions"),
+    api: "/qms/actions",
+    title: "Corrective and preventive actions",
+    nav: Some("Actions"),
+    list_key: "items",
+    read: &[],
+    write: QUALITY_MANAGER,
+    columns: &[
+        Field::new("description", "Description", Kind::Text),
+        Field::new("kind", "Kind", Kind::Text),
+        Field::new("due", "Due", Kind::Text),
+    ],
+    fields: &[
+        Field::new("description", "Description", Kind::Text).required(),
+        Field::new("kind", "Kind", Kind::Choice(&["corrective", "preventive"])),
+        Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
+    ],
+    create: true,
+    actions: &[],
+};
+
+const DOCUMENTS: Resource = Resource {
+    routes: routes!("/qms/documents"),
+    api: "/qms/documents",
+    title: "Controlled documents",
+    nav: Some("Documents"),
+    list_key: "items",
+    read: &[],
+    write: QUALITY_MANAGER,
+    columns: &[
+        Field::new("title", "Title", Kind::Text),
+        Field::new("revision", "Revision", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+    ],
+    fields: &[
+        Field::new("title", "Title", Kind::Text).required(),
+        Field::new("body", "Body", Kind::Text),
+        Field::new("revision", "Revision", Kind::Text),
+    ],
+    create: true,
+    actions: &[Action::new("Approve revision", "approve", QUALITY_MANAGER)],
+};
+
+/// The module's resources, in nav order.
+pub const RESOURCES: &[Resource] = &[
+    CHECKLISTS,
+    INSPECTIONS,
+    NON_CONFORMANCES,
+    ACTIONS,
+    DOCUMENTS,
+];
+
+/// The quality module. Its id is `qms`.
+pub fn module() -> ResourceModule {
+    ResourceModule::new("qms", RESOURCES)
+}
