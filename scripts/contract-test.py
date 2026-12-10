@@ -258,6 +258,50 @@ def check_wms():
     status, _ = call("POST", "/wms/picks", picker, {**pick, "qty": 1, "expected_version": 99})
     check("a pick against a stale version is 412", status == 412, f"got {status}")
 
+    # Pallets (docs/domains/wms.md section 3): create from the stock above, read, move, refuse.
+    status, body = call(
+        "POST",
+        "/wms/pallets",
+        receiver,
+        {"bin": bin_id, "lines": [{"item": item, "lot": lot, "qty": 3}]},
+    )
+    check("POST /wms/pallets as receiver is 201", status == 201, f"got {status} {body!r}")
+    lpn = body.get("lpn") if isinstance(body, dict) else None
+    check("a pallet creation answers with lpn and bin", has_fields(body, ["lpn", "bin"]), f"body {body!r}")
+    if not lpn:
+        return
+
+    status, body = call("GET", f"/wms/pallets/{lpn}", viewer)
+    check("GET /wms/pallets/{lpn} as viewer is 200", status == 200, f"got {status} {body!r}")
+    check(
+        "a pallet carries id, location and lines",
+        has_fields(body, ["id", "location", "lines"]),
+        f"body {body!r}",
+    )
+    check(
+        "a pallet line carries sku, lot and qty",
+        isinstance(body, dict)
+        and isinstance(body.get("lines"), list)
+        and any(has_fields(l, ["sku", "lot", "qty"]) and l.get("qty") == 3 for l in body["lines"]),
+        f"body {body!r}",
+    )
+
+    new_bin = str(uuid.uuid4())
+    status, _ = call("POST", f"/wms/pallets/{lpn}/move", viewer, {"bin": new_bin})
+    check("moving a pallet as viewer is 403", status == 403, f"got {status}")
+
+    status, body = call("POST", f"/wms/pallets/{lpn}/move", receiver, {"bin": new_bin})
+    check("moving a pallet as receiver is 200", status == 200, f"got {status} {body!r}")
+    status, body = call("GET", f"/wms/pallets/{lpn}", viewer)
+    check(
+        "after a move the pallet reads at its new bin",
+        isinstance(body, dict) and body.get("location") == new_bin,
+        f"body {body!r}",
+    )
+
+    status, _ = call("GET", f"/wms/pallets/{uuid.uuid4()}", viewer)
+    check("an unknown pallet with a well-formed id is 404", status == 404, f"got {status}")
+
 
 def main():
     if len(SECRET.encode()) < 32:

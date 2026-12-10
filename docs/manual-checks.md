@@ -104,3 +104,10 @@ bin pick (picker 200 with consumed lots, viewer 403, shortage 409, stale version
 | Same config with the feature | `cargo check --features wms` | passes |
 | Tests, default and all-features | `cargo test --workspace --all-targets` and `--all-features` | pass |
 | Lints, default and all-features | `cargo clippy --workspace --all-targets [--all-features] -- -D warnings` | pass |
+
+## 2026-12-10, contract test after the wms pallet routes
+
+Same setup as the earlier entries. Run: 64 checks pass against the local erp-server, including
+creating a pallet from stock, reading it, moving it (viewer 403, receiver 200) and an unknown
+pallet with a well-formed id (404). An LPN that is not a well-formed id gets 400, so the check uses
+a fresh UUID for the 404 case.
