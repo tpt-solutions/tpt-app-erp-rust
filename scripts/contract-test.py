@@ -258,6 +258,67 @@ def check_wms():
     status, _ = call("POST", "/wms/picks", picker, {**pick, "qty": 1, "expected_version": 99})
     check("a pick against a stale version is 412", status == 412, f"got {status}")
 
+    # Cycle counts (wms.md section 3): a supervisor starts a count for the bin, reconciles it with
+    # counted quantities and a reason, and the count is gone after it reconciles.
+    supervisor = mint(["supervisor"], "contract-supervisor")
+    status, _ = call("POST", "/wms/counts", viewer, {"bin": bin_id})
+    check("POST /wms/counts as viewer is 403", status == 403, f"got {status}")
+
+    status, body = call("POST", "/wms/counts", supervisor, {"bin": bin_id})
+    check("POST /wms/counts as supervisor is 201", status == 201, f"got {status} {body!r}")
+    count_id = body.get("id") if isinstance(body, dict) else None
+    check(
+        "a count carries id, bin and lines",
+        has_fields(body, ["id", "bin", "lines"]) and item in body.get("lines", []),
+        f"body {body!r}",
+    )
+    if count_id:
+        counted = [{"item": item, "counted": 4}]
+        status, _ = call(
+            "POST",
+            f"/wms/counts/{count_id}/reconcile",
+            viewer,
+            {"reason": "Damage", "counts": counted},
+        )
+        check("reconciling a count as viewer is 403", status == 403, f"got {status}")
+
+        stray = str(uuid.uuid4())
+        status, _ = call(
+            "POST",
+            f"/wms/counts/{count_id}/reconcile",
+            supervisor,
+            {"reason": "Damage", "counts": [{"item": stray, "counted": 1}]},
+        )
+        check("a count line not on the count is 422", status == 422, f"got {status}")
+
+        status, body = call(
+            "POST",
+            f"/wms/counts/{count_id}/reconcile",
+            supervisor,
+            {"reason": "Damage", "counts": counted},
+        )
+        check("reconciling a count as supervisor is 200", status == 200, f"got {status} {body!r}")
+        result = None
+        if isinstance(body, dict) and isinstance(body.get("results"), list):
+            result = next((r for r in body["results"] if r.get("item") == item), None)
+        check(
+            "a reconciled line reports expected, counted, delta and reason",
+            result is not None
+            and has_fields(result, ["item", "bin", "expected", "counted", "delta", "reason", "new_on_hand"])
+            and result["counted"] == 4
+            and result["delta"] == 4 - result["expected"]
+            and result["reason"] == "Damage",
+            f"body {body!r}",
+        )
+
+        status, _ = call(
+            "POST",
+            f"/wms/counts/{count_id}/reconcile",
+            supervisor,
+            {"reason": "Damage", "counts": counted},
+        )
+        check("a count reconciled twice is 404", status == 404, f"got {status}")
+
     # Pallets (docs/domains/wms.md section 3): create from the stock above, read, move, refuse.
     status, body = call(
         "POST",
