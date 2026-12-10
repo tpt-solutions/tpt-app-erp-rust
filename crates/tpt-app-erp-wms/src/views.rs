@@ -5,9 +5,9 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    check_count, check_pick, check_receipt, Adjustment, CountPost, CountReason, CountStart,
-    MoveState, Pallet, Pick, PickField, PickState, PostState, Receipt, ReceiptField, Slot,
-    WmsState,
+    check_count, check_pick, check_receipt, check_wave, Adjustment, CountPost, CountReason,
+    CountStart, MoveState, Pallet, Pick, PickField, PickState, PostState, Receipt, ReceiptField,
+    Slot, WaveState, WmsState,
 };
 use crate::{msg, LookupField, WmsMsg};
 use tpt_app_erp_core::api::ApiError;
@@ -425,6 +425,79 @@ pub fn counts(wms: &WmsState) -> UITree<Msg> {
                 ));
             }
             CountPost::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+        }
+    })
+}
+
+/// The wave planner: the bins to order, the strategy the server picked, and the route it gives.
+pub fn wave(wms: &WmsState) -> UITree<Msg> {
+    let bins = wms.wave_bins.get();
+    let state = wms.wave.get();
+    let checked = check_wave(&bins);
+    let problem = checked.as_ref().err().map(|p| p.join(" "));
+    let in_flight = matches!(state, WaveState::InFlight);
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Plan a wave".to_string());
+        c.text(
+            "Order the bins of one pick list by walking distance. Enter each bin as its id, then x and y, and separate bins with semicolons."
+                .to_string(),
+        );
+        let input = c
+            .input(bins.clone())
+            .aria("label", "Bins in the wave")
+            .on_input(|v| msg(WmsMsg::WaveBins(v)));
+        if let Some(message) = &problem {
+            input.aria("describedby", "wms-wave-bins");
+            c.with(ui::field_error("wms-wave-bins", message));
+        }
+        let submit = c.button("Plan wave").on_click(msg(WmsMsg::PlanWave));
+        if checked.is_err() || in_flight {
+            submit.attr("disabled", "disabled");
+        }
+        match state {
+            WaveState::Idle => {}
+            WaveState::InFlight => {
+                c.text("Planning the wave…".to_string());
+            }
+            WaveState::Planned(plan) => {
+                let name = match plan.best.as_str() {
+                    "naive" => "naive order",
+                    "nearest_neighbor" => "nearest neighbour",
+                    "batch" => "batch",
+                    _ => "S-shape",
+                };
+                let d = &plan.distances;
+                let best = match plan.best.as_str() {
+                    "naive" => d.naive,
+                    "nearest_neighbor" => d.nearest_neighbor,
+                    "batch" => d.batch,
+                    _ => d.s_shape,
+                };
+                c.with(ui::live_text(&format!(
+                    "Best route: {name}, {best:.1} units of travel for {} bins.",
+                    plan.route.len()
+                )));
+                let rows = [
+                    ["Naive order".to_string(), format!("{:.1}", d.naive)],
+                    [
+                        "Nearest neighbour".to_string(),
+                        format!("{:.1}", d.nearest_neighbor),
+                    ],
+                    ["Batch".to_string(), format!("{:.1}", d.batch)],
+                    ["S-shape".to_string(), format!("{:.1}", d.s_shape)],
+                ];
+                c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                    t.data_grid(["Strategy", "Travel"], rows);
+                }))
+                .class("table-scroll");
+                c.text("Walk the bins in this order:".to_string());
+                for (index, bin) in plan.route.iter().enumerate() {
+                    c.text(format!("{}. {}", index + 1, bin));
+                }
+            }
+            WaveState::Failed(error) => {
                 c.with(ui::alert(&error.user_message()));
             }
         }

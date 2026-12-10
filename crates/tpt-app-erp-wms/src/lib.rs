@@ -2,7 +2,7 @@
 //!
 //! The screens read the loaded state in [`state`] and send their changes as [`WmsMsg`] values,
 //! which [`Module::update`] applies. The data comes from the server's `/wms` routes through the
-//! core's session-aware client. Waves and the handheld pick list are not built yet
+//! core's session-aware client. The handheld pick list in route order is not built yet
 //! (docs/domains/wms.md, section 5).
 
 use std::any::Any;
@@ -24,6 +24,8 @@ pub const RECEIVE_ROLES: &[&str] = &["receiver", "supervisor", "admin"];
 pub const PICK_ROLES: &[&str] = &["picker", "supervisor", "admin"];
 /// Who may start and reconcile a cycle count (`POST /wms/counts`, `.../reconcile`).
 pub const COUNT_ROLES: &[&str] = &["supervisor", "admin"];
+/// Who may plan a pick wave (`POST /wms/waves`).
+pub const PLAN_ROLES: &[&str] = &["supervisor", "admin"];
 
 /// The warehouse module. Its id is `wms`.
 pub struct WmsModule;
@@ -51,6 +53,8 @@ pub enum WmsMsg {
     CountEntry(String, String),
     CountReason(CountReason),
     PostCount,
+    WaveBins(String),
+    PlanWave,
 }
 
 /// Wrap a warehouse message for the shell.
@@ -82,6 +86,7 @@ impl Module for WmsModule {
             ),
             NavLink::new("Pick from a bin", "/wms/pick", Access::Roles(PICK_ROLES)),
             NavLink::new("Cycle counts", "/wms/counts", Access::Roles(COUNT_ROLES)),
+            NavLink::new("Plan a wave", "/wms/waves", Access::Roles(PLAN_ROLES)),
         ]
     }
 
@@ -91,6 +96,7 @@ impl Module for WmsModule {
         let pick_state = state.clone();
         let pallet_state = state.clone();
         let count_state = state.clone();
+        let wave_state = state.clone();
         vec![
             Screen::new(
                 "/wms/stock",
@@ -123,6 +129,11 @@ impl Module for WmsModule {
                 "/wms/counts",
                 Access::Roles(COUNT_ROLES),
                 move |_: &Params| views::counts(&wms_state(&count_state)),
+            ),
+            Screen::new(
+                "/wms/waves",
+                Access::Roles(PLAN_ROLES),
+                move |_: &Params| views::wave(&wms_state(&wave_state)),
             ),
         ]
     }
@@ -178,6 +189,8 @@ impl Module for WmsModule {
             }
             WmsMsg::CountReason(reason) => wms.count_reason.set(Some(reason)),
             WmsMsg::PostCount => state::post_count(state, &wms),
+            WmsMsg::WaveBins(value) => wms.wave_bins.set(value),
+            WmsMsg::PlanWave => state::post_wave(state, &wms),
         }
         Update::Stay
     }
@@ -196,6 +209,11 @@ pub fn receive_screen(state: &AppState) -> UITree<Msg> {
 /// The pick screen body, for callers that build a view without the route table.
 pub fn pick_screen(state: &AppState) -> UITree<Msg> {
     views::pick(&wms_state(state))
+}
+
+/// The wave planner body, for callers that build a view without the route table.
+pub fn wave_screen(state: &AppState) -> UITree<Msg> {
+    views::wave(&wms_state(state))
 }
 
 /// The cycle count screen body, for callers that build a view without the route table.

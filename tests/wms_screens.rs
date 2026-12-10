@@ -571,3 +571,56 @@ fn a_receiver_and_a_viewer_cannot_reach_the_count_screen() {
         assert!(!text.contains("Start count"), "{text}");
     }
 }
+
+const WAVE: &str = "POST /api/wms/waves";
+const WAVE_BODY: &str = r#"{"best":"s_shape",
+"distances":{"naive":30.0,"nearest_neighbor":22.0,"batch":25.0,"s_shape":20.0},
+"route":["7d6e0a2a-0000-4000-8000-000000000002","7d6e0a2a-0000-4000-8000-000000000001"]}"#;
+
+#[test]
+fn a_wave_is_sent_with_each_bin_and_shows_the_best_route() {
+    let server = FakeServer::new();
+    server.answer(WAVE, 200, WAVE_BODY);
+    let state = signed_in(&server, SUPERVISOR);
+    render(&state, "/wms/waves");
+    wms(&state, WmsMsg::WaveBins(format!("{BIN} 1 2; {ITEM} 5 6")));
+    wms(&state, WmsMsg::PlanWave);
+
+    let sent = server.requests(WAVE);
+    assert_eq!(sent.len(), 1);
+    let body: serde_json::Value =
+        serde_json::from_str(sent[0].body.as_deref().unwrap_or("")).unwrap();
+    assert_eq!(body["bins"][0]["id"], BIN);
+    assert_eq!(body["bins"][0]["x"], 1);
+    assert_eq!(body["bins"][1]["y"], 6);
+
+    let text = all_text(&render(&state, "/wms/waves"));
+    assert!(
+        text.contains("Best route: S-shape, 20.0 units of travel for 2 bins."),
+        "{text}"
+    );
+    assert!(text.contains("1. "), "the route is numbered: {text}");
+    assert_accessible(&render(&state, "/wms/waves"));
+}
+
+#[test]
+fn a_wave_with_a_bad_bin_is_never_sent() {
+    let server = FakeServer::new();
+    server.answer(WAVE, 200, WAVE_BODY);
+    let state = signed_in(&server, SUPERVISOR);
+    render(&state, "/wms/waves");
+    wms(&state, WmsMsg::WaveBins(format!("{BIN} x 2")));
+    wms(&state, WmsMsg::PlanWave);
+    assert!(server.requests(WAVE).is_empty());
+
+    let text = all_text(&render(&state, "/wms/waves"));
+    assert!(text.contains("x and y must be whole numbers"), "{text}");
+}
+
+#[test]
+fn a_picker_cannot_reach_the_wave_planner() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, PICKER);
+    let text = all_text(&render(&state, "/wms/waves"));
+    assert!(!text.contains("Plan wave"), "{text}");
+}

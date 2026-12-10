@@ -240,6 +240,44 @@ pub enum CountPost {
     Failed(ApiError),
 }
 
+/// The most bins one wave may plan over (the server's `MAX_WAVE_BINS`).
+pub const MAX_WAVE_BINS: usize = 500;
+
+/// One bin of a wave: its id and where it sits on the floor.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WaveStop {
+    pub id: String,
+    pub x: i32,
+    pub y: i32,
+}
+
+/// The distances the four picker-path strategies give for a wave.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct WaveDistances {
+    pub naive: f64,
+    pub nearest_neighbor: f64,
+    pub batch: f64,
+    pub s_shape: f64,
+}
+
+/// The server's answer to a wave: the strategy with the shortest path, the distances, and the
+/// bins in the order to walk them.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct WavePlan {
+    pub best: String,
+    pub distances: WaveDistances,
+    pub route: Vec<String>,
+}
+
+/// Where planning a wave stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum WaveState {
+    Idle,
+    InFlight,
+    Planned(WavePlan),
+    Failed(ApiError),
+}
+
 /// The warehouse module's state. Shared through `AppState::module_state`.
 pub struct WmsState {
     scope: RefCell<Option<String>>,
@@ -261,6 +299,9 @@ pub struct WmsState {
     pub count_entries: Signal<HashMap<String, String>>,
     pub count_reason: Signal<Option<CountReason>>,
     pub count_post: Signal<CountPost>,
+    /// The wave's bins, as typed: one per entry, `bin-id x y`, entries separated by semicolons.
+    pub wave_bins: Signal<String>,
+    pub wave: Signal<WaveState>,
 }
 
 impl Default for WmsState {
@@ -283,6 +324,8 @@ impl Default for WmsState {
             count_entries: Signal::new(HashMap::new()),
             count_reason: Signal::new(None),
             count_post: Signal::new(CountPost::Idle),
+            wave_bins: Signal::new(String::new()),
+            wave: Signal::new(WaveState::Idle),
         }
     }
 }
@@ -306,6 +349,8 @@ impl WmsState {
             self.count_entries.set(HashMap::new());
             self.count_reason.set(None);
             self.count_post.set(CountPost::Idle);
+            self.wave_bins.set(String::new());
+            self.wave.set(WaveState::Idle);
         }
     }
 
@@ -635,6 +680,77 @@ pub fn post_move(state: &AppState, wms: &Rc<WmsState>, lpn: &str) {
                 load_pallet(&state_done, &wms_done, &lpn_owned);
             }
             Err(error) => slot.set(MoveState::Failed(error)),
+        },
+    );
+}
+
+/// Read the wave's bins from the text field. Returns the bins, or the problems to show.
+pub fn check_wave(text: &str) -> Result<Vec<WaveStop>, Vec<String>> {
+    if text.trim().is_empty() {
+        return Err(vec![
+            "Enter at least one bin, as: bin id x y; bin id x y".to_string()
+        ]);
+    }
+    let mut stops = Vec::new();
+    let mut problems = Vec::new();
+    for (index, entry) in text.split(';').enumerate() {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = entry.split_whitespace().collect();
+        let number = index + 1;
+        match parts.as_slice() {
+            [id, x, y] => match (x.parse::<i32>(), y.parse::<i32>()) {
+                (Ok(x), Ok(y)) => stops.push(WaveStop {
+                    id: id.to_string(),
+                    x,
+                    y,
+                }),
+                _ => problems.push(format!("Bin {number}: the x and y must be whole numbers.")),
+            },
+            _ => problems.push(format!("Bin {number}: enter the bin id, then x and y.")),
+        }
+    }
+    if stops.is_empty() && problems.is_empty() {
+        problems.push("Enter at least one bin, as: bin id x y; bin id x y".to_string());
+    }
+    if stops.len() > MAX_WAVE_BINS {
+        problems.push(format!("A wave takes at most {MAX_WAVE_BINS} bins."));
+    }
+    if problems.is_empty() {
+        Ok(stops)
+    } else {
+        Err(problems)
+    }
+}
+
+/// Plan a wave over the bins typed in the form (`POST /wms/waves`). Does nothing while a plan is in
+/// flight or the bins do not check.
+pub fn post_wave(state: &AppState, wms: &Rc<WmsState>) {
+    if matches!(wms.wave.get(), WaveState::InFlight) {
+        return;
+    }
+    let Ok(stops) = check_wave(&wms.wave_bins.get()) else {
+        return;
+    };
+    let bins: Vec<serde_json::Value> = stops
+        .iter()
+        .map(|stop| serde_json::json!({ "id": stop.id, "x": stop.x, "y": stop.y }))
+        .collect();
+    let body = serde_json::json!({ "bins": bins }).to_string();
+    wms.wave.set(WaveState::InFlight);
+    let slot = wms.wave.clone();
+    request(
+        state,
+        Method::Post,
+        "/wms/waves".into(),
+        Some(body),
+        move |result| {
+            slot.set(match result.and_then(|text| decode::<WavePlan>(&text)) {
+                Ok(plan) => WaveState::Planned(plan),
+                Err(error) => WaveState::Failed(error),
+            });
         },
     );
 }
