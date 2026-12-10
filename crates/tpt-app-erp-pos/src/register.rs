@@ -1,10 +1,11 @@
 //! The register (`/pos/sale`): ring a sale with lines and tenders, and show the receipt summary.
 //!
-//! The server's sale request takes whole major units for prices, tax and tender amounts (F9), so a
-//! sale cannot carry cents, and this screen accepts only whole numbers. The server applies pricing,
-//! tax and promotions and answers with the totals; this screen shows what came back and never sets
-//! a total of its own. The estimate it shows before ringing is only a hint, because promotions can
-//! lower the total below it.
+//! The server's sale request takes prices, tax and tender amounts as exact `Money` (`{"amount":
+//! "4.99", "currency": "USD"}`), so this screen parses dollars and cents into whole cents and sends
+//! each amount in that form (A32). Quantities are whole numbers. The server applies pricing, tax and
+//! promotions and answers with the totals; this screen shows what came back and never sets a total
+//! of its own. The estimate it shows before ringing is only a hint, because promotions can lower the
+//! total below it.
 
 use std::any::Any;
 use std::cell::RefCell;
@@ -136,13 +137,57 @@ impl Default for RegisterState {
     }
 }
 
-/// A whole number of units, or `None`. Cents are refused, as the server refuses them.
+/// A whole number, or `None`. Used for quantities.
 pub fn whole_units(text: &str) -> Option<u64> {
     let text = text.trim();
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     text.parse().ok()
+}
+
+/// An amount in dollars and cents, such as `4` or `4.99`, as whole cents, or `None`. Signs,
+/// exponents and more than two decimal places are refused.
+pub fn cents(text: &str) -> Option<u64> {
+    let text = text.trim();
+    let (major, minor) = match text.split_once('.') {
+        Some((major, minor)) => (major, minor),
+        None => (text, ""),
+    };
+    if major.is_empty() || !major.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if minor.len() > 2 || !minor.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let major: u64 = major.parse().ok()?;
+    let minor: u64 = if minor.is_empty() {
+        0
+    } else {
+        minor.parse::<u64>().ok()? * 10u64.pow(2 - minor.len() as u32)
+    };
+    major.checked_mul(100)?.checked_add(minor)
+}
+
+/// Whether the text has the shape of a server id (a UUID such as `0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b`).
+/// The server refuses any other item id as a malformed body, so the register checks it first.
+pub fn is_id(text: &str) -> bool {
+    let text = text.trim();
+    text.len() == 36
+        && text.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => b.is_ascii_hexdigit(),
+        })
+}
+
+/// Whole cents as the dollars-and-cents text the server's `Money` amount uses, such as `4.99`.
+pub fn format_cents(cents: u64) -> String {
+    format!("{}.{:02}", cents / 100, cents % 100)
+}
+
+/// A `Money<Usd>` value on the wire.
+fn money_value(cents: u64) -> Value {
+    json!({ "amount": format_cents(cents), "currency": "USD" })
 }
 
 /// Check the sale. Each problem says where it is. An empty result means the sale can be rung.
@@ -152,8 +197,12 @@ pub fn check_sale(lines: &[Line], tenders: &[Tender]) -> Vec<(Place, String)> {
         problems.push((Place::Sale, "Add at least one line.".to_string()));
     }
     for (index, line) in lines.iter().enumerate() {
-        if line.item.trim().is_empty() {
-            problems.push((Place::Line(index), "Enter the item id.".to_string()));
+        if !is_id(&line.item) {
+            problems.push((
+                Place::Line(index),
+                "Enter the item id as a UUID, such as 0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b."
+                    .to_string(),
+            ));
         }
         if !matches!(whole_units(&line.qty), Some(q) if q >= 1) {
             problems.push((
@@ -161,16 +210,16 @@ pub fn check_sale(lines: &[Line], tenders: &[Tender]) -> Vec<(Place, String)> {
                 "Quantity is a whole number of at least 1.".to_string(),
             ));
         }
-        if whole_units(&line.price).is_none() {
+        if cents(&line.price).is_none() {
             problems.push((
                 Place::Line(index),
-                "Unit price is a whole number of units (no cents).".to_string(),
+                "Unit price is an amount in dollars and cents, such as 4.99.".to_string(),
             ));
         }
-        if !line.tax.trim().is_empty() && whole_units(&line.tax).is_none() {
+        if !line.tax.trim().is_empty() && cents(&line.tax).is_none() {
             problems.push((
                 Place::Line(index),
-                "Tax is a whole number of units (no cents).".to_string(),
+                "Tax is an amount in dollars and cents, such as 0.50.".to_string(),
             ));
         }
     }
@@ -184,31 +233,32 @@ pub fn check_sale(lines: &[Line], tenders: &[Tender]) -> Vec<(Place, String)> {
                 format!("Tender kind is one of {}.", TENDER_KINDS.join(", ")),
             ));
         }
-        if !matches!(whole_units(&tender.amount), Some(a) if a >= 1) {
+        if !matches!(cents(&tender.amount), Some(a) if a >= 1) {
             problems.push((
                 Place::Tender(index),
-                "Tender amount is a whole number above 0.".to_string(),
+                "Tender amount is an amount above 0 in dollars and cents, such as 20.00."
+                    .to_string(),
             ));
         }
     }
     problems
 }
 
-/// The sum of the typed lines (quantity times price, plus tax), in whole units, before promotions.
-/// A hint only; the server's total is the one that counts.
+/// The sum of the typed lines (quantity times price, plus tax), in cents, before promotions. A hint
+/// only; the server's total is the one that counts.
 pub fn estimate(lines: &[Line]) -> u64 {
     lines
         .iter()
         .map(|line| {
             let qty = whole_units(&line.qty).unwrap_or(0);
-            let price = whole_units(&line.price).unwrap_or(0);
-            let tax = whole_units(&line.tax).unwrap_or(0);
+            let price = cents(&line.price).unwrap_or(0);
+            let tax = cents(&line.tax).unwrap_or(0);
             qty * price + tax
         })
         .sum()
 }
 
-/// The sale request body: lines and tenders with whole-unit amounts.
+/// The sale request body: whole-number quantities and `Money` amounts for prices, tax and tenders.
 pub fn sale_body(lines: &[Line], tenders: &[Tender]) -> String {
     let lines: Vec<Value> = lines
         .iter()
@@ -217,8 +267,8 @@ pub fn sale_body(lines: &[Line], tenders: &[Tender]) -> String {
                 "item": line.item.trim(),
                 "name": line.name.trim(),
                 "qty": whole_units(&line.qty).unwrap_or(1),
-                "unit_price": whole_units(&line.price).unwrap_or(0),
-                "tax": whole_units(&line.tax).unwrap_or(0),
+                "unit_price": money_value(cents(&line.price).unwrap_or(0)),
+                "tax": money_value(cents(&line.tax).unwrap_or(0)),
             })
         })
         .collect();
@@ -227,7 +277,7 @@ pub fn sale_body(lines: &[Line], tenders: &[Tender]) -> String {
         .map(|tender| {
             json!({
                 "kind": tender.kind,
-                "amount": whole_units(&tender.amount).unwrap_or(0),
+                "amount": money_value(cents(&tender.amount).unwrap_or(0)),
             })
         })
         .collect();
@@ -305,14 +355,11 @@ pub fn screen(register: &RegisterState) -> UITree<Msg> {
     let problems = check_sale(&lines, &tenders);
     let in_flight = matches!(post, Post::InFlight);
     let estimated = estimate(&lines);
-    let tendered: u64 = tenders
-        .iter()
-        .map(|t| whole_units(&t.amount).unwrap_or(0))
-        .sum();
+    let tendered: u64 = tenders.iter().map(|t| cents(&t.amount).unwrap_or(0)).sum();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Register".to_string());
         c.text(
-            "Enter the lines and the tenders, then ring the sale. Whole units only. The server sets the total."
+            "Enter the lines and the tenders, then ring the sale. Quantities are whole numbers; amounts are dollars and cents. The server sets the total."
                 .to_string(),
         );
         for (index, line) in lines.iter().enumerate() {
@@ -357,7 +404,9 @@ pub fn screen(register: &RegisterState) -> UITree<Msg> {
         }
         c.button("Add tender").on_click(msg(RegisterMsg::AddTender));
         c.text(format!(
-            "Estimated {estimated} before promotions. Tendered {tendered}."
+            "Estimated {} before promotions. Tendered {}.",
+            format_cents(estimated),
+            format_cents(tendered)
         ));
         if tendered < estimated && !tenders.is_empty() {
             c.text(
@@ -511,14 +560,46 @@ mod tests {
 
     #[test]
     fn a_whole_unit_sale_has_no_problems() {
-        let problems = check_sale(&[line("ITEM-1", "2", "5", "0")], &[tender("Cash", "10")]);
+        let problems = check_sale(
+            &[line("0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b", "2", "5", "0")],
+            &[tender("Cash", "10")],
+        );
         assert!(problems.is_empty(), "{problems:?}");
     }
 
     #[test]
-    fn cents_are_refused() {
-        assert!(whole_units("5.50").is_none());
-        let problems = check_sale(&[line("ITEM-1", "1", "5.50", "0")], &[tender("Cash", "6")]);
+    fn dollars_and_cents_are_parsed_into_cents() {
+        assert_eq!(cents("4"), Some(400));
+        assert_eq!(cents("4.9"), Some(490));
+        assert_eq!(cents("4.99"), Some(499));
+        assert_eq!(cents(" 0.50 "), Some(50));
+        assert_eq!(format_cents(499), "4.99");
+        assert_eq!(format_cents(5), "0.05");
+    }
+
+    #[test]
+    fn an_item_id_must_be_a_uuid() {
+        assert!(is_id("0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b"));
+        assert!(!is_id("ITEM-1"));
+        assert!(!is_id(""));
+        let problems = check_sale(&[line("ITEM-1", "1", "5.00", "0")], &[tender("Cash", "6")]);
+        assert_eq!(problems.len(), 1);
+    }
+
+    #[test]
+    fn signs_exponents_and_extra_decimals_are_refused() {
+        for bad in ["", ".5", "-1", "1.001", "1e3", "1.2.3", "a"] {
+            assert!(cents(bad).is_none(), "{bad} should be refused");
+        }
+        let problems = check_sale(
+            &[line(
+                "0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b",
+                "1",
+                "5.001",
+                "0",
+            )],
+            &[tender("Cash", "6")],
+        );
         assert_eq!(problems.len(), 1);
         assert_eq!(problems[0].0, Place::Line(0));
     }
@@ -532,7 +613,10 @@ mod tests {
 
     #[test]
     fn an_unknown_tender_kind_is_refused_on_its_tender() {
-        let problems = check_sale(&[line("ITEM-1", "1", "5", "0")], &[tender("Cheque", "5")]);
+        let problems = check_sale(
+            &[line("0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b", "1", "5", "0")],
+            &[tender("Cheque", "5")],
+        );
         assert_eq!(
             problems,
             vec![(
@@ -544,18 +628,39 @@ mod tests {
 
     #[test]
     fn the_estimate_is_quantity_times_price_plus_tax() {
-        let lines = [line("A", "2", "5", "1"), line("B", "1", "10", "0")];
-        assert_eq!(estimate(&lines), 21);
+        let lines = [line("A", "2", "5.00", "1.00"), line("B", "1", "10", "0")];
+        assert_eq!(estimate(&lines), 2100);
     }
 
     #[test]
-    fn the_body_carries_whole_units() {
-        let body = sale_body(&[line(" ITEM-1 ", "2", "5", "")], &[tender("Card", "10")]);
+    fn the_body_carries_money_objects() {
+        let body = sale_body(
+            &[line(
+                " 0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b ",
+                "2",
+                "5.5",
+                "",
+            )],
+            &[tender("Card", "10")],
+        );
         let value: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(value["lines"][0]["item"], "ITEM-1");
-        assert_eq!(value["lines"][0]["unit_price"], 5);
-        assert_eq!(value["lines"][0]["tax"], 0);
-        assert_eq!(value["tenders"][0], json!({"kind": "Card", "amount": 10}));
+        assert_eq!(
+            value["lines"][0]["item"],
+            "0190a2b4-1c2d-7e3f-8a9b-0c1d2e3f4a5b"
+        );
+        assert_eq!(value["lines"][0]["qty"], 2);
+        assert_eq!(
+            value["lines"][0]["unit_price"],
+            json!({"amount": "5.50", "currency": "USD"})
+        );
+        assert_eq!(
+            value["lines"][0]["tax"],
+            json!({"amount": "0.00", "currency": "USD"})
+        );
+        assert_eq!(
+            value["tenders"][0],
+            json!({"kind": "Card", "amount": {"amount": "10.00", "currency": "USD"}})
+        );
     }
 
     #[test]

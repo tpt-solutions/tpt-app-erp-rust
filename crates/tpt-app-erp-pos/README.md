@@ -13,14 +13,17 @@ value and every rule; the screens repeat only the field checks that need no serv
 
 - The return, exchange and drawer forms the design doc lists, as generic screens.
 - The register at `/pos/sale` (`src/register.rs`). Lines (item id, name, quantity, unit price, tax)
-  and tenders (Cash, Card, GiftCard, StoreCredit) are sent to `POST /pos/sale` as whole units. The
+  and tenders (Cash, Card, GiftCard, StoreCredit) are sent to `POST /pos/sale`: quantities as whole
+  numbers, and prices, tax and tenders as `Money` objects in dollars and cents (A32). The
   receipt shows the server's total, subtotal, tax, discount and applied tenders. The screen shows an
   estimate before ringing, but the estimate is a hint: promotions can lower the total below it.
 
 ## Gaps
 
-- Cents are refused on the register, as the server's whole-unit contract requires (F9) until A32's
-  decimal change.
+- The register sends `Money` amounts. The server still accepts bare whole-unit integers for one
+  release (A32); the register does not send them.
+- Item ids must be UUIDs. The register checks this before sending, because the server answers any
+  other id as a malformed body.
 - A failed sale shows core's fixed server-error text (a 500 carries no detail to the client).
 - A timeout after ringing can leave a sale posted. The design doc asks for a check on today's sales
   first (`GET /pos/sales`, A32), which is not built.

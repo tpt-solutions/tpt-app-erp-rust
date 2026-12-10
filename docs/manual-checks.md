@@ -180,3 +180,23 @@ Notes:
 - The route table comparison was run from a local helper that is not in this repository. It is
   not reproducible from the repo, so treat this row as a record of the result, not as a CI check.
 - Inventory (`tpt-app-erp-inv`) is not in the manifest, so it has no domain contract run here.
+
+## 2026-12-11, POS money amounts and item ids (A32), WMS pick list (A7)
+
+Machine: Windows 11, Rust 1.97.0. Server: `erp-server.exe` from the sibling `tpt-erp-rust` checkout,
+started on `127.0.0.1:3000` with a throwaway secret.
+
+| Check | Command | Result |
+|-------|---------|--------|
+| POS unit tests | `cargo test -p tpt-app-erp-pos --all-features` | 10 pass (cents parsing, UUID item ids, Money body) |
+| Live sale with Money amounts | `POST /pos/sale` with `unit_price`, `tax` and tender `amount` as `{amount, currency}`, and a UUID item id | 200, status `Captured`, subtotal `11.00` |
+| Live sale with a non-UUID item id | `POST /pos/sale` with `"item": "ITEM-1"` | 400 "malformed body: invalid character ... at 0". The register now refuses this id before sending |
+| GL and WMS contract | `python scripts/contract-test.py` | all contract checks passed, including `GET /wms/waves/{id}` as picker 200 and as viewer 403 |
+| Workspace | `cargo test --workspace --all-features`; `cargo clippy --workspace --all-targets --all-features -- -D warnings` | 67 suites pass; clippy clean |
+
+Notes:
+
+- The server's error for a bad item id is "malformed body", which does not name the field. This is
+  a server message to improve, not an app fault.
+- The server still accepts bare whole-unit integers for POS amounts. Removing that fallback is the
+  server's next minor version (A32).

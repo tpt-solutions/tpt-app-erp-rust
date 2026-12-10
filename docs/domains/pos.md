@@ -34,9 +34,9 @@ No role is checked by the server on `/pos/sale` today (F8). PROPOSED roles for A
 | POST | /pos/drawer/reconcile | shift_lead, admin | 200 variance | 409, 422 | VERIFIED A32 (edd7a97), `http.rs:62` |
 | GET | /pos/loyalty/{customer} | cashier, lead | 200 points | 404 | VERIFIED A32 (edd7a97), `http.rs:63`; a customer with no activity has zero points |
 
-Sale request (VERIFIED `lib.rs:61` (`SaleLine`), `:71` (`SaleTender`)): `{"lines":[{"item":"<id>","name":"","qty":1,"unit_price":5,"tax":0}],
-"tenders":[{"kind":"Cash","amount":5}]}`. `unit_price`, `tax` and tender `amount` are whole major
-units (F9), so a sale cannot carry cents. Tender kinds (`tender.rs:20`): Cash, Card, GiftCard, StoreCredit.
+Sale request (VERIFIED `lib.rs:61` (`SaleLine`), `:71` (`SaleTender`)): `{"lines":[{"item":"<id>","name":"","qty":1,"unit_price":{"amount":"5.00","currency":"USD"},"tax":{"amount":"0.00","currency":"USD"}}],
+"tenders":[{"kind":"Cash","amount":{"amount":"5.00","currency":"USD"}}]}`. `unit_price`, `tax` and tender
+`amount` are exact `Money` (A32); the server still accepts bare whole units for one release. Tender kinds (`tender.rs:20`): Cash, Card, GiftCard, StoreCredit.
 Response (`lib.rs:69`): `{txn_id, subtotal, tax, discount, total, status, applied_tenders[], pricing_applied}`
 with money as `Money` objects. Status values are the transaction states below.
 
@@ -47,8 +47,7 @@ with money as `Money` objects. Status values are the transaction states below.
 - Transaction status (`txn.rs:79`): Cart, Tendering, Authorized, Captured, Voided, Refunded, Returned.
   The engine drives `Cart => Tendering => Authorized => Captured => Returned`. The full transition
   list is in `txn.rs`; TO CONFIRM it when A32 is specified.
-- Money: the app cannot send cents until A32 changes the amounts to decimal strings or `Money`
-  objects. Until then the module sends whole units and shows a banner "whole-unit prices only".
+- Money: the register sends `Money` objects and accepts cents (A32, done in the app on 2026-12-11).
 
 ## 5. Screens
 | Path | Screen | Access |
