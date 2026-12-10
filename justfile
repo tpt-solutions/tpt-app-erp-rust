@@ -18,11 +18,11 @@ fmt:
 
 # Clippy with warnings as errors.
 lint:
-    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
 
 # Host tests for every crate, including the design-docs check.
 test:
-    cargo test --workspace --all-targets
+    cargo test --workspace --all-targets --all-features
 
 # Only the design-docs check (tests/docs.rs).
 docs:

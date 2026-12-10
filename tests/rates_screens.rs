@@ -1,6 +1,7 @@
 //! Rate card screens (K15) against a fake erp-server. The real route table and the real session
 //! guard are used; only the network is replaced. The rates module is mounted on its own, so these
 //! tests do not depend on which modules this build ships.
+#![cfg(feature = "rates")]
 
 use std::cell::RefCell;
 use std::collections::HashMap;

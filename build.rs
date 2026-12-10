@@ -36,8 +36,9 @@ fn default_name() -> String {
     DEFAULT_NAME.to_string()
 }
 
+/// With no `enabled_modules` key, a build ships only the GL module (the default build).
 fn default_modules() -> Vec<String> {
-    KNOWN_MODULES.iter().map(|m| m.to_string()).collect()
+    vec!["gl".to_string()]
 }
 
 fn main() {
@@ -110,6 +111,14 @@ fn validate(config: &Config) {
         }
         if seen.contains(&module) {
             panic!("{CONFIG_FILE}: module `{module}` is listed twice");
+        }
+        // gl is always compiled in. Every other module needs its cargo feature (Cargo.toml).
+        if module != "gl"
+            && env::var_os(format!("CARGO_FEATURE_{}", module.to_uppercase())).is_none()
+        {
+            panic!(
+                "{CONFIG_FILE}: module `{module}` is listed in `enabled_modules` but the `{module}` feature is off; build with --features {module}"
+            );
         }
         seen.push(module);
     }

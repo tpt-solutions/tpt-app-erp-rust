@@ -56,9 +56,18 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 tpt-app-erp-core.workspace = true
 tpt-app-erp-gl.workspace = true
-tpt-app-erp-widgets.workspace = true
-tpt-app-erp-wms.workspace = true
+tpt-app-erp-widgets = { workspace = true, optional = true }
+tpt-app-erp-wms = { workspace = true, optional = true }
 tpt-appfront = { workspace = true, features = ["dom"] }
+
+# Optional domain modules (see [features]). A module's crate is compiled only when its feature is on.
+[features]
+# gl is always compiled in. A build ships a module by listing it in tpt-app-erp.toml and building
+# with its feature, for example `trunk build --features rates,wms` (or TRUNK_BUILD_FEATURES).
+# build.rs refuses a listed module whose feature is off.
+default = []
+rates = ["dep:tpt-app-erp-widgets"]
+wms = ["dep:tpt-app-erp-wms"]
 
 # Reads tpt-app-erp.toml at build time. Host-only: not in the wasm bundle.
 [build-dependencies]

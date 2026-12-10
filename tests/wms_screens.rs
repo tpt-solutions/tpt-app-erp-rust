@@ -1,6 +1,7 @@
 //! Warehouse screens (wms, wave 3) against a fake erp-server. The real route table and the real
 //! session guard are used; only the network is replaced. The module is mounted on its own, so
 //! these tests do not depend on which modules this build ships.
+#![cfg(feature = "wms")]
 
 use std::cell::RefCell;
 use std::collections::HashMap;
