@@ -1,11 +1,17 @@
 //! The field service module (fsm, wave 5): customers, sites, equipment, jobs, time, parts and
-//! sign-off.
+//! sign-off, plus the day board.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the job states, the technician's double-booking
-//! check and the invoice posting. The day board by technician and the handheld my-jobs list are
-//! bespoke layouts and are not built here.
+//! check and the invoice posting. The generic screens cover the records; the day board by technician
+//! is in [`schedule`]. The handheld my-jobs list is a bespoke layout and is not built here.
+//!
+//! Field names and job states follow the server's request bodies (`examples/fsm/src/routes.rs`).
+//! Timestamps are sent as `YYYY-MM-DDTHH:MM:SS`, which is what the server parses.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+pub mod schedule;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule};
 
 /// Dispatchers write customers, sites, equipment and jobs.
 const DISPATCHER: &[&str] = &["dispatcher", "admin"];
@@ -14,8 +20,17 @@ const TECHNICIAN: &[&str] = &["technician", "dispatcher", "admin"];
 /// The office invoices completed jobs.
 const OFFICE: &[&str] = &["office", "admin"];
 
-/// The job states (fsm.md section 4).
-const JOB_STATES: &[&str] = &["Scheduled", "EnRoute", "OnSite", "Completed", "Cancelled"];
+/// The job states, as the server's `JobStatus` names them (fsm.md section 4).
+const JOB_STATES: &[&str] = &[
+    "Booked",
+    "Assigned",
+    "EnRoute",
+    "OnSite",
+    "Completed",
+    "Incomplete",
+    "Invoiced",
+    "Cancelled",
+];
 
 const CUSTOMERS: Resource = Resource {
     routes: routes!("/fsm/customers"),
@@ -25,14 +40,8 @@ const CUSTOMERS: Resource = Resource {
     list_key: "customers",
     read: &[],
     write: DISPATCHER,
-    columns: &[
-        Field::new("name", "Name", Kind::Text),
-        Field::new("phone", "Phone", Kind::Text),
-    ],
-    fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
-        Field::new("phone", "Phone", Kind::Text),
-    ],
+    columns: &[Field::new("name", "Name", Kind::Text)],
+    fields: &[Field::new("name", "Name", Kind::Text).required()],
     create: true,
     actions: &[],
 };
@@ -46,13 +55,11 @@ const SITES: Resource = Resource {
     read: &[],
     write: DISPATCHER,
     columns: &[
-        Field::new("name", "Name", Kind::Text),
         Field::new("customer", "Customer", Kind::Text),
         Field::new("address", "Address", Kind::Text),
     ],
     fields: &[
         Field::new("customer", "Customer id", Kind::Text).required(),
-        Field::new("name", "Name", Kind::Text).required(),
         Field::new("address", "Address", Kind::Text),
     ],
     create: true,
@@ -68,13 +75,13 @@ const EQUIPMENT: Resource = Resource {
     read: &[],
     write: DISPATCHER,
     columns: &[
-        Field::new("name", "Name", Kind::Text),
+        Field::new("description", "Description", Kind::Text),
         Field::new("site", "Site", Kind::Text),
         Field::new("serial", "Serial", Kind::Text),
     ],
     fields: &[
         Field::new("site", "Site id", Kind::Text).required(),
-        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("description", "Description", Kind::Text).required(),
         Field::new("serial", "Serial", Kind::Text),
     ],
     create: true,
@@ -90,15 +97,26 @@ const JOBS: Resource = Resource {
     read: &[],
     write: DISPATCHER,
     columns: &[
-        Field::new("number", "Number", Kind::Text),
+        Field::new("description", "Description", Kind::Text),
         Field::new("site", "Site", Kind::Text),
+        Field::new("window_start", "Window start", Kind::Text),
         Field::new("technician", "Technician", Kind::Text),
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
+        Field::new("customer", "Customer id", Kind::Text).required(),
         Field::new("site", "Site id", Kind::Text).required(),
+        Field::new("equipment", "Equipment id", Kind::Text),
         Field::new("description", "Description", Kind::Text).required(),
-        Field::new("scheduled", "Scheduled (YYYY-MM-DD HH:MM)", Kind::Text),
+        Field::new(
+            "window_start",
+            "Window start (YYYY-MM-DDTHH:MM:SS)",
+            Kind::Text,
+        )
+        .required(),
+        Field::new("window_end", "Window end (YYYY-MM-DDTHH:MM:SS)", Kind::Text).required(),
+        Field::new("labour_rate", "Labour rate", Kind::Money),
+        Field::new("signoff_required", "Sign-off required", Kind::Check),
     ],
     create: true,
     actions: &[
@@ -106,7 +124,7 @@ const JOBS: Resource = Resource {
             "Assign technician",
             "assign",
             DISPATCHER,
-            &[Field::new("technician", "Technician id", Kind::Text).required()],
+            &[Field::new("technician", "Technician", Kind::Text).required()],
         ),
         Action::with_fields(
             "Move to state",
@@ -115,12 +133,12 @@ const JOBS: Resource = Resource {
             &[Field::new("to", "New state", Kind::Choice(JOB_STATES)).required()],
         ),
         Action::with_fields(
-            "Log time",
+            "Log time on site",
             "time",
             TECHNICIAN,
             &[
-                Field::new("hours", "Hours", Kind::Decimal).required(),
-                Field::new("note", "Note", Kind::Text),
+                Field::new("start", "Start (YYYY-MM-DDTHH:MM:SS)", Kind::Text).required(),
+                Field::new("end", "End (YYYY-MM-DDTHH:MM:SS)", Kind::Text).required(),
             ],
         ),
         Action::with_fields(
@@ -128,8 +146,10 @@ const JOBS: Resource = Resource {
             "parts",
             TECHNICIAN,
             &[
-                Field::new("item", "Part (item id)", Kind::Text).required(),
-                Field::new("qty", "Quantity", Kind::Decimal).required(),
+                Field::new("sku", "Part SKU", Kind::Text).required(),
+                Field::new("quantity", "Quantity", Kind::Decimal).required(),
+                Field::new("unit_price", "Charge per unit", Kind::Money).required(),
+                Field::new("unit_cost", "Cost per unit", Kind::Money),
             ],
         ),
         Action::with_fields(
@@ -145,7 +165,13 @@ const JOBS: Resource = Resource {
 /// The module's resources, in nav order.
 pub const RESOURCES: &[Resource] = &[CUSTOMERS, SITES, EQUIPMENT, JOBS];
 
-/// The field service module. Its id is `fsm`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("fsm", RESOURCES)
+/// The field service module. Its id is `fsm`: the generic screens plus the day board.
+pub fn module() -> Composite {
+    Composite::new(
+        "fsm",
+        vec![
+            Box::new(ResourceModule::new("fsm", RESOURCES)) as Box<dyn Module>,
+            Box::new(schedule::ScheduleModule),
+        ],
+    )
 }

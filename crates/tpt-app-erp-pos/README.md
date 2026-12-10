@@ -11,13 +11,19 @@ value and every rule; the screens repeat only the field checks that need no serv
 
 ## What is built
 
-The collections and actions the design doc lists for the server contract, as generic screens.
-Bespoke screens the doc describes (for example a register, a map, a board or a timeline) are not
-built here; see the gaps below.
+- The return, exchange and drawer forms the design doc lists, as generic screens.
+- The register at `/pos/sale` (`src/register.rs`). Lines (item id, name, quantity, unit price, tax)
+  and tenders (Cash, Card, GiftCard, StoreCredit) are sent to `POST /pos/sale` as whole units. The
+  receipt shows the server's total, subtotal, tax, discount and applied tenders. The screen shows an
+  estimate before ringing, but the estimate is a hint: promotions can lower the total below it.
 
 ## Gaps
 
-- Bespoke screens from the design doc are not built.
-- Field lists follow the design doc's entity sections. Fields the server adds later need a line in
-  `src/lib.rs`. Money fields are sent as bare decimal strings; confirm each against the server
-  contract test before relying on them.
+- Cents are refused on the register, as the server's whole-unit contract requires (F9) until A32's
+  decimal change.
+- A failed sale shows core's fixed server-error text (a 500 carries no detail to the client).
+- A timeout after ringing can leave a sale posted. The design doc asks for a check on today's sales
+  first (`GET /pos/sales`, A32), which is not built.
+- The receipt view, the sales list, the loyalty lookup and the map and timeline screens are not built.
+- Field lists for the return, exchange and drawer forms follow the design doc. Only the register was
+  checked against the server's request body; the other forms are unverified beyond route presence.

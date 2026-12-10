@@ -366,3 +366,29 @@ impl Module for Composite {
         Update::Ignored
     }
 }
+
+/// Send one request as the signed-in session, for bespoke screens the generic resource screens
+/// cannot express. `done` gets the body text, or the failure, when the answer arrives. A failure is
+/// also recorded in diagnostics.
+pub fn call_server(
+    state: &AppState,
+    method: tpt_app_erp_core::api::Method,
+    path: String,
+    body: Option<String>,
+    done: impl FnOnce(Result<String, tpt_app_erp_core::api::ApiError>) + 'static,
+) {
+    let api = tpt_app_erp_core::api::ApiClient::new(
+        tpt_app_erp_core::config::API_BASE,
+        state.transport.clone(),
+    );
+    let session = state.session.clone();
+    let diagnostics = state.diagnostics.clone();
+    let now = tpt_app_erp_core::app::now_unix();
+    tpt_app_erp_core::api::spawn(async move {
+        let result = api.call_session(&session, now, method, &path, body).await;
+        if let Err(error) = &result {
+            tpt_app_erp_core::api::diagnostics::record_failure(&diagnostics, now, error);
+        }
+        done(result);
+    });
+}

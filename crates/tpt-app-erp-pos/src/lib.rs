@@ -1,13 +1,16 @@
 //! The point-of-sale module (pos, wave 1): returns, exchanges and drawer reconciliation.
 //!
 //! Built on [`tpt_app_erp_resource`]. These are form-only resources: the server has no list of
-//! sales to browse, so each resource is a create form. The register (ring a sale, tender it) is a
-//! touch-first screen the generic module does not cover; it is not built here.
+//! sales to browse, so each resource is a create form. The register (ring a sale, tender it) is in
+//! [`register`]: a bespoke screen the generic module does not cover.
 //!
 //! Money on the register is whole units until A32's decimal change; these forms follow the
 //! design doc (docs/domains/pos.md section 4) and are confirmed by the contract test.
 
-use tpt_app_erp_resource::{routes, Field, Kind, Resource, ResourceModule};
+pub mod register;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Composite, Field, Kind, Resource, ResourceModule};
 
 /// Shift leads and admins make returns, exchanges and drawer reconciliations (pos.md section 2).
 const LEAD: &[&str] = &["shift_lead", "admin"];
@@ -71,6 +74,12 @@ const DRAWER: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[RETURNS, EXCHANGES, DRAWER];
 
 /// The point-of-sale module. Its id is `pos`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("pos", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "pos",
+        vec![
+            Box::new(ResourceModule::new("pos", RESOURCES)) as Box<dyn Module>,
+            Box::new(register::RegisterModule),
+        ],
+    )
 }

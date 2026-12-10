@@ -11,13 +11,18 @@ value and every rule; the screens repeat only the field checks that need no serv
 
 ## What is built
 
-The collections and actions the design doc lists for the server contract, as generic screens.
-Bespoke screens the doc describes (for example a register, a map, a board or a timeline) are not
-built here; see the gaps below.
+- The customer, site, equipment and job records as generic screens. Their fields and job states
+  follow the server's request bodies (`examples/fsm/src/routes.rs`), and the job actions (assign,
+  transition, time, parts, sign-off, invoice) use the server's field names.
+- The day board at `/fsm/schedule` (`src/schedule.rs`). It loads one day's jobs by technician and
+  the unassigned jobs, and a dispatcher assigns an unassigned job to a technician id. The server
+  refuses a double booking with 409, and its message is shown as sent.
 
 ## Gaps
 
-- Bespoke screens from the design doc are not built.
+- Timestamps are typed as `YYYY-MM-DDTHH:MM:SS`. A date-and-time input would be friendlier.
+- The day board cannot yet pick a technician from a list; the technician is typed as an id.
+- The handheld my-jobs list (`/fsm/my-jobs`) and the invoicing queue are not built.
 - Field lists follow the design doc's entity sections. Fields the server adds later need a line in
   `src/lib.rs`. Money fields are sent as bare decimal strings; confirm each against the server
   contract test before relying on them.
