@@ -89,3 +89,8 @@ Machine: Windows 11. Server: `erp-server.exe` built in the sibling tpt-erp-rust 
 Finding: a fractional receipt quantity is refused with 400 by `/wms/receipts`, where the GL journal
 answers 422 for a wrong field type. The check accepts either. The two routes should use one
 convention (tpt-erp-rust).
+
+## 2026-12-10, contract test after the wms pick route
+
+Same setup as the entry above. Run: 55 checks pass against the local erp-server, including the
+bin pick (picker 200 with consumed lots, viewer 403, shortage 409, stale version 412).
