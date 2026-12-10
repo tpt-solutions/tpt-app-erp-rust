@@ -111,3 +111,15 @@ Same setup as the earlier entries. Run: 64 checks pass against the local erp-ser
 creating a pallet from stock, reading it, moving it (viewer 403, receiver 200) and an unknown
 pallet with a well-formed id (404). An LPN that is not a well-formed id gets 400, so the check uses
 a fresh UUID for the 404 case.
+
+## 2026-12-11, cycle counts (wms)
+
+Same setup as the earlier contract entries (local debug `erp-server.exe`, port 3000, a throwaway
+`TPT_JWT_SECRET`; the server was stopped afterwards). Run: all contract checks pass, including the new
+count checks: start as viewer 403 and as supervisor 201; reconcile as viewer 403;
+a line not on the count 422; reconcile as supervisor 200 with expected, counted, delta and reason;
+a second reconcile 404. The reason codes `Found`, `Damage` and `Manual` match the server's
+`Reason` enum, which has no serde rename.
+
+Host tests: 6 new count tests in `tests/wms_screens.rs` (24 in that file, all pass). Clippy with
+`-D warnings` passes with and without `--all-features`; all workspace tests pass in both modes.

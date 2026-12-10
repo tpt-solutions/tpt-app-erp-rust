@@ -2,8 +2,8 @@
 
 Crate: tpt-app-erp-wms      Wave: 3      Server: engine only (no HTTP routes)
 Asks: A7                    Status: design accepted by the owner 2026-12-10; server routes live (tpt-erp-rust 7c5924f);
-app crate `tpt-app-erp-wms` built with stock by bin and receiving (not enabled in the default build).
-Pick, pallets, counts and waves are not built.
+app crate `tpt-app-erp-wms` built with stock by bin, receiving, bin pick, pallet detail and move, and cycle counts (not enabled in the default build).
+Waves and the handheld pick list in route order are not built.
 
 ## 1. Purpose and personas
 Run a warehouse at bin level: receive into lots, put away on pallets, pick efficiently, count, and

@@ -224,7 +224,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [ ] ask filed in tpt-erp-rust
   - [ ] server routes live
   - [x] module crate `tpt-app-erp-wms` scaffolded (stock by bin, receiving; not enabled in the default build)
-  - [ ] screens built, states covered, accessibility check passes (stock, receive, a bin pick, and pallet detail and move are built and host-tested; counts and waves are not built, and the handheld pick list in route order is not built)
+  - [ ] screens built, states covered, accessibility check passes (stock, receive, a bin pick, pallet detail and move, and cycle counts are built and host-tested; waves are not built, and the handheld pick list in route order is not built)
   - [x] contract test passes against a real erp-server (`scripts/contract-test.py` wms checks, 49 checks pass against the sibling erp-server, 2026-12-10, docs/manual-checks.md)
 - [x] **mes**: Manufacturing (server: routes live; asks: A7)
   - [x] design doc ([mes.md](docs/domains/mes.md))
