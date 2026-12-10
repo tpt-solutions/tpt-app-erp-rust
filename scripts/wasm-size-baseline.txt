@@ -1,8 +1,7 @@
 # Gzipped size in bytes of the release wasm bundle (gzip -9 -n).
 # Updated with: scripts/wasm-size.sh --update. Update only in a reviewed change.
-219376
-# Raised from 136584 on 2026-12-10 after review. The increase is the K11 to K15 work now reachable
-# from the app: the tpt-app-erp-widgets crate (weight entry, rate cards, the K13 table, the K14
-# chart, the rate-card editor) and RatesModule wired into src/app.rs. The release profile is
-# already opt-level "z" with LTO, so no build setting was left to recover size. Measured against
-# the committed Cargo.lock. The gate is still 10% above this new baseline.
+161691
+# Lowered on 2026-12-10 after review: rates and wms are optional cargo features now (Cargo.toml), so
+# the default build ships gl only and is 161,691 bytes. The previous baseline (219,376) counted the
+# widgets crate and the wms module, which the default build no longer links. A build that enables a
+# feature is measured against this baseline too, so it needs its own review when it grows.
