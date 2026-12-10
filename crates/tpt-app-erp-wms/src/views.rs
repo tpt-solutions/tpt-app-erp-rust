@@ -6,8 +6,8 @@ use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
     check_count, check_pick, check_receipt, check_wave, Adjustment, CountPost, CountReason,
-    CountStart, MoveState, Pallet, Pick, PickField, PickState, PostState, Receipt, ReceiptField,
-    Slot, WaveState, WmsState,
+    CountStart, MoveState, Pallet, Pick, PickField, PickListState, PickState, PostState, Receipt,
+    ReceiptField, Slot, WaveState, WmsState,
 };
 use crate::{msg, LookupField, WmsMsg};
 use tpt_app_erp_core::api::ApiError;
@@ -462,6 +462,10 @@ pub fn wave(wms: &WmsState) -> UITree<Msg> {
                 c.text("Planning the wave…".to_string());
             }
             WaveState::Planned(plan) => {
+                c.with(ui::live_text(&format!(
+                    "Wave {} is planned. Give the pickers this wave id: {}.",
+                    plan.id, plan.id
+                )));
                 let name = match plan.best.as_str() {
                     "naive" => "naive order",
                     "nearest_neighbor" => "nearest neighbour",
@@ -498,6 +502,44 @@ pub fn wave(wms: &WmsState) -> UITree<Msg> {
                 }
             }
             WaveState::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+        }
+    })
+}
+
+/// The pick list in route order: one bin per line, for a handheld. A picker enters the wave id
+/// (typed or scanned), and the list shows the bins in the order to walk them.
+pub fn pick_list(wms: &WmsState) -> UITree<Msg> {
+    let wave = wms.pick_list_wave.get();
+    let state = wms.pick_list.get();
+    let loading = matches!(state, PickListState::Loading);
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Pick list".to_string());
+        c.input(wave.clone())
+            .aria("label", "Wave id")
+            .on_input(|v| msg(WmsMsg::PickListWave(v)));
+        let submit = c
+            .button("Load pick list")
+            .on_click(msg(WmsMsg::LoadPickList));
+        if wave.trim().is_empty() || loading {
+            submit.attr("disabled", "disabled");
+        }
+        match state {
+            PickListState::Idle => {}
+            PickListState::Loading => {
+                c.text("Loading the pick list…".to_string());
+            }
+            PickListState::Loaded(pick) => {
+                c.heading(3, format!("Wave {}: walk the bins in this order", pick.id));
+                if pick.route.is_empty() {
+                    c.text("This wave has no bins.".to_string());
+                }
+                for (index, bin) in pick.route.iter().enumerate() {
+                    c.text(format!("{}. Bin {}", index + 1, bin));
+                }
+            }
+            PickListState::Failed(error) => {
                 c.with(ui::alert(&error.user_message()));
             }
         }

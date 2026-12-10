@@ -264,9 +264,26 @@ pub struct WaveDistances {
 /// bins in the order to walk them.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct WavePlan {
+    pub id: String,
     pub best: String,
     pub distances: WaveDistances,
     pub route: Vec<String>,
+}
+
+/// The pick list of a wave, in route order, as the server kept it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PickRoute {
+    pub id: String,
+    pub route: Vec<String>,
+}
+
+/// Where loading a pick list stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PickListState {
+    Idle,
+    Loading,
+    Loaded(PickRoute),
+    Failed(ApiError),
 }
 
 /// Where planning a wave stands.
@@ -302,6 +319,9 @@ pub struct WmsState {
     /// The wave's bins, as typed: one per entry, `bin-id x y`, entries separated by semicolons.
     pub wave_bins: Signal<String>,
     pub wave: Signal<WaveState>,
+    /// The wave id typed on the pick list screen.
+    pub pick_list_wave: Signal<String>,
+    pub pick_list: Signal<PickListState>,
 }
 
 impl Default for WmsState {
@@ -326,6 +346,8 @@ impl Default for WmsState {
             count_post: Signal::new(CountPost::Idle),
             wave_bins: Signal::new(String::new()),
             wave: Signal::new(WaveState::Idle),
+            pick_list_wave: Signal::new(String::new()),
+            pick_list: Signal::new(PickListState::Idle),
         }
     }
 }
@@ -351,6 +373,8 @@ impl WmsState {
             self.count_post.set(CountPost::Idle);
             self.wave_bins.set(String::new());
             self.wave.set(WaveState::Idle);
+            self.pick_list_wave.set(String::new());
+            self.pick_list.set(PickListState::Idle);
         }
     }
 
@@ -723,6 +747,32 @@ pub fn check_wave(text: &str) -> Result<Vec<WaveStop>, Vec<String>> {
     } else {
         Err(problems)
     }
+}
+
+/// Load a wave's pick list (`GET /wms/waves/{id}`). Does nothing without a wave id.
+pub fn load_pick_list(state: &AppState, wms: &Rc<WmsState>) {
+    let wave = wms.pick_list_wave.get().trim().to_string();
+    if wave.is_empty() {
+        wms.pick_list
+            .set(PickListState::Failed(ApiError::BadRequest(
+                "Enter the wave id.".into(),
+            )));
+        return;
+    }
+    wms.pick_list.set(PickListState::Loading);
+    let slot = wms.pick_list.clone();
+    request(
+        state,
+        Method::Get,
+        format!("/wms/waves/{}", percent_encode(&wave)),
+        None,
+        move |result| {
+            slot.set(match result.and_then(|text| decode::<PickRoute>(&text)) {
+                Ok(route) => PickListState::Loaded(route),
+                Err(error) => PickListState::Failed(error),
+            });
+        },
+    );
 }
 
 /// Plan a wave over the bins typed in the form (`POST /wms/waves`). Does nothing while a plan is in

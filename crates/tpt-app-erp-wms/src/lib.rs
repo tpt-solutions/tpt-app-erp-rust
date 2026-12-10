@@ -2,7 +2,7 @@
 //!
 //! The screens read the loaded state in [`state`] and send their changes as [`WmsMsg`] values,
 //! which [`Module::update`] applies. The data comes from the server's `/wms` routes through the
-//! core's session-aware client. The handheld pick list in route order is not built yet
+//! core's session-aware client. The pick list in route order reads the route a wave was planned with
 //! (docs/domains/wms.md, section 5).
 
 use std::any::Any;
@@ -55,6 +55,8 @@ pub enum WmsMsg {
     PostCount,
     WaveBins(String),
     PlanWave,
+    PickListWave(String),
+    LoadPickList,
 }
 
 /// Wrap a warehouse message for the shell.
@@ -87,6 +89,7 @@ impl Module for WmsModule {
             NavLink::new("Pick from a bin", "/wms/pick", Access::Roles(PICK_ROLES)),
             NavLink::new("Cycle counts", "/wms/counts", Access::Roles(COUNT_ROLES)),
             NavLink::new("Plan a wave", "/wms/waves", Access::Roles(PLAN_ROLES)),
+            NavLink::new("Pick list", "/wms/pick-list", Access::Roles(PICK_ROLES)),
         ]
     }
 
@@ -97,6 +100,7 @@ impl Module for WmsModule {
         let pallet_state = state.clone();
         let count_state = state.clone();
         let wave_state = state.clone();
+        let pick_list_state = state.clone();
         vec![
             Screen::new(
                 "/wms/stock",
@@ -134,6 +138,11 @@ impl Module for WmsModule {
                 "/wms/waves",
                 Access::Roles(PLAN_ROLES),
                 move |_: &Params| views::wave(&wms_state(&wave_state)),
+            ),
+            Screen::new(
+                "/wms/pick-list",
+                Access::Roles(PICK_ROLES),
+                move |_: &Params| views::pick_list(&wms_state(&pick_list_state)),
             ),
         ]
     }
@@ -191,6 +200,8 @@ impl Module for WmsModule {
             WmsMsg::PostCount => state::post_count(state, &wms),
             WmsMsg::WaveBins(value) => wms.wave_bins.set(value),
             WmsMsg::PlanWave => state::post_wave(state, &wms),
+            WmsMsg::PickListWave(value) => wms.pick_list_wave.set(value),
+            WmsMsg::LoadPickList => state::load_pick_list(state, &wms),
         }
         Update::Stay
     }
@@ -214,6 +225,11 @@ pub fn pick_screen(state: &AppState) -> UITree<Msg> {
 /// The wave planner body, for callers that build a view without the route table.
 pub fn wave_screen(state: &AppState) -> UITree<Msg> {
     views::wave(&wms_state(state))
+}
+
+/// The pick list screen body, for callers that build a view without the route table.
+pub fn pick_list_screen(state: &AppState) -> UITree<Msg> {
+    views::pick_list(&wms_state(state))
 }
 
 /// The cycle count screen body, for callers that build a view without the route table.

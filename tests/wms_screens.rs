@@ -573,7 +573,7 @@ fn a_receiver_and_a_viewer_cannot_reach_the_count_screen() {
 }
 
 const WAVE: &str = "POST /api/wms/waves";
-const WAVE_BODY: &str = r#"{"best":"s_shape",
+const WAVE_BODY: &str = r#"{"id":"WAVE-1","best":"s_shape",
 "distances":{"naive":30.0,"nearest_neighbor":22.0,"batch":25.0,"s_shape":20.0},
 "route":["7d6e0a2a-0000-4000-8000-000000000002","7d6e0a2a-0000-4000-8000-000000000001"]}"#;
 
@@ -623,4 +623,64 @@ fn a_picker_cannot_reach_the_wave_planner() {
     let state = signed_in(&server, PICKER);
     let text = all_text(&render(&state, "/wms/waves"));
     assert!(!text.contains("Plan wave"), "{text}");
+}
+
+const PICK_LIST: &str = "GET /api/wms/waves/WAVE-1";
+
+#[test]
+fn a_picker_loads_the_pick_list_in_route_order() {
+    let server = FakeServer::new();
+    server.answer(
+        PICK_LIST,
+        200,
+        r#"{"id":"WAVE-1","route":["7d6e0a2a-0000-4000-8000-000000000002","7d6e0a2a-0000-4000-8000-000000000001"]}"#,
+    );
+    let state = signed_in(&server, PICKER);
+    render(&state, "/wms/pick-list");
+    wms(&state, WmsMsg::PickListWave("WAVE-1".into()));
+    wms(&state, WmsMsg::LoadPickList);
+
+    assert_eq!(server.requests(PICK_LIST).len(), 1);
+    let text = all_text(&render(&state, "/wms/pick-list"));
+    let first = text
+        .find("1. Bin 7d6e0a2a-0000-4000-8000-000000000002")
+        .expect("first bin");
+    let second = text
+        .find("2. Bin 7d6e0a2a-0000-4000-8000-000000000001")
+        .expect("second bin");
+    assert!(first < second, "the bins are listed in route order: {text}");
+    assert_accessible(&render(&state, "/wms/pick-list"));
+}
+
+#[test]
+fn a_pick_list_without_a_wave_id_is_never_requested() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, PICKER);
+    render(&state, "/wms/pick-list");
+    wms(&state, WmsMsg::LoadPickList);
+    assert!(server.requests("GET /api/wms/waves/").is_empty());
+    assert!(server
+        .seen
+        .borrow()
+        .iter()
+        .all(|s| !s.line.starts_with("GET /api/wms/waves")));
+}
+
+#[test]
+fn an_unknown_wave_shows_no_bins() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, PICKER);
+    render(&state, "/wms/pick-list");
+    wms(&state, WmsMsg::PickListWave("WAVE-1".into()));
+    wms(&state, WmsMsg::LoadPickList);
+    let text = all_text(&render(&state, "/wms/pick-list"));
+    assert!(!text.contains("1. Bin"), "{text}");
+}
+
+#[test]
+fn a_viewer_cannot_reach_the_pick_list() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, VIEWER);
+    let text = all_text(&render(&state, "/wms/pick-list"));
+    assert!(!text.contains("Load pick list"), "{text}");
 }
