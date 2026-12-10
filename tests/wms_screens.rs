@@ -33,6 +33,7 @@ impl FakeServer {
     fn new() -> Rc<Self> {
         let server = Rc::new(Self::default());
         server.answer(STOCK, 200, STOCK_BODY);
+        server.answer(PALLET, 200, PALLET_BODY);
         server
     }
 
@@ -75,6 +76,10 @@ const ITEM: &str = "7d6e0a2a-0000-4000-8000-000000000002";
 const STOCK: &str = "GET /api/wms/stock?item=7d6e0a2a-0000-4000-8000-000000000002&bin=7d6e0a2a-0000-4000-8000-000000000001";
 const RECEIPTS: &str = "POST /api/wms/receipts";
 const PICKS: &str = "POST /api/wms/picks";
+const PALLET: &str = "GET /api/wms/pallets/PAL-1";
+const MOVE: &str = "POST /api/wms/pallets/PAL-1/move";
+const PALLET_BODY: &str = r#"{"id":"PAL-1","location":"BIN-1",
+"lines":[{"sku":"ITEM-9","lot":"LOT-1","qty":4}]}"#;
 const PICKER: &str = r#"{"sub":"pat","tenant":"acme","roles":["picker"]}"#;
 
 /// Stock at the bin: 12 on hand in one lot, expiring in 2027, with one serial.
@@ -364,4 +369,90 @@ fn a_receiver_cannot_reach_the_pick_screen() {
     let state = signed_in(&server, RECEIVER);
     let text = all_text(&render(&state, "/wms/pick"));
     assert!(!text.contains("Pick stock"), "{text}");
+}
+
+#[test]
+fn a_pallet_shows_its_bin_and_its_lines() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/pallets/PAL-1");
+    let text = all_text(&render(&state, "/wms/pallets/PAL-1"));
+    assert!(text.contains("Pallet PAL-1"), "{text}");
+    assert!(text.contains("At bin: BIN-1"), "{text}");
+    assert!(text.contains("ITEM-9 LOT-1 4"), "{text}");
+    assert_accessible(&render(&state, "/wms/pallets/PAL-1"));
+}
+
+#[test]
+fn a_move_is_sent_and_then_the_pallet_is_read_again() {
+    let server = FakeServer::new();
+    server.answer(MOVE, 200, r#"{"lpn":"PAL-1","bin":"BIN-2"}"#);
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/pallets/PAL-1");
+    wms(&state, WmsMsg::MoveBin("BIN-2".into()));
+    wms(&state, WmsMsg::MovePallet("PAL-1".into()));
+
+    let sent = server.requests(MOVE);
+    assert_eq!(sent.len(), 1);
+    let body: serde_json::Value =
+        serde_json::from_str(sent[0].body.as_deref().unwrap_or("")).unwrap();
+    assert_eq!(body["bin"], "BIN-2");
+    assert_eq!(
+        server.requests(PALLET).len(),
+        2,
+        "the pallet is read again after the move"
+    );
+    let text = all_text(&render(&state, "/wms/pallets/PAL-1"));
+    assert!(text.contains("Moved pallet PAL-1 to bin BIN-2."), "{text}");
+}
+
+#[test]
+fn a_move_with_no_bin_is_never_sent() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/pallets/PAL-1");
+    wms(&state, WmsMsg::MovePallet("PAL-1".into()));
+
+    assert!(
+        server.requests(MOVE).is_empty(),
+        "a move with no bin must not be sent"
+    );
+    let text = all_text(&render(&state, "/wms/pallets/PAL-1"));
+    assert!(
+        text.contains("Enter the bin to move the pallet to."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_viewer_sees_the_pallet_but_not_the_move_form() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, VIEWER);
+    render(&state, "/wms/pallets/PAL-1");
+    let text = all_text(&render(&state, "/wms/pallets/PAL-1"));
+    assert!(text.contains("At bin: BIN-1"), "{text}");
+    assert!(!text.contains("Move pallet"), "{text}");
+}
+
+#[test]
+fn a_refused_move_shows_the_servers_reason() {
+    let server = FakeServer::new();
+    server.answer(MOVE, 409, r#"{"error":"bin BIN-2 is full"}"#);
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/pallets/PAL-1");
+    wms(&state, WmsMsg::MoveBin("BIN-2".into()));
+    wms(&state, WmsMsg::MovePallet("PAL-1".into()));
+
+    let text = all_text(&render(&state, "/wms/pallets/PAL-1"));
+    assert!(text.contains("bin BIN-2 is full"), "{text}");
+    assert!(!text.contains("Moved pallet"), "{text}");
+}
+
+#[test]
+fn an_unknown_pallet_says_it_was_not_found() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/pallets/PAL-404");
+    let text = all_text(&render(&state, "/wms/pallets/PAL-404"));
+    assert!(text.contains("That item was not found."), "{text}");
 }

@@ -42,6 +42,8 @@ pub enum WmsMsg {
     PostReceipt,
     Pick(PickField, String),
     PickStock,
+    MoveBin(String),
+    MovePallet(String),
 }
 
 /// Wrap a warehouse message for the shell.
@@ -79,6 +81,7 @@ impl Module for WmsModule {
         let stock_state = state.clone();
         let receive_state = state.clone();
         let pick_state = state.clone();
+        let pallet_state = state.clone();
         vec![
             Screen::new(
                 "/wms/stock",
@@ -89,6 +92,20 @@ impl Module for WmsModule {
                 "/wms/receive",
                 Access::Roles(RECEIVE_ROLES),
                 move |_: &Params| views::receive(&wms_state(&receive_state)),
+            ),
+            Screen::new(
+                "/wms/pallets/:lpn",
+                Access::SignedIn,
+                move |params: &Params| {
+                    let lpn = params.get("lpn").cloned().unwrap_or_default();
+                    let wms = wms_state(&pallet_state);
+                    let slot = state::pallet_slot_loaded(&pallet_state, &wms, &lpn);
+                    let can_move = pallet_state
+                        .session
+                        .current()
+                        .is_some_and(|session| session.has_any_role(RECEIVE_ROLES));
+                    views::pallet(&wms, &lpn, slot, can_move)
+                },
             ),
             Screen::new("/wms/pick", Access::Roles(PICK_ROLES), move |_: &Params| {
                 views::pick(&wms_state(&pick_state))
@@ -136,6 +153,8 @@ impl Module for WmsModule {
                 wms.pick.set(pick);
             }
             WmsMsg::PickStock => state::post_pick(state, &wms),
+            WmsMsg::MoveBin(value) => wms.move_bin.set(value),
+            WmsMsg::MovePallet(lpn) => state::post_move(state, &wms, &lpn),
         }
         Update::Stay
     }

@@ -5,8 +5,8 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    check_pick, check_receipt, Pick, PickField, PickState, PostState, Receipt, ReceiptField, Slot,
-    WmsState,
+    check_pick, check_receipt, MoveState, Pallet, Pick, PickField, PickState, PostState, Receipt,
+    ReceiptField, Slot, WmsState,
 };
 use crate::{msg, LookupField, WmsMsg};
 
@@ -255,6 +255,67 @@ pub fn pick(wms: &WmsState) -> UITree<Msg> {
                 ));
             }
             PickState::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+        }
+    })
+}
+
+/// One pallet: where it is, what it holds, and (for a receiving role) a move to another bin.
+pub fn pallet(wms: &WmsState, lpn: &str, slot: Slot<Pallet>, can_move: bool) -> UITree<Msg> {
+    let move_state = wms.move_post.get();
+    let bin = wms.move_bin.get();
+    let in_flight = matches!(move_state, MoveState::InFlight);
+    let lpn_owned = lpn.to_string();
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, format!("Pallet {lpn}"));
+        match slot {
+            Slot::Idle | Slot::Loading(_) => {
+                c.text("Loading pallet…".to_string());
+            }
+            Slot::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+            Slot::Ready(pallet) => {
+                c.text(format!("At bin: {}", pallet.location));
+                if pallet.lines.is_empty() {
+                    c.text("This pallet holds no stock.".to_string());
+                } else {
+                    c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                        t.data_grid(
+                            ["Item", "Lot", "Qty"],
+                            pallet.lines.iter().map(|line| {
+                                [line.sku.clone(), line.lot.clone(), line.qty.to_string()]
+                            }),
+                        );
+                    }))
+                    .class("table-scroll");
+                }
+            }
+        }
+        if can_move {
+            c.input(bin.clone())
+                .aria("label", "Move to bin")
+                .on_input(|v| msg(WmsMsg::MoveBin(v)));
+            let submit = c
+                .button("Move pallet")
+                .on_click(msg(WmsMsg::MovePallet(lpn_owned.clone())));
+            if bin.trim().is_empty() || in_flight {
+                submit.attr("disabled", "disabled");
+            }
+        }
+        match move_state {
+            MoveState::Idle => {}
+            MoveState::InFlight => {
+                c.text("Moving the pallet…".to_string());
+            }
+            MoveState::Moved { lpn: moved, bin } if moved == lpn_owned => {
+                c.with(ui::live_text(&format!(
+                    "Moved pallet {moved} to bin {bin}."
+                )));
+            }
+            MoveState::Moved { .. } => {}
+            MoveState::Failed(error) => {
                 c.with(ui::alert(&error.user_message()));
             }
         }

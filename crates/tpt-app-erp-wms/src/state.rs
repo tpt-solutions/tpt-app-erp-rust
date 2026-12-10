@@ -5,6 +5,7 @@
 //! the engine stores them (docs/domains/wms.md section 4).
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use serde::Deserialize;
@@ -144,6 +145,35 @@ pub enum PickState {
     Failed(ApiError),
 }
 
+/// One line on a pallet: a quantity of one item in one lot.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct PalletLine {
+    pub sku: String,
+    pub lot: String,
+    pub qty: u32,
+}
+
+/// The answer to `GET /wms/pallets/{lpn}`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Pallet {
+    pub id: String,
+    pub location: String,
+    pub lines: Vec<PalletLine>,
+}
+
+/// Where the last move of a pallet stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum MoveState {
+    Idle,
+    InFlight,
+    /// The pallet is now at this bin.
+    Moved {
+        lpn: String,
+        bin: String,
+    },
+    Failed(ApiError),
+}
+
 /// The warehouse module's state. Shared through `AppState::module_state`.
 pub struct WmsState {
     scope: RefCell<Option<String>>,
@@ -154,6 +184,10 @@ pub struct WmsState {
     pub post: Signal<PostState>,
     pub pick: Signal<Pick>,
     pub pick_post: Signal<PickState>,
+    pub pallets: Signal<HashMap<String, Slot<Pallet>>>,
+    /// The bin typed into the move form.
+    pub move_bin: Signal<String>,
+    pub move_post: Signal<MoveState>,
 }
 
 impl Default for WmsState {
@@ -167,6 +201,9 @@ impl Default for WmsState {
             post: Signal::new(PostState::Idle),
             pick: Signal::new(Pick::default()),
             pick_post: Signal::new(PickState::Idle),
+            pallets: Signal::new(HashMap::new()),
+            move_bin: Signal::new(String::new()),
+            move_post: Signal::new(MoveState::Idle),
         }
     }
 }
@@ -182,6 +219,9 @@ impl WmsState {
             self.post.set(PostState::Idle);
             self.pick.set(Pick::default());
             self.pick_post.set(PickState::Idle);
+            self.pallets.set(HashMap::new());
+            self.move_bin.set(String::new());
+            self.move_post.set(MoveState::Idle);
         }
     }
 
@@ -426,6 +466,91 @@ pub fn post_pick(state: &AppState, wms: &Rc<WmsState>) {
                 Err(ApiError::VersionChanged) => PickState::VersionChanged,
                 Err(error) => PickState::Failed(error),
             });
+        },
+    );
+}
+
+/// The pallet's slot, starting a load the first time a screen asks for it (as the GL balance does).
+pub fn pallet_slot_loaded(state: &AppState, wms: &Rc<WmsState>, lpn: &str) -> Slot<Pallet> {
+    let current = wms.pallets.with(|map| map.get(lpn).cloned());
+    if current.is_none() {
+        load_pallet(state, wms, lpn);
+    }
+    wms.pallets
+        .with(|map| map.get(lpn).cloned())
+        .unwrap_or(Slot::Idle)
+}
+
+/// Load one pallet (`GET /wms/pallets/{lpn}`).
+pub fn load_pallet(state: &AppState, wms: &Rc<WmsState>, lpn: &str) {
+    let generation = wms.next_generation();
+    set_pallet(wms, lpn, Slot::Loading(generation));
+    let wms_done = wms.clone();
+    let key = lpn.to_string();
+    request(
+        state,
+        Method::Get,
+        format!("/wms/pallets/{}", percent_encode(lpn)),
+        None,
+        move |result| {
+            let result = result.and_then(|text| decode::<Pallet>(&text));
+            let waiting = wms_done
+                .pallets
+                .with(|map| matches!(map.get(&key), Some(Slot::Loading(g)) if *g == generation));
+            if waiting {
+                set_pallet(
+                    &wms_done,
+                    &key,
+                    match result {
+                        Ok(pallet) => Slot::Ready(pallet),
+                        Err(error) => Slot::Failed(error),
+                    },
+                );
+            }
+        },
+    );
+}
+
+fn set_pallet(wms: &WmsState, lpn: &str, slot: Slot<Pallet>) {
+    let mut map = wms.pallets.get();
+    map.insert(lpn.to_string(), slot);
+    wms.pallets.set(map);
+}
+
+/// Move a pallet to the bin in the move form (`POST /wms/pallets/{lpn}/move`). On success the
+/// pallet is reloaded, so the screen shows where it is now.
+pub fn post_move(state: &AppState, wms: &Rc<WmsState>, lpn: &str) {
+    if matches!(wms.move_post.get(), MoveState::InFlight) {
+        return;
+    }
+    let bin = wms.move_bin.get();
+    if bin.trim().is_empty() {
+        wms.move_post.set(MoveState::Failed(ApiError::BadRequest(
+            "Enter the bin to move the pallet to.".into(),
+        )));
+        return;
+    }
+    wms.move_post.set(MoveState::InFlight);
+    let body = serde_json::json!({ "bin": bin.trim() }).to_string();
+    let slot = wms.move_post.clone();
+    let wms_done = wms.clone();
+    let state_done = state.clone();
+    let lpn_owned = lpn.to_string();
+    let bin_owned = bin.trim().to_string();
+    request(
+        state,
+        Method::Post,
+        format!("/wms/pallets/{}/move", percent_encode(lpn)),
+        Some(body),
+        move |result| match result {
+            Ok(_) => {
+                slot.set(MoveState::Moved {
+                    lpn: lpn_owned.clone(),
+                    bin: bin_owned,
+                });
+                load_pallet(&state_done, &wms_done, &lpn_owned);
+            }
+            Err(error) => slot.set(MoveState::Failed(error)),
         },
     );
 }
