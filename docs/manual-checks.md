@@ -76,3 +76,16 @@ What the check showed:
 - No page exceptions or console errors.
 
 Limit: the GL chart has three short columns, so with the production styles it never needs to scroll. The scroll path is verified with the forced style, not with real content. A table with unbreakable content would reach it.
+
+## 2026-12-10, contract test against a local erp-server (wms and rates)
+
+Machine: Windows 11. Server: `erp-server.exe` built in the sibling tpt-erp-rust working tree
+(debug build, port 3000, the same `TPT_JWT_SECRET`). Command: `python scripts/contract-test.py`.
+
+| Result | Detail |
+|--------|--------|
+| 49 checks pass, run twice | includes the GL, rates and wms checks; the second run passes too, because each run uses fresh ids |
+
+Finding: a fractional receipt quantity is refused with 400 by `/wms/receipts`, where the GL journal
+answers 422 for a wrong field type. The check accepts either. The two routes should use one
+convention (tpt-erp-rust).

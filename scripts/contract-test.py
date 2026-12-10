@@ -168,6 +168,70 @@ def check_rates():
     )
 
 
+def check_wms():
+    """Warehouse routes (wms, docs/domains/wms.md section 3), used by the wms module. Viewers read
+    stock; receivers post receipts. Each run uses fresh bin and item ids, so reruns do not collide."""
+    viewer = mint(["viewer"], "contract-viewer")
+    no_role = mint([], "contract-none")
+    receiver = mint(["receiver"], "contract-receiver")
+    bin_id = str(uuid.uuid4())
+    item = str(uuid.uuid4())
+    lot = f"LOT-{uuid.uuid4().hex[:8]}"
+    stock_path = f"/wms/stock?item={item}&bin={bin_id}"
+
+    status, _ = call("GET", stock_path, no_role)
+    check("GET /wms/stock with no wms role is 403", status == 403, f"got {status}")
+
+    status, body = call("GET", stock_path, viewer)
+    check("GET /wms/stock as viewer is 200", status == 200, f"got {status} {body!r}")
+    check(
+        "stock carries bin, item, on_hand, version, lots",
+        has_fields(body, ["bin", "item", "on_hand", "version", "lots"]),
+        f"body {body!r}",
+    )
+
+    status, _ = call("GET", "/wms/stock?item=x&bin=y", viewer)
+    check("GET /wms/stock with ids that are not ids is 422", status == 422, f"got {status}")
+
+    receipt = {"bin": bin_id, "item": item, "lot": lot, "qty": 12, "expiry": "2027-03-01"}
+    status, _ = call("POST", "/wms/receipts", viewer, receipt)
+    check("POST /wms/receipts as viewer is 403", status == 403, f"got {status}")
+
+    status, body = call("POST", "/wms/receipts", receiver, receipt)
+    check("POST /wms/receipts as receiver is 201", status == 201, f"got {status} {body!r}")
+    check(
+        "a receipt answers with lot, qty, on_hand, version",
+        has_fields(body, ["lot", "qty", "on_hand", "version"]),
+        f"body {body!r}",
+    )
+
+    status, body = call("GET", stock_path, viewer)
+    lots = body.get("lots") if isinstance(body, dict) else None
+    received = [l for l in (lots or []) if isinstance(l, dict) and l.get("lot") == lot]
+    check(
+        "the received lot shows in the stock with its quantity",
+        len(received) == 1 and received[0].get("on_hand") == 12,
+        f"lots {lots!r}",
+    )
+    check(
+        "the lot carries lot, expiry, on_hand, serials",
+        bool(received) and has_fields(received[0], ["lot", "expiry", "on_hand", "serials"]),
+        f"lots {lots!r}",
+    )
+
+    status, _ = call("POST", "/wms/receipts", receiver, {**receipt, "expected_version": 99})
+    check("a receipt against a stale version is 412", status == 412, f"got {status}")
+
+    # The wms routes answer 400 for any body that does not parse (spec 3.3, "400 bad input"), where
+    # the GL journal answers 422 for a wrong field type. Either is a refusal; the receipt must not
+    # be accepted. tpt-erp-rust should pick one convention for JSON type errors.
+    status, _ = call("POST", "/wms/receipts", receiver, {**receipt, "qty": 2.5})
+    check("a fractional receipt quantity is refused (400 or 422)", status in (400, 422), f"got {status}")
+
+    status, _ = call("POST", "/wms/receipts", receiver, {**receipt, "lot": "  "})
+    check("a receipt with a blank lot is 422", status == 422, f"got {status}")
+
+
 def main():
     if len(SECRET.encode()) < 32:
         raise SystemExit("TPT_JWT_SECRET must be set and at least 32 bytes")
@@ -280,6 +344,9 @@ def main():
 
     if os.environ.get("TPT_CONTRACT_RATES", "1") != "0":
         check_rates()
+
+    if os.environ.get("TPT_CONTRACT_WMS", "1") != "0":
+        check_wms()
 
     # Routes the app reaches through the client (not all in spec 3.3, kept to catch drift).
     status, body = call("GET", "/auth/config")
