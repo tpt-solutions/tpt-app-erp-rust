@@ -140,3 +140,18 @@ Host tests: 3 new wave tests in `tests/wms_screens.rs` (27 in that file, all pas
 `-D warnings` passes with and without `--all-features`; the workspace tests pass in both modes
 (271 with features, 235 without).
 
+## 2026-12-11, pick list in route order (wms)
+
+Server: branch `wms-wave-route` in tpt-erp-rust (commit 4de946d, not pushed or merged). It keeps
+each planned wave's route under the id that `POST /wms/waves` returns, and serves it at
+`GET /wms/waves/{id}` to the pick roles (viewers 403, unknown ids 404). Routes are also kept in
+snapshots; a snapshot without them still loads. Built from the worktree and run: 82 contract checks
+pass, including the picker reading the planned route in the same order.
+
+App: pick list screen `/wms/pick-list` (picker, supervisor, admin). Host tests: 4 new (31 in
+`tests/wms_screens.rs`, all pass). Clippy with `-D warnings` is clean with and without
+`--all-features`; workspace tests pass in both modes (275 with features, 235 without).
+
+Note: the contract binary `target/debug/erp-server.exe` was rebuilt from the worktree branch, not
+from the sibling's working copy.
+

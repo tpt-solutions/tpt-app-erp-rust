@@ -2,8 +2,8 @@
 
 Crate: tpt-app-erp-wms      Wave: 3      Server: engine only (no HTTP routes)
 Asks: A7                    Status: design accepted by the owner 2026-12-10; server routes live (tpt-erp-rust 7c5924f);
-app crate `tpt-app-erp-wms` built with stock by bin, receiving, bin pick, pallet detail and move, cycle counts, and the wave planner (not enabled in the default build).
-The handheld pick list in route order is not built.
+app crate `tpt-app-erp-wms` built with stock by bin, receiving, bin pick, pallet detail and move, cycle counts, the wave planner, and the pick list in route order (not enabled in the default build).
+The pick list needs `GET /waves/{id}` on the server (branch `wms-wave-route` in tpt-erp-rust, not merged yet).
 
 ## 1. Purpose and personas
 Run a warehouse at bin level: receive into lots, put away on pallets, pick efficiently, count, and
