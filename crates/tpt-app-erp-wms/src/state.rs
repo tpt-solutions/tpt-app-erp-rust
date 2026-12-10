@@ -95,6 +95,55 @@ pub enum PostState {
     Failed(ApiError),
 }
 
+/// The answer to a successful `POST /wms/picks`: where the quantity came from.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Picked {
+    pub consumed: Vec<Consumed>,
+}
+
+/// One lot a pick took from.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Consumed {
+    pub lot: String,
+    pub qty: u32,
+    #[serde(default)]
+    pub serials: Vec<String>,
+}
+
+/// The pick form: an item taken from one bin.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Pick {
+    pub item: String,
+    pub bin: String,
+    pub qty: String,
+    /// Optional: take from this lot. Blank takes the earliest-expiring lots first.
+    pub lot: String,
+    /// The stock version the user last read, sent as `expected_version`. Blank sends none.
+    pub version: String,
+}
+
+/// The fields of the pick form, for error messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickField {
+    Item,
+    Bin,
+    Qty,
+    Lot,
+    Version,
+}
+
+/// Where the last pick stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PickState {
+    Idle,
+    InFlight,
+    Picked(Picked),
+    /// 412: the stock changed since the version the user read.
+    VersionChanged,
+    /// Includes the 409 shortage: the server's message says what is short.
+    Failed(ApiError),
+}
+
 /// The warehouse module's state. Shared through `AppState::module_state`.
 pub struct WmsState {
     scope: RefCell<Option<String>>,
@@ -103,6 +152,8 @@ pub struct WmsState {
     pub stock: Signal<Slot<Stock>>,
     pub receipt: Signal<Receipt>,
     pub post: Signal<PostState>,
+    pub pick: Signal<Pick>,
+    pub pick_post: Signal<PickState>,
 }
 
 impl Default for WmsState {
@@ -114,6 +165,8 @@ impl Default for WmsState {
             stock: Signal::new(Slot::Idle),
             receipt: Signal::new(Receipt::default()),
             post: Signal::new(PostState::Idle),
+            pick: Signal::new(Pick::default()),
+            pick_post: Signal::new(PickState::Idle),
         }
     }
 }
@@ -127,6 +180,8 @@ impl WmsState {
             self.stock.set(Slot::Idle);
             self.receipt.set(Receipt::default());
             self.post.set(PostState::Idle);
+            self.pick.set(Pick::default());
+            self.pick_post.set(PickState::Idle);
         }
     }
 
@@ -300,6 +355,76 @@ pub fn post_receipt(state: &AppState, wms: &Rc<WmsState>) {
                 },
                 Err(ApiError::VersionChanged) => PostState::VersionChanged,
                 Err(error) => PostState::Failed(error),
+            });
+        },
+    );
+}
+
+/// Check the pick form. The server repeats these checks and decides whether the stock is there.
+pub fn check_pick(pick: &Pick) -> Vec<(PickField, String)> {
+    let mut problems = Vec::new();
+    if pick.item.trim().is_empty() {
+        problems.push((PickField::Item, "Enter the item.".to_string()));
+    }
+    if pick.bin.trim().is_empty() {
+        problems.push((PickField::Bin, "Enter the bin.".to_string()));
+    }
+    match whole_number(pick.qty.trim()) {
+        Some(qty) if qty >= 1 => {}
+        _ => problems.push((
+            PickField::Qty,
+            "Quantity must be a whole number of at least 1.".to_string(),
+        )),
+    }
+    let version = pick.version.trim();
+    if !version.is_empty() && whole_number(version).is_none() {
+        problems.push((
+            PickField::Version,
+            "The version must be a whole number.".to_string(),
+        ));
+    }
+    problems
+}
+
+/// The request body for `POST /wms/picks` (a bin pick). Assumes the form has passed [`check_pick`].
+pub fn pick_body(pick: &Pick) -> String {
+    let lot = pick.lot.trim();
+    let version = pick.version.trim();
+    serde_json::json!({
+        "item": pick.item.trim(),
+        "bin": pick.bin.trim(),
+        "qty": whole_number(pick.qty.trim()).unwrap_or(0),
+        "lot": if lot.is_empty() { serde_json::Value::Null } else { lot.into() },
+        "expected_version": whole_number(version),
+    })
+    .to_string()
+}
+
+/// Post the pick (`POST /wms/picks`). Does nothing while one is in flight or the form fails checks.
+pub fn post_pick(state: &AppState, wms: &Rc<WmsState>) {
+    if matches!(wms.pick_post.get(), PickState::InFlight) {
+        return;
+    }
+    let pick = wms.pick.get();
+    if !check_pick(&pick).is_empty() {
+        return;
+    }
+    wms.pick_post.set(PickState::InFlight);
+    let slot = wms.pick_post.clone();
+    let body = pick_body(&pick);
+    request(
+        state,
+        Method::Post,
+        "/wms/picks".into(),
+        Some(body),
+        move |result| {
+            slot.set(match result {
+                Ok(text) => match decode::<Picked>(&text) {
+                    Ok(picked) => PickState::Picked(picked),
+                    Err(error) => PickState::Failed(error),
+                },
+                Err(ApiError::VersionChanged) => PickState::VersionChanged,
+                Err(error) => PickState::Failed(error),
             });
         },
     );

@@ -14,12 +14,14 @@ use tpt_appfront::prelude::UITree;
 pub mod state;
 mod views;
 
-use state::{ReceiptField, WmsState};
+use state::{PickField, ReceiptField, WmsState};
 
 /// Who may see stock. The server decides the rest (wms.md section 2).
 pub const VIEW_ROLES: &[&str] = &["viewer", "receiver", "picker", "supervisor", "admin"];
 /// Who may receive a lot (`POST /wms/receipts`).
 pub const RECEIVE_ROLES: &[&str] = &["receiver", "supervisor", "admin"];
+/// Who may pick stock against orders (`POST /wms/picks`).
+pub const PICK_ROLES: &[&str] = &["picker", "supervisor", "admin"];
 
 /// The warehouse module. Its id is `wms`.
 pub struct WmsModule;
@@ -38,6 +40,8 @@ pub enum WmsMsg {
     ShowStock,
     Receipt(ReceiptField, String),
     PostReceipt,
+    Pick(PickField, String),
+    PickStock,
 }
 
 /// Wrap a warehouse message for the shell.
@@ -67,12 +71,14 @@ impl Module for WmsModule {
                 "/wms/receive",
                 Access::Roles(RECEIVE_ROLES),
             ),
+            NavLink::new("Pick from a bin", "/wms/pick", Access::Roles(PICK_ROLES)),
         ]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
         let stock_state = state.clone();
         let receive_state = state.clone();
+        let pick_state = state.clone();
         vec![
             Screen::new(
                 "/wms/stock",
@@ -84,6 +90,9 @@ impl Module for WmsModule {
                 Access::Roles(RECEIVE_ROLES),
                 move |_: &Params| views::receive(&wms_state(&receive_state)),
             ),
+            Screen::new("/wms/pick", Access::Roles(PICK_ROLES), move |_: &Params| {
+                views::pick(&wms_state(&pick_state))
+            }),
         ]
     }
 
@@ -115,6 +124,18 @@ impl Module for WmsModule {
                 wms.receipt.set(receipt);
             }
             WmsMsg::PostReceipt => state::post_receipt(state, &wms),
+            WmsMsg::Pick(field, value) => {
+                let mut pick = wms.pick.get();
+                match field {
+                    PickField::Item => pick.item = value,
+                    PickField::Bin => pick.bin = value,
+                    PickField::Qty => pick.qty = value,
+                    PickField::Lot => pick.lot = value,
+                    PickField::Version => pick.version = value,
+                }
+                wms.pick.set(pick);
+            }
+            WmsMsg::PickStock => state::post_pick(state, &wms),
         }
         Update::Stay
     }
@@ -128,4 +149,9 @@ pub fn stock_screen(state: &AppState) -> UITree<Msg> {
 /// The receipt screen body, for callers that build a view without the route table.
 pub fn receive_screen(state: &AppState) -> UITree<Msg> {
     views::receive(&wms_state(state))
+}
+
+/// The pick screen body, for callers that build a view without the route table.
+pub fn pick_screen(state: &AppState) -> UITree<Msg> {
+    views::pick(&wms_state(state))
 }

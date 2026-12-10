@@ -4,7 +4,10 @@ use tpt_app_erp_core::app::Msg;
 use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
-use crate::state::{check_receipt, PostState, Receipt, ReceiptField, Slot, WmsState};
+use crate::state::{
+    check_pick, check_receipt, Pick, PickField, PickState, PostState, Receipt, ReceiptField, Slot,
+    WmsState,
+};
 use crate::{msg, LookupField, WmsMsg};
 
 /// The stock lookup and its result.
@@ -74,6 +77,7 @@ pub fn receive(wms: &WmsState) -> UITree<Msg> {
             &receipt.bin,
             ReceiptField::Bin,
             &problems,
+            WmsMsg::Receipt,
         );
         field(
             c,
@@ -82,6 +86,7 @@ pub fn receive(wms: &WmsState) -> UITree<Msg> {
             &receipt.item,
             ReceiptField::Item,
             &problems,
+            WmsMsg::Receipt,
         );
         field(
             c,
@@ -90,6 +95,7 @@ pub fn receive(wms: &WmsState) -> UITree<Msg> {
             &receipt.lot,
             ReceiptField::Lot,
             &problems,
+            WmsMsg::Receipt,
         );
         field(
             c,
@@ -98,6 +104,7 @@ pub fn receive(wms: &WmsState) -> UITree<Msg> {
             &receipt.qty,
             ReceiptField::Qty,
             &problems,
+            WmsMsg::Receipt,
         );
         field(
             c,
@@ -106,6 +113,7 @@ pub fn receive(wms: &WmsState) -> UITree<Msg> {
             &receipt.expiry,
             ReceiptField::Expiry,
             &problems,
+            WmsMsg::Receipt,
         );
         field(
             c,
@@ -114,6 +122,7 @@ pub fn receive(wms: &WmsState) -> UITree<Msg> {
             &receipt.version,
             ReceiptField::Version,
             &problems,
+            WmsMsg::Receipt,
         );
         let disabled = !problems.is_empty() || in_flight;
         let submit = c.button("Post receipt").on_click(msg(WmsMsg::PostReceipt));
@@ -144,20 +153,110 @@ pub fn receive(wms: &WmsState) -> UITree<Msg> {
 }
 
 /// One labelled text input. A problem with the field is shown beside it and linked to it.
-fn field(
+fn field<F>(
     c: &mut ContainerBuilder<Msg>,
     label: &str,
     id: &str,
     value: &str,
-    which: ReceiptField,
-    problems: &[(ReceiptField, String)],
-) {
+    which: F,
+    problems: &[(F, String)],
+    to_msg: fn(F, String) -> WmsMsg,
+) where
+    F: Copy + PartialEq + Send + Sync + 'static,
+{
     let input = c
         .input(value.to_string())
         .aria("label", label)
-        .on_input(move |v| msg(WmsMsg::Receipt(which, v)));
+        .on_input(move |v| msg(to_msg(which, v)));
     if let Some((_, message)) = problems.iter().find(|(f, _)| *f == which) {
         input.aria("describedby", id);
         c.with(ui::field_error(id, message));
     }
+}
+
+/// The pick form and the result of the last pick.
+pub fn pick(wms: &WmsState) -> UITree<Msg> {
+    let form: Pick = wms.pick.get();
+    let problems = check_pick(&form);
+    let state = wms.pick_post.get();
+    let in_flight = matches!(state, PickState::InFlight);
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Pick from a bin".to_string());
+        c.text(
+            "Take a whole quantity of an item from one bin. Leave the lot blank to take the earliest-expiring lots first."
+                .to_string(),
+        );
+        field(
+            c,
+            "Item",
+            "wms-pick-item",
+            &form.item,
+            PickField::Item,
+            &problems,
+            WmsMsg::Pick,
+        );
+        field(
+            c,
+            "Bin",
+            "wms-pick-bin",
+            &form.bin,
+            PickField::Bin,
+            &problems,
+            WmsMsg::Pick,
+        );
+        field(
+            c,
+            "Quantity",
+            "wms-pick-qty",
+            &form.qty,
+            PickField::Qty,
+            &problems,
+            WmsMsg::Pick,
+        );
+        field(
+            c,
+            "Lot (optional)",
+            "wms-pick-lot",
+            &form.lot,
+            PickField::Lot,
+            &problems,
+            WmsMsg::Pick,
+        );
+        field(
+            c,
+            "Stock version (optional, from Stock at a bin)",
+            "wms-pick-version",
+            &form.version,
+            PickField::Version,
+            &problems,
+            WmsMsg::Pick,
+        );
+        let disabled = !problems.is_empty() || in_flight;
+        let submit = c.button("Pick stock").on_click(msg(WmsMsg::PickStock));
+        if disabled {
+            submit.attr("disabled", "disabled");
+        }
+        match state {
+            PickState::Idle => {}
+            PickState::InFlight => {
+                c.text("Picking…".to_string());
+            }
+            PickState::Picked(done) => {
+                let taken: Vec<String> = done
+                    .consumed
+                    .iter()
+                    .map(|taken_from| format!("{} from lot {}", taken_from.qty, taken_from.lot))
+                    .collect();
+                c.with(ui::live_text(&format!("Picked: {}.", taken.join(", "))));
+            }
+            PickState::VersionChanged => {
+                c.with(ui::alert(
+                    "The stock changed since you read it. Show the stock again, then pick with its new version.",
+                ));
+            }
+            PickState::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+        }
+    })
 }

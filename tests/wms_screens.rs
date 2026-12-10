@@ -10,7 +10,7 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine;
 use tpt_app_erp_core::api::{ApiError, Request, Response, Transport};
 use tpt_app_erp_core::app::{apply, route_table, AppState, Module, Msg};
-use tpt_app_erp_wms::state::ReceiptField;
+use tpt_app_erp_wms::state::{PickField, ReceiptField};
 use tpt_app_erp_wms::{LookupField, WmsModule, WmsMsg};
 use tpt_appfront::core::UITree;
 use tpt_appfront::test::{assert_accessible, text_of, walk};
@@ -73,6 +73,8 @@ const ITEM: &str = "7d6e0a2a-0000-4000-8000-000000000002";
 
 const STOCK: &str = "GET /api/wms/stock?item=7d6e0a2a-0000-4000-8000-000000000002&bin=7d6e0a2a-0000-4000-8000-000000000001";
 const RECEIPTS: &str = "POST /api/wms/receipts";
+const PICKS: &str = "POST /api/wms/picks";
+const PICKER: &str = r#"{"sub":"pat","tenant":"acme","roles":["picker"]}"#;
 
 /// Stock at the bin: 12 on hand in one lot, expiring in 2027, with one serial.
 const STOCK_BODY: &str = r#"{"bin":"7d6e0a2a-0000-4000-8000-000000000001",
@@ -267,4 +269,98 @@ fn a_viewer_sees_stock_but_not_the_receipt_form() {
     let receive = all_text(&render(&state, "/wms/receive"));
     assert!(!receive.contains("Post receipt"), "{receive}");
     assert!(!receive.contains("Quantity"), "{receive}");
+}
+
+fn fill_pick(state: &AppState, qty: &str) {
+    wms(state, WmsMsg::Pick(PickField::Item, ITEM.into()));
+    wms(state, WmsMsg::Pick(PickField::Bin, BIN.into()));
+    wms(state, WmsMsg::Pick(PickField::Qty, qty.into()));
+}
+
+#[test]
+fn a_pick_is_sent_as_a_whole_quantity_and_shows_the_lots_taken() {
+    let server = FakeServer::new();
+    server.answer(
+        PICKS,
+        200,
+        r#"{"consumed":[{"lot":"LOT-1","qty":5,"serials":[]}]}"#,
+    );
+    let state = signed_in(&server, PICKER);
+    render(&state, "/wms/pick");
+    fill_pick(&state, "5");
+    wms(&state, WmsMsg::PickStock);
+
+    let sent = server.requests(PICKS);
+    assert_eq!(sent.len(), 1);
+    let body: serde_json::Value =
+        serde_json::from_str(sent[0].body.as_deref().unwrap_or("")).unwrap();
+    assert_eq!(body["qty"], 5, "quantity is sent as a number");
+    assert!(
+        body["lot"].is_null(),
+        "a blank lot means earliest expiry first"
+    );
+    assert!(body["expected_version"].is_null());
+
+    let text = all_text(&render(&state, "/wms/pick"));
+    assert!(text.contains("Picked: 5 from lot LOT-1."), "{text}");
+    assert_accessible(&render(&state, "/wms/pick"));
+}
+
+#[test]
+fn a_zero_quantity_pick_is_never_sent() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, PICKER);
+    fill_pick(&state, "0");
+    wms(&state, WmsMsg::PickStock);
+
+    assert!(
+        server.requests(PICKS).is_empty(),
+        "a zero pick must not reach the server"
+    );
+    let text = all_text(&render(&state, "/wms/pick"));
+    assert!(
+        text.contains("Quantity must be a whole number of at least 1."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_short_pick_shows_what_the_server_says_is_short() {
+    let server = FakeServer::new();
+    server.answer(
+        PICKS,
+        409,
+        r#"{"error":"insufficient stock: 3 short of 8"}"#,
+    );
+    let state = signed_in(&server, PICKER);
+    fill_pick(&state, "8");
+    wms(&state, WmsMsg::PickStock);
+
+    let text = all_text(&render(&state, "/wms/pick"));
+    assert!(text.contains("insufficient stock: 3 short of 8"), "{text}");
+    assert!(!text.contains("Picked:"), "{text}");
+}
+
+#[test]
+fn a_stale_version_on_a_pick_asks_the_user_to_read_the_stock_again() {
+    let server = FakeServer::new();
+    server.answer(PICKS, 412, r#"{"error":"version changed"}"#);
+    let state = signed_in(&server, PICKER);
+    fill_pick(&state, "1");
+    wms(&state, WmsMsg::Pick(PickField::Version, "2".into()));
+    wms(&state, WmsMsg::PickStock);
+
+    let text = all_text(&render(&state, "/wms/pick"));
+    assert!(
+        text.contains("The stock changed since you read it."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_receiver_cannot_reach_the_pick_screen() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, RECEIVER);
+    let text = all_text(&render(&state, "/wms/pick"));
+    assert!(!text.contains("Pick stock"), "{text}");
 }
