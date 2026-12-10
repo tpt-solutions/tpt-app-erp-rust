@@ -568,6 +568,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tpt-app-erp-inv"
+version = "0.1.0"
+dependencies = [
+ "rust_decimal",
+ "serde",
+ "serde_json",
+ "tpt-app-erp-core",
+ "tpt-appfront",
+]
+
+[[package]]
 name = "tpt-app-erp-rust"
 version = "0.1.0"
 dependencies = [
@@ -578,6 +589,7 @@ dependencies = [
  "toml",
  "tpt-app-erp-core",
  "tpt-app-erp-gl",
+ "tpt-app-erp-inv",
  "tpt-app-erp-widgets",
  "tpt-app-erp-wms",
  "tpt-appfront",

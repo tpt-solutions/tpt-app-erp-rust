@@ -7,6 +7,8 @@ use std::any::Any;
 
 use tpt_app_erp_core::app::{self as core_app, Module, NavLink, Screen, Update};
 use tpt_app_erp_gl::GlModule;
+#[cfg(feature = "inv")]
+use tpt_app_erp_inv::InvModule;
 #[cfg(feature = "rates")]
 use tpt_app_erp_widgets::rates_module::RatesModule;
 #[cfg(feature = "wms")]
@@ -24,6 +26,8 @@ fn module_for(id: &str) -> Box<dyn Module> {
         "gl" => Box::new(GlModule),
         #[cfg(feature = "rates")]
         "rates" => Box::new(RatesModule),
+        #[cfg(feature = "inv")]
+        "inv" => Box::new(InvModule),
         #[cfg(feature = "wms")]
         "wms" => Box::new(WmsModule),
         other => panic!(

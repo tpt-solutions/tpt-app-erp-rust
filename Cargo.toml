@@ -4,6 +4,7 @@ members = [
     "crates/tpt-app-erp-core",
     "crates/tpt-app-erp-gl",
     "crates/tpt-app-erp-widgets",
+    "crates/tpt-app-erp-inv",
     "crates/tpt-app-erp-wms",
 ]
 
@@ -33,6 +34,7 @@ web-sys = { version = "0.3", features = ["Document", "Window", "Element", "Locat
 tpt-app-erp-core = { path = "crates/tpt-app-erp-core" }
 tpt-app-erp-gl = { path = "crates/tpt-app-erp-gl" }
 tpt-app-erp-widgets = { path = "crates/tpt-app-erp-widgets" }
+tpt-app-erp-inv = { path = "crates/tpt-app-erp-inv" }
 tpt-app-erp-wms = { path = "crates/tpt-app-erp-wms" }
 
 [package]
@@ -57,6 +59,7 @@ crate-type = ["cdylib", "rlib"]
 tpt-app-erp-core.workspace = true
 tpt-app-erp-gl.workspace = true
 tpt-app-erp-widgets = { workspace = true, optional = true }
+tpt-app-erp-inv = { workspace = true, optional = true }
 tpt-app-erp-wms = { workspace = true, optional = true }
 tpt-appfront = { workspace = true, features = ["dom"] }
 
@@ -67,6 +70,7 @@ tpt-appfront = { workspace = true, features = ["dom"] }
 # build.rs refuses a listed module whose feature is off.
 default = []
 rates = ["dep:tpt-app-erp-widgets"]
+inv = ["dep:tpt-app-erp-inv"]
 wms = ["dep:tpt-app-erp-wms"]
 
 # Reads tpt-app-erp.toml at build time. Host-only: not in the wasm bundle.
