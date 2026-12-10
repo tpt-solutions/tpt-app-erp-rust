@@ -390,6 +390,21 @@ def check_wms():
         isinstance(body, dict) and sorted(body.get("route", [])) == sent_ids,
         f"body {body!r}",
     )
+    wave_id = body.get("id") if isinstance(body, dict) else None
+    check("a wave answers with its id", isinstance(wave_id, str) and wave_id != "", f"body {body!r}")
+    if wave_id:
+        planned_route = body.get("route", [])
+        status, read = call("GET", f"/wms/waves/{wave_id}", picker)
+        check("GET /wms/waves/{id} as picker is 200", status == 200, f"got {status} {read!r}")
+        check(
+            "a picker reads the planned route in the same order",
+            isinstance(read, dict) and read.get("route") == planned_route,
+            f"body {read!r}",
+        )
+        status, _ = call("GET", f"/wms/waves/{wave_id}", viewer)
+        check("GET /wms/waves/{id} as viewer is 403", status == 403, f"got {status}")
+        status, _ = call("GET", f"/wms/waves/{uuid.uuid4()}", picker)
+        check("an unknown wave is 404", status == 404, f"got {status}")
 
 def main():
     if len(SECRET.encode()) < 32:
