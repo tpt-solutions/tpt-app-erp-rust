@@ -7,7 +7,9 @@ app_name = "TPT ERP"
 # Heading shown in the header of every screen.
 header_text = "TPT ERP"
 
-# Modules compiled into this build, in nav order. Known ids: "gl", "rates". Unknown ids fail the build.
+# Modules compiled into this build, in nav order. Known ids: "gl", "rates", "wms". Unknown ids fail the build.
+# "wms" (warehouse: stock at a bin, receiving) is left out of the default build until the wms design
+# and its routes are accepted (docs/domains/wms.md). Adding it here is the only change needed to ship it.
 # "rates" (rate card screens, K15) is left out of the default build: its server routes are the
 # proposed ask A34 and the server owner has not accepted them yet (docs/domains/rates.md section 5).
 # The contract test covers the routes, so adding "rates" here is the only change needed to ship it.

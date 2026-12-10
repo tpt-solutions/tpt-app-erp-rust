@@ -4,6 +4,7 @@ members = [
     "crates/tpt-app-erp-core",
     "crates/tpt-app-erp-gl",
     "crates/tpt-app-erp-widgets",
+    "crates/tpt-app-erp-wms",
 ]
 
 # Versions shared by every crate in the workspace. Member crates opt in with `workspace = true`.
@@ -32,6 +33,7 @@ web-sys = { version = "0.3", features = ["Document", "Window", "Element", "Locat
 tpt-app-erp-core = { path = "crates/tpt-app-erp-core" }
 tpt-app-erp-gl = { path = "crates/tpt-app-erp-gl" }
 tpt-app-erp-widgets = { path = "crates/tpt-app-erp-widgets" }
+tpt-app-erp-wms = { path = "crates/tpt-app-erp-wms" }
 
 [package]
 name = "tpt-app-erp-rust"
@@ -55,6 +57,7 @@ crate-type = ["cdylib", "rlib"]
 tpt-app-erp-core.workspace = true
 tpt-app-erp-gl.workspace = true
 tpt-app-erp-widgets.workspace = true
+tpt-app-erp-wms.workspace = true
 tpt-appfront = { workspace = true, features = ["dom"] }
 
 # Reads tpt-app-erp.toml at build time. Host-only: not in the wasm bundle.
@@ -70,6 +73,7 @@ console_error_panic_hook.workspace = true
 # Harness and accessibility lint for host-side screen tests.
 tpt-appfront = { workspace = true, features = ["dom", "test"] }
 base64.workspace = true
+serde_json.workspace = true
 
 [profile.release]
 opt-level = "z"

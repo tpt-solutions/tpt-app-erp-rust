@@ -574,10 +574,12 @@ dependencies = [
  "base64",
  "console_error_panic_hook",
  "serde",
+ "serde_json",
  "toml",
  "tpt-app-erp-core",
  "tpt-app-erp-gl",
  "tpt-app-erp-widgets",
+ "tpt-app-erp-wms",
  "tpt-appfront",
  "wasm-bindgen",
 ]
@@ -587,6 +589,16 @@ name = "tpt-app-erp-widgets"
 version = "0.1.0"
 dependencies = [
  "rust_decimal",
+ "serde",
+ "serde_json",
+ "tpt-app-erp-core",
+ "tpt-appfront",
+]
+
+[[package]]
+name = "tpt-app-erp-wms"
+version = "0.1.0"
+dependencies = [
  "serde",
  "serde_json",
  "tpt-app-erp-core",

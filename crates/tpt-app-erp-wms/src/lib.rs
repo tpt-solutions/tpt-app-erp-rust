@@ -1,0 +1,131 @@
+//! The warehouse module (wms, wave 3): stock at a bin, and receiving a lot.
+//!
+//! The screens read the loaded state in [`state`] and send their changes as [`WmsMsg`] values,
+//! which [`Module::update`] applies. The data comes from the server's `/wms` routes through the
+//! core's session-aware client. Pick, pallets, counts and waves are not built yet
+//! (docs/domains/wms.md, section 5).
+
+use std::any::Any;
+use std::rc::Rc;
+
+use tpt_app_erp_core::app::{Access, AppState, Module, Msg, NavLink, Params, Screen, Update};
+use tpt_appfront::prelude::UITree;
+
+pub mod state;
+mod views;
+
+use state::{ReceiptField, WmsState};
+
+/// Who may see stock. The server decides the rest (wms.md section 2).
+pub const VIEW_ROLES: &[&str] = &["viewer", "receiver", "picker", "supervisor", "admin"];
+/// Who may receive a lot (`POST /wms/receipts`).
+pub const RECEIVE_ROLES: &[&str] = &["receiver", "supervisor", "admin"];
+
+/// The warehouse module. Its id is `wms`.
+pub struct WmsModule;
+
+/// Which stock lookup field a change is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LookupField {
+    Bin,
+    Item,
+}
+
+/// A change the warehouse screens ask for. Sent as [`Msg::Module`] and applied in [`Module::update`].
+#[derive(Debug, Clone)]
+pub enum WmsMsg {
+    Lookup(LookupField, String),
+    ShowStock,
+    Receipt(ReceiptField, String),
+    PostReceipt,
+}
+
+/// Wrap a warehouse message for the shell.
+pub(crate) fn msg(message: WmsMsg) -> Msg {
+    Msg::Module(Rc::new(message))
+}
+
+/// The warehouse state for this session. Drops old tenant data first if the tenant has changed.
+fn wms_state(state: &AppState) -> Rc<WmsState> {
+    let wms = state.module_state::<WmsState>();
+    if let Some(session) = state.session.current() {
+        wms.scope_to(session.tenant());
+    }
+    wms
+}
+
+impl Module for WmsModule {
+    fn id(&self) -> &'static str {
+        "wms"
+    }
+
+    fn nav(&self) -> Vec<NavLink> {
+        vec![
+            NavLink::new("Stock at a bin", "/wms/stock", Access::Roles(VIEW_ROLES)),
+            NavLink::new(
+                "Receive a lot",
+                "/wms/receive",
+                Access::Roles(RECEIVE_ROLES),
+            ),
+        ]
+    }
+
+    fn screens(&self, state: &AppState) -> Vec<Screen> {
+        let stock_state = state.clone();
+        let receive_state = state.clone();
+        vec![
+            Screen::new(
+                "/wms/stock",
+                Access::Roles(VIEW_ROLES),
+                move |_: &Params| views::stock(&wms_state(&stock_state)),
+            ),
+            Screen::new(
+                "/wms/receive",
+                Access::Roles(RECEIVE_ROLES),
+                move |_: &Params| views::receive(&wms_state(&receive_state)),
+            ),
+        ]
+    }
+
+    fn update(&self, state: &AppState, payload: &dyn Any) -> Update {
+        let Some(message) = payload.downcast_ref::<WmsMsg>() else {
+            return Update::Ignored;
+        };
+        let wms = wms_state(state);
+        match message.clone() {
+            WmsMsg::Lookup(field, value) => {
+                let mut lookup = wms.lookup.get();
+                match field {
+                    LookupField::Bin => lookup.bin = value,
+                    LookupField::Item => lookup.item = value,
+                }
+                wms.lookup.set(lookup);
+            }
+            WmsMsg::ShowStock => state::load_stock(state, &wms),
+            WmsMsg::Receipt(field, value) => {
+                let mut receipt = wms.receipt.get();
+                match field {
+                    ReceiptField::Bin => receipt.bin = value,
+                    ReceiptField::Item => receipt.item = value,
+                    ReceiptField::Lot => receipt.lot = value,
+                    ReceiptField::Qty => receipt.qty = value,
+                    ReceiptField::Expiry => receipt.expiry = value,
+                    ReceiptField::Version => receipt.version = value,
+                }
+                wms.receipt.set(receipt);
+            }
+            WmsMsg::PostReceipt => state::post_receipt(state, &wms),
+        }
+        Update::Stay
+    }
+}
+
+/// The stock screen body, for callers that build a view without the route table.
+pub fn stock_screen(state: &AppState) -> UITree<Msg> {
+    views::stock(&wms_state(state))
+}
+
+/// The receipt screen body, for callers that build a view without the route table.
+pub fn receive_screen(state: &AppState) -> UITree<Msg> {
+    views::receive(&wms_state(state))
+}

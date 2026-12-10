@@ -1,0 +1,306 @@
+//! The warehouse module's data: the stock lookup, the receipt form, and the requests behind them.
+//!
+//! The server owns the stock. The app shows what `GET /wms/stock` returned and sends a receipt
+//! with `POST /wms/receipts`; it never changes a quantity itself. Quantities are whole numbers, as
+//! the engine stores them (docs/domains/wms.md section 4).
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use serde::Deserialize;
+use tpt_app_erp_core::api::diagnostics::record_failure;
+use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method};
+use tpt_app_erp_core::app::{now_unix, AppState};
+use tpt_app_erp_core::auth::pkce::percent_encode;
+use tpt_app_erp_core::config;
+use tpt_appfront::prelude::Signal;
+
+/// One loaded value. `Loading` carries the request's generation, so a late answer to an old
+/// request never overwrites a newer one.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Slot<T> {
+    Idle,
+    Loading(u64),
+    Ready(T),
+    Failed(ApiError),
+}
+
+/// One lot of stock at a bin (`lots` in the stock response).
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Lot {
+    pub lot: String,
+    pub expiry: Option<String>,
+    pub on_hand: u32,
+    #[serde(default)]
+    pub serials: Vec<String>,
+}
+
+/// The answer to `GET /wms/stock`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Stock {
+    pub bin: String,
+    pub item: String,
+    pub on_hand: i64,
+    pub version: u64,
+    pub lots: Vec<Lot>,
+}
+
+/// The answer to a successful `POST /wms/receipts`.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Received {
+    pub lot: String,
+    pub qty: u32,
+    pub on_hand: i64,
+    pub version: u64,
+}
+
+/// The stock lookup: which item at which bin.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Lookup {
+    pub bin: String,
+    pub item: String,
+}
+
+/// The receipt form. Every field is text until it is checked and sent.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Receipt {
+    pub bin: String,
+    pub item: String,
+    pub lot: String,
+    pub qty: String,
+    pub expiry: String,
+    /// The stock version the user last read, sent as `expected_version`. Blank sends none.
+    pub version: String,
+}
+
+/// The fields of the receipt form, for error messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReceiptField {
+    Bin,
+    Item,
+    Lot,
+    Qty,
+    Expiry,
+    Version,
+}
+
+/// Where the last receipt stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PostState {
+    Idle,
+    InFlight,
+    Received(Received),
+    /// 412: the stock changed since the version the user read. Reload the stock, then retry.
+    VersionChanged,
+    Failed(ApiError),
+}
+
+/// The warehouse module's state. Shared through `AppState::module_state`.
+pub struct WmsState {
+    scope: RefCell<Option<String>>,
+    generation: Cell<u64>,
+    pub lookup: Signal<Lookup>,
+    pub stock: Signal<Slot<Stock>>,
+    pub receipt: Signal<Receipt>,
+    pub post: Signal<PostState>,
+}
+
+impl Default for WmsState {
+    fn default() -> Self {
+        Self {
+            scope: RefCell::new(None),
+            generation: Cell::new(0),
+            lookup: Signal::new(Lookup::default()),
+            stock: Signal::new(Slot::Idle),
+            receipt: Signal::new(Receipt::default()),
+            post: Signal::new(PostState::Idle),
+        }
+    }
+}
+
+impl WmsState {
+    /// Drop everything loaded for another tenant, so one tenant never sees another's stock.
+    pub fn scope_to(&self, tenant: &str) {
+        let mut scope = self.scope.borrow_mut();
+        if scope.as_deref() != Some(tenant) {
+            *scope = Some(tenant.to_string());
+            self.stock.set(Slot::Idle);
+            self.receipt.set(Receipt::default());
+            self.post.set(PostState::Idle);
+        }
+    }
+
+    fn next_generation(&self) -> u64 {
+        let next = self.generation.get() + 1;
+        self.generation.set(next);
+        next
+    }
+}
+
+/// Check the receipt form. The server repeats these checks; these only save a round trip. Each
+/// problem names its field.
+pub fn check_receipt(receipt: &Receipt) -> Vec<(ReceiptField, String)> {
+    let mut problems = Vec::new();
+    if receipt.bin.trim().is_empty() {
+        problems.push((ReceiptField::Bin, "Enter the bin.".to_string()));
+    }
+    if receipt.item.trim().is_empty() {
+        problems.push((ReceiptField::Item, "Enter the item.".to_string()));
+    }
+    if receipt.lot.trim().is_empty() {
+        problems.push((ReceiptField::Lot, "Enter the lot number.".to_string()));
+    }
+    match whole_number(receipt.qty.trim()) {
+        Some(qty) if qty >= 1 => {}
+        _ => problems.push((
+            ReceiptField::Qty,
+            "Quantity must be a whole number of at least 1.".to_string(),
+        )),
+    }
+    let expiry = receipt.expiry.trim();
+    if !expiry.is_empty() && !plausible_date(expiry) {
+        problems.push((
+            ReceiptField::Expiry,
+            "Expiry must be a date as YYYY-MM-DD.".to_string(),
+        ));
+    }
+    let version = receipt.version.trim();
+    if !version.is_empty() && whole_number(version).is_none() {
+        problems.push((
+            ReceiptField::Version,
+            "The version must be a whole number.".to_string(),
+        ));
+    }
+    problems
+}
+
+/// Digits only, no sign, no decimal point. Returns `None` for anything else.
+fn whole_number(text: &str) -> Option<u64> {
+    if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
+}
+
+/// The shape `YYYY-MM-DD` with a month of 1 to 12 and a day of 1 to 31. The server checks the
+/// calendar; this only catches typing errors.
+fn plausible_date(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('-').collect();
+    if parts.len() != 3 || parts[0].len() != 4 || parts[1].len() != 2 || parts[2].len() != 2 {
+        return false;
+    }
+    let all_digits = parts.iter().all(|p| p.bytes().all(|b| b.is_ascii_digit()));
+    let month: u32 = parts[1].parse().unwrap_or(0);
+    let day: u32 = parts[2].parse().unwrap_or(0);
+    all_digits && (1..=12).contains(&month) && (1..=31).contains(&day)
+}
+
+/// The request body for `POST /wms/receipts`. Assumes the form has passed [`check_receipt`].
+pub fn receipt_body(receipt: &Receipt) -> String {
+    let expiry = receipt.expiry.trim();
+    let version = receipt.version.trim();
+    serde_json::json!({
+        "bin": receipt.bin.trim(),
+        "item": receipt.item.trim(),
+        "lot": receipt.lot.trim(),
+        "qty": whole_number(receipt.qty.trim()).unwrap_or(0),
+        "expiry": if expiry.is_empty() { serde_json::Value::Null } else { expiry.into() },
+        "expected_version": whole_number(version),
+    })
+    .to_string()
+}
+
+/// The path for `GET /wms/stock`, with the item and bin percent-encoded.
+pub fn stock_path(lookup: &Lookup) -> String {
+    format!(
+        "/wms/stock?item={}&bin={}",
+        percent_encode(lookup.item.trim()),
+        percent_encode(lookup.bin.trim())
+    )
+}
+
+/// Send one request as the signed-in session, then decode the answer.
+fn request(
+    state: &AppState,
+    method: Method,
+    path: String,
+    body: Option<String>,
+    done: impl FnOnce(Result<String, ApiError>) + 'static,
+) {
+    let api = ApiClient::new(config::API_BASE, state.transport.clone());
+    let session = state.session.clone();
+    let diagnostics = state.diagnostics.clone();
+    let now = now_unix();
+    spawn(async move {
+        let result = api.call_session(&session, now, method, &path, body).await;
+        if let Err(error) = &result {
+            record_failure(&diagnostics, now, error);
+        }
+        done(result);
+    });
+}
+
+fn decode<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, ApiError> {
+    serde_json::from_str(text).map_err(|e| ApiError::Decode(e.to_string()))
+}
+
+/// Load the stock for the lookup (`GET /wms/stock`).
+pub fn load_stock(state: &AppState, wms: &Rc<WmsState>) {
+    let lookup = wms.lookup.get();
+    if lookup.bin.trim().is_empty() || lookup.item.trim().is_empty() {
+        wms.stock.set(Slot::Failed(ApiError::BadRequest(
+            "Enter the bin and the item to see their stock.".into(),
+        )));
+        return;
+    }
+    let generation = wms.next_generation();
+    wms.stock.set(Slot::Loading(generation));
+    let slot = wms.stock.clone();
+    request(
+        state,
+        Method::Get,
+        stock_path(&lookup),
+        None,
+        move |result| {
+            let result = result.and_then(|text| decode::<Stock>(&text));
+            let waiting = slot.with(|s| matches!(s, Slot::Loading(g) if *g == generation));
+            if waiting {
+                slot.set(match result {
+                    Ok(stock) => Slot::Ready(stock),
+                    Err(error) => Slot::Failed(error),
+                });
+            }
+        },
+    );
+}
+
+/// Post the receipt (`POST /wms/receipts`). Does nothing while one is in flight or while the form
+/// fails its checks.
+pub fn post_receipt(state: &AppState, wms: &Rc<WmsState>) {
+    if matches!(wms.post.get(), PostState::InFlight) {
+        return;
+    }
+    let receipt = wms.receipt.get();
+    if !check_receipt(&receipt).is_empty() {
+        return;
+    }
+    wms.post.set(PostState::InFlight);
+    let slot = wms.post.clone();
+    let body = receipt_body(&receipt);
+    request(
+        state,
+        Method::Post,
+        "/wms/receipts".into(),
+        Some(body),
+        move |result| {
+            slot.set(match result {
+                Ok(text) => match decode::<Received>(&text) {
+                    Ok(received) => PostState::Received(received),
+                    Err(error) => PostState::Failed(error),
+                },
+                Err(ApiError::VersionChanged) => PostState::VersionChanged,
+                Err(error) => PostState::Failed(error),
+            });
+        },
+    );
+}

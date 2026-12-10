@@ -1,0 +1,270 @@
+//! Warehouse screens (wms, wave 3) against a fake erp-server. The real route table and the real
+//! session guard are used; only the network is replaced. The module is mounted on its own, so
+//! these tests do not depend on which modules this build ships.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use base64::Engine;
+use tpt_app_erp_core::api::{ApiError, Request, Response, Transport};
+use tpt_app_erp_core::app::{apply, route_table, AppState, Module, Msg};
+use tpt_app_erp_wms::state::ReceiptField;
+use tpt_app_erp_wms::{LookupField, WmsModule, WmsMsg};
+use tpt_appfront::core::UITree;
+use tpt_appfront::test::{assert_accessible, text_of, walk};
+
+/// A fake erp-server. Answers by "METHOD /path" and records every request it receives.
+#[derive(Default)]
+struct FakeServer {
+    routes: RefCell<HashMap<String, (u16, String)>>,
+    seen: RefCell<Vec<Seen>>,
+}
+
+#[derive(Clone)]
+struct Seen {
+    line: String,
+    body: Option<String>,
+}
+
+impl FakeServer {
+    fn new() -> Rc<Self> {
+        let server = Rc::new(Self::default());
+        server.answer(STOCK, 200, STOCK_BODY);
+        server
+    }
+
+    fn answer(&self, key: &str, status: u16, body: &str) {
+        self.routes
+            .borrow_mut()
+            .insert(key.to_string(), (status, body.to_string()));
+    }
+
+    fn requests(&self, key: &str) -> Vec<Seen> {
+        self.seen
+            .borrow()
+            .iter()
+            .filter(|s| s.line == key)
+            .cloned()
+            .collect()
+    }
+}
+
+impl Transport for FakeServer {
+    async fn send(&self, request: Request) -> Result<Response, ApiError> {
+        let line = format!("{} {}", request.method.as_str(), request.path);
+        self.seen.borrow_mut().push(Seen {
+            line: line.clone(),
+            body: request.body.clone(),
+        });
+        let (status, body) = self
+            .routes
+            .borrow()
+            .get(&line)
+            .cloned()
+            .unwrap_or((404, r#"{"error":"not found"}"#.to_string()));
+        Ok(Response::new(status, body))
+    }
+}
+
+const BIN: &str = "7d6e0a2a-0000-4000-8000-000000000001";
+const ITEM: &str = "7d6e0a2a-0000-4000-8000-000000000002";
+
+const STOCK: &str = "GET /api/wms/stock?item=7d6e0a2a-0000-4000-8000-000000000002&bin=7d6e0a2a-0000-4000-8000-000000000001";
+const RECEIPTS: &str = "POST /api/wms/receipts";
+
+/// Stock at the bin: 12 on hand in one lot, expiring in 2027, with one serial.
+const STOCK_BODY: &str = r#"{"bin":"7d6e0a2a-0000-4000-8000-000000000001",
+"item":"7d6e0a2a-0000-4000-8000-000000000002","on_hand":12,"version":2,
+"lots":[{"lot":"LOT-1","expiry":"2027-03-01","on_hand":12,"serials":["SN-1"]}]}"#;
+
+/// The server's answer to a receipt of 12 units of LOT-1.
+const RECEIVED_BODY: &str = r#"{"bin":"7d6e0a2a-0000-4000-8000-000000000001",
+"item":"7d6e0a2a-0000-4000-8000-000000000002","lot":"LOT-1","qty":12,"expiry":null,
+"on_hand":12,"version":3}"#;
+
+/// An unsigned token with the given claims. The app reads claims and does not check signatures.
+fn token(claims: &str) -> String {
+    let header = URL_SAFE_NO_PAD.encode(br#"{"alg":"HS256","typ":"JWT"}"#);
+    let body = URL_SAFE_NO_PAD.encode(claims.as_bytes());
+    format!("{header}.{body}.sig")
+}
+
+const RECEIVER: &str = r#"{"sub":"rita","tenant":"acme","roles":["receiver"]}"#;
+const VIEWER: &str = r#"{"sub":"vic","tenant":"acme","roles":["viewer"]}"#;
+
+fn modules() -> Vec<Box<dyn Module>> {
+    vec![Box::new(WmsModule)]
+}
+
+fn signed_in(server: &Rc<FakeServer>, claims: &str) -> AppState {
+    let state = AppState::new().with_transport(server.clone());
+    state.token_draft.set(token(claims));
+    apply(&state, &modules(), Msg::SignIn);
+    state
+}
+
+fn render(state: &AppState, path: &str) -> UITree<Msg> {
+    route_table(state.clone(), &modules())
+        .unwrap()
+        .resolve(path)
+}
+
+fn all_text(ui: &UITree<Msg>) -> String {
+    let mut parts: Vec<String> = walk(ui)
+        .into_iter()
+        .filter_map(text_of)
+        .map(str::to_string)
+        .collect();
+    // Data grid cells are not text nodes, so add their rows explicitly.
+    for node in walk(ui) {
+        if let tpt_appfront::core::NodeKind::DataGrid { rows, .. } = &node.kind {
+            for row in rows {
+                parts.push(row.join(" "));
+            }
+        }
+    }
+    parts.join(" | ")
+}
+
+fn wms(state: &AppState, message: WmsMsg) {
+    apply(state, &modules(), Msg::Module(Rc::new(message)));
+}
+
+fn look_up(state: &AppState, bin: &str, item: &str) {
+    wms(state, WmsMsg::Lookup(LookupField::Bin, bin.into()));
+    wms(state, WmsMsg::Lookup(LookupField::Item, item.into()));
+}
+
+fn fill_receipt(state: &AppState, qty: &str) {
+    wms(state, WmsMsg::Receipt(ReceiptField::Bin, BIN.into()));
+    wms(state, WmsMsg::Receipt(ReceiptField::Item, ITEM.into()));
+    wms(state, WmsMsg::Receipt(ReceiptField::Lot, "LOT-1".into()));
+    wms(state, WmsMsg::Receipt(ReceiptField::Qty, qty.into()));
+}
+
+#[test]
+fn stock_at_a_bin_is_looked_up_and_shown_with_its_lots() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/stock");
+    look_up(&state, BIN, ITEM);
+    wms(&state, WmsMsg::ShowStock);
+
+    assert_eq!(server.requests(STOCK).len(), 1, "one lookup is sent");
+    let text = all_text(&render(&state, "/wms/stock"));
+    assert!(text.contains("On hand: 12"), "{text}");
+    assert!(text.contains("Version: 2"), "{text}");
+    assert!(text.contains("LOT-1"), "{text}");
+    assert!(text.contains("2027-03-01"), "{text}");
+    assert_accessible(&render(&state, "/wms/stock"));
+}
+
+#[test]
+fn a_lookup_with_a_blank_field_is_never_sent() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, RECEIVER);
+    look_up(&state, BIN, "  ");
+    wms(&state, WmsMsg::ShowStock);
+
+    assert!(server.seen.borrow().is_empty(), "nothing is sent");
+    let text = all_text(&render(&state, "/wms/stock"));
+    assert!(
+        text.contains("Enter the bin and the item to see their stock."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_receipt_with_a_fractional_quantity_is_never_sent() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/receive");
+    fill_receipt(&state, "2.5");
+    wms(&state, WmsMsg::PostReceipt);
+
+    assert!(
+        server.requests(RECEIPTS).is_empty(),
+        "a fractional quantity must not reach the server"
+    );
+    let text = all_text(&render(&state, "/wms/receive"));
+    assert!(
+        text.contains("Quantity must be a whole number of at least 1."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_valid_receipt_sends_whole_numbers_and_shows_the_new_stock() {
+    let server = FakeServer::new();
+    server.answer(RECEIPTS, 201, RECEIVED_BODY);
+    let state = signed_in(&server, RECEIVER);
+    render(&state, "/wms/receive");
+    fill_receipt(&state, "12");
+    wms(&state, WmsMsg::PostReceipt);
+
+    let sent = server.requests(RECEIPTS);
+    assert_eq!(sent.len(), 1);
+    let body: serde_json::Value =
+        serde_json::from_str(sent[0].body.as_deref().unwrap_or("")).unwrap();
+    assert_eq!(body["qty"], 12, "quantity is sent as a number");
+    assert_eq!(body["lot"], "LOT-1");
+    assert!(body["expiry"].is_null(), "a blank expiry is sent as null");
+    assert!(body["expected_version"].is_null());
+
+    let text = all_text(&render(&state, "/wms/receive"));
+    assert!(
+        text.contains("Received 12 unit(s) of lot LOT-1. On hand is now 12, version 3."),
+        "{text}"
+    );
+    assert_accessible(&render(&state, "/wms/receive"));
+}
+
+#[test]
+fn an_expiry_and_a_version_are_sent_as_typed() {
+    let server = FakeServer::new();
+    server.answer(RECEIPTS, 201, RECEIVED_BODY);
+    let state = signed_in(&server, RECEIVER);
+    fill_receipt(&state, "12");
+    wms(
+        &state,
+        WmsMsg::Receipt(ReceiptField::Expiry, "2027-03-01".into()),
+    );
+    wms(&state, WmsMsg::Receipt(ReceiptField::Version, "2".into()));
+    wms(&state, WmsMsg::PostReceipt);
+
+    let body: serde_json::Value =
+        serde_json::from_str(server.requests(RECEIPTS)[0].body.as_deref().unwrap_or("")).unwrap();
+    assert_eq!(body["expiry"], "2027-03-01");
+    assert_eq!(body["expected_version"], 2);
+}
+
+#[test]
+fn a_stale_version_asks_the_user_to_read_the_stock_again() {
+    let server = FakeServer::new();
+    server.answer(RECEIPTS, 412, r#"{"error":"version changed"}"#);
+    let state = signed_in(&server, RECEIVER);
+    fill_receipt(&state, "12");
+    wms(&state, WmsMsg::Receipt(ReceiptField::Version, "2".into()));
+    wms(&state, WmsMsg::PostReceipt);
+
+    let text = all_text(&render(&state, "/wms/receive"));
+    assert!(
+        text.contains("The stock changed since you read it."),
+        "{text}"
+    );
+    assert!(!text.contains("Received 12"), "{text}");
+}
+
+#[test]
+fn a_viewer_sees_stock_but_not_the_receipt_form() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, VIEWER);
+    let stock = all_text(&render(&state, "/wms/stock"));
+    assert!(stock.contains("Show stock"), "{stock}");
+
+    let receive = all_text(&render(&state, "/wms/receive"));
+    assert!(!receive.contains("Post receipt"), "{receive}");
+    assert!(!receive.contains("Quantity"), "{receive}");
+}
