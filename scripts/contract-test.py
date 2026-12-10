@@ -231,6 +231,33 @@ def check_wms():
     status, _ = call("POST", "/wms/receipts", receiver, {**receipt, "lot": "  "})
     check("a receipt with a blank lot is 422", status == 422, f"got {status}")
 
+    picker = mint(["picker"], "contract-picker")
+    pick = {"item": item, "bin": bin_id, "qty": 5, "lot": lot}
+    status, _ = call("POST", "/wms/picks", viewer, pick)
+    check("POST /wms/picks as viewer is 403", status == 403, f"got {status}")
+
+    status, body = call("POST", "/wms/picks", picker, pick)
+    check("POST /wms/picks as picker is 200", status == 200, f"got {status} {body!r}")
+    consumed = body.get("consumed") if isinstance(body, dict) else None
+    check(
+        "a pick answers with the lots it consumed (lot, qty, serials)",
+        isinstance(consumed, list)
+        and all(has_fields(c, ["lot", "qty", "serials"]) for c in consumed)
+        and sum(c.get("qty", 0) for c in consumed) == 5,
+        f"body {body!r}",
+    )
+
+    status, body = call("POST", "/wms/picks", picker, {**pick, "qty": 100})
+    check("a pick larger than the stock is 409", status == 409, f"got {status} {body!r}")
+    check(
+        "the shortage reply names the problem in an error field",
+        has_fields(body, ["error"]),
+        f"body {body!r}",
+    )
+
+    status, _ = call("POST", "/wms/picks", picker, {**pick, "qty": 1, "expected_version": 99})
+    check("a pick against a stale version is 412", status == 412, f"got {status}")
+
 
 def main():
     if len(SECRET.encode()) < 32:
