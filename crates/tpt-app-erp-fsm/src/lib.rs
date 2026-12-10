@@ -22,7 +22,7 @@ const CUSTOMERS: Resource = Resource {
     api: "/fsm/customers",
     title: "Customers",
     nav: Some("Customers"),
-    list_key: "items",
+    list_key: "customers",
     read: &[],
     write: DISPATCHER,
     columns: &[
@@ -42,7 +42,7 @@ const SITES: Resource = Resource {
     api: "/fsm/sites",
     title: "Sites",
     nav: Some("Sites"),
-    list_key: "items",
+    list_key: "sites",
     read: &[],
     write: DISPATCHER,
     columns: &[
@@ -64,7 +64,7 @@ const EQUIPMENT: Resource = Resource {
     api: "/fsm/equipment",
     title: "Equipment",
     nav: Some("Equipment"),
-    list_key: "items",
+    list_key: "equipment",
     read: &[],
     write: DISPATCHER,
     columns: &[
@@ -86,7 +86,7 @@ const JOBS: Resource = Resource {
     api: "/fsm/jobs",
     title: "Jobs",
     nav: Some("Jobs"),
-    list_key: "items",
+    list_key: "jobs",
     read: &[],
     write: DISPATCHER,
     columns: &[

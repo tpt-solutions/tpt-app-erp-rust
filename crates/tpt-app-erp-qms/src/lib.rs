@@ -16,7 +16,7 @@ const CHECKLISTS: Resource = Resource {
     api: "/qms/checklists",
     title: "Checklists",
     nav: Some("Checklists"),
-    list_key: "items",
+    list_key: "checklists",
     read: &[],
     write: QUALITY_MANAGER,
     columns: &[
@@ -41,7 +41,7 @@ const INSPECTIONS: Resource = Resource {
     api: "/qms/inspections",
     title: "Inspections",
     nav: Some("Inspections"),
-    list_key: "items",
+    list_key: "inspections",
     read: &[],
     write: INSPECTOR,
     columns: &[
@@ -63,7 +63,7 @@ const NON_CONFORMANCES: Resource = Resource {
     api: "/qms/nonconformances",
     title: "Non-conformances",
     nav: Some("Non-conformances"),
-    list_key: "items",
+    list_key: "nonconformances",
     read: &[],
     write: INSPECTOR,
     columns: &[
@@ -104,7 +104,7 @@ const ACTIONS: Resource = Resource {
     api: "/qms/actions",
     title: "Corrective and preventive actions",
     nav: Some("Actions"),
-    list_key: "items",
+    list_key: "actions",
     read: &[],
     write: QUALITY_MANAGER,
     columns: &[
@@ -126,7 +126,7 @@ const DOCUMENTS: Resource = Resource {
     api: "/qms/documents",
     title: "Controlled documents",
     nav: Some("Documents"),
-    list_key: "items",
+    list_key: "documents",
     read: &[],
     write: QUALITY_MANAGER,
     columns: &[

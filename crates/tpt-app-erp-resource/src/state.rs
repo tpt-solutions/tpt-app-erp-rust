@@ -8,7 +8,7 @@ use std::rc::Rc;
 use rust_decimal::Decimal;
 use serde_json::{json, Map, Value};
 use tpt_app_erp_core::api::diagnostics::record_failure;
-use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method};
+use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method, Reply};
 use tpt_app_erp_core::app::{now_unix, AppState};
 use tpt_app_erp_core::auth::pkce::percent_encode;
 use tpt_app_erp_core::config;
@@ -57,6 +57,9 @@ pub struct ResourceState {
     pub drafts: Signal<HashMap<String, HashMap<String, String>>>,
     /// The state of each create, save and action, keyed as its form or `api#id!action`.
     pub posts: Signal<HashMap<String, Post>>,
+    /// The `ETag` each record was read with, keyed by `api#id`. Sent back as `If-Match` on save so
+    /// a save over a newer version is refused with a 412 rather than silently overwriting it.
+    pub etags: Signal<HashMap<String, String>>,
 }
 
 impl Default for ResourceState {
@@ -69,6 +72,7 @@ impl Default for ResourceState {
             records: Signal::new(HashMap::new()),
             drafts: Signal::new(HashMap::new()),
             posts: Signal::new(HashMap::new()),
+            etags: Signal::new(HashMap::new()),
         }
     }
 }
@@ -84,6 +88,7 @@ impl ResourceState {
             self.records.set(HashMap::new());
             self.drafts.set(HashMap::new());
             self.posts.set(HashMap::new());
+            self.etags.set(HashMap::new());
         }
     }
 
@@ -272,14 +277,17 @@ fn request(
     method: Method,
     path: String,
     body: Option<String>,
-    done: impl FnOnce(Result<String, ApiError>) + 'static,
+    if_match: Option<String>,
+    done: impl FnOnce(Result<Reply, ApiError>) + 'static,
 ) {
     let api = ApiClient::new(config::API_BASE, state.transport.clone());
     let session = state.session.clone();
     let diagnostics = state.diagnostics.clone();
     let now = now_unix();
     spawn(async move {
-        let result = api.call_session(&session, now, method, &path, body).await;
+        let result = api
+            .call_session_with(&session, now, method, &path, body, if_match.as_deref())
+            .await;
         if let Err(error) = &result {
             record_failure(&diagnostics, now, error);
         }
@@ -328,12 +336,13 @@ pub fn load_list(state: &AppState, res: &Rc<ResourceState>, resource: &Resource,
         Method::Get,
         list_path(resource.api, page.max(1)),
         None,
+        None,
         move |result| {
             settle(
                 &signal,
                 &key,
                 generation,
-                result.and_then(|text| decode(&text)),
+                result.and_then(|reply| decode(&reply.body)),
             );
         },
     );
@@ -350,13 +359,22 @@ pub fn load_record(state: &AppState, res: &Rc<ResourceState>, resource: &Resourc
     let drafts = res.drafts.clone();
     let fields = resource.fields;
     let form_key = key.clone();
+    let etags = res.etags.clone();
     request(
         state,
         Method::Get,
         format!("{}/{}", resource.api, percent_encode(id)),
         None,
+        None,
         move |result| {
-            let result = result.and_then(|text| decode(&text));
+            let result = result.and_then(|reply| {
+                if let Some(tag) = &reply.etag {
+                    let mut all = etags.get();
+                    all.insert(form_key.clone(), tag.clone());
+                    etags.set(all);
+                }
+                decode(&reply.body)
+            });
             if let Ok(record) = &result {
                 let mut all = drafts.get();
                 all.insert(form_key.clone(), draft_from(fields, record));
@@ -377,7 +395,8 @@ fn in_flight(res: &ResourceState, key: &str) -> bool {
     matches!(res.posts.get().get(key), Some(Post::InFlight))
 }
 
-/// Send a body and record the answer under `key`.
+/// Send a body and record the answer under `key`. `if_match` is the version the record was read
+/// with. A save (PUT) stores the version in the answer, so the next save sends that one.
 fn send(
     state: &AppState,
     res: &Rc<ResourceState>,
@@ -385,17 +404,33 @@ fn send(
     method: Method,
     path: String,
     body: Option<Value>,
+    if_match: Option<String>,
 ) {
+    let store_etag = matches!(method, Method::Put);
     set_post(res, &key, Post::InFlight);
     let posts = res.posts.clone();
+    let etags = res.etags.clone();
     request(
         state,
         method,
         path,
         body.map(|b| b.to_string()),
+        if_match,
         move |result| {
-            let post = match result.and_then(|text| decode(&text)) {
-                Ok(value) => Post::Done(value),
+            let post = match result {
+                Ok(reply) => {
+                    if store_etag {
+                        if let Some(tag) = &reply.etag {
+                            let mut all = etags.get();
+                            all.insert(key.clone(), tag.clone());
+                            etags.set(all);
+                        }
+                    }
+                    match decode(&reply.body) {
+                        Ok(value) => Post::Done(value),
+                        Err(error) => Post::Failed(error),
+                    }
+                }
                 Err(error) => Post::Failed(error),
             };
             let mut all = posts.get();
@@ -419,6 +454,7 @@ pub fn create(state: &AppState, res: &Rc<ResourceState>, resource: &Resource) {
             Method::Post,
             resource.api.to_string(),
             Some(body),
+            None,
         ),
         Err(problem) => set_post(res, &key, Post::Refused(problem)),
     }
@@ -430,6 +466,8 @@ pub fn save(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, id: 
     if in_flight(res, &key) {
         return;
     }
+    // The version the form was opened with. A stale one is refused by the server with a 412.
+    let if_match = res.etags.get().get(&key).cloned();
     match build_body(resource.fields, &res.form(&key)) {
         Ok(body) => send(
             state,
@@ -438,6 +476,7 @@ pub fn save(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, id: 
             Method::Put,
             format!("{}/{}", resource.api, percent_encode(id)),
             Some(body),
+            if_match,
         ),
         Err(problem) => set_post(res, &key, Post::Refused(problem)),
     }
@@ -458,11 +497,11 @@ pub fn act(
     }
     let path = format!("{}/{}/{}", resource.api, percent_encode(id), action.path);
     if action.fields.is_empty() {
-        send(state, res, key, Method::Post, path, None);
+        send(state, res, key, Method::Post, path, None, None);
         return;
     }
     match build_body(action.fields, &res.form(&key)) {
-        Ok(body) => send(state, res, key, Method::Post, path, Some(body)),
+        Ok(body) => send(state, res, key, Method::Post, path, Some(body), None),
         Err(problem) => set_post(res, &key, Post::Refused(problem)),
     }
 }

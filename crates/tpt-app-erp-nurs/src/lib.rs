@@ -1,13 +1,14 @@
-//! The nursery module (nurs, wave 6): varieties, locations, containers, batches, moves, losses,
-//! health records and orders.
+//! The nursery module (nurs, wave 6): varieties, locations, batches, moves, losses, health records
+//! and orders.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the stage changes, the live-count check on a
 //! loss and the order allocations. The bench and bay map and the availability view by ready date are
 //! bespoke and are not built here. The grower's round entry is a handheld layout, not built here.
+//! The containers resource was removed: the server has no `/nurs/containers` route.
 
 use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
 
-/// Managers write the catalogue: varieties, locations and containers.
+/// Managers write the catalogue: varieties and locations.
 const MANAGER: &[&str] = &["manager", "admin"];
 /// Growers move batches, record losses and health.
 const GROWER: &[&str] = &["grower", "manager", "admin"];
@@ -22,7 +23,7 @@ const VARIETIES: Resource = Resource {
     api: "/nurs/varieties",
     title: "Varieties",
     nav: Some("Varieties"),
-    list_key: "items",
+    list_key: "varieties",
     read: &[],
     write: MANAGER,
     columns: &[
@@ -42,7 +43,7 @@ const LOCATIONS: Resource = Resource {
     api: "/nurs/locations",
     title: "Locations",
     nav: Some("Locations"),
-    list_key: "items",
+    list_key: "locations",
     read: &[],
     write: MANAGER,
     columns: &[
@@ -57,32 +58,12 @@ const LOCATIONS: Resource = Resource {
     actions: &[],
 };
 
-const CONTAINERS: Resource = Resource {
-    routes: routes!("/nurs/containers"),
-    api: "/nurs/containers",
-    title: "Containers",
-    nav: Some("Containers"),
-    list_key: "items",
-    read: &[],
-    write: MANAGER,
-    columns: &[
-        Field::new("name", "Name", Kind::Text),
-        Field::new("size", "Size", Kind::Text),
-    ],
-    fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
-        Field::new("size", "Size", Kind::Text),
-    ],
-    create: true,
-    actions: &[],
-};
-
 const BATCHES: Resource = Resource {
     routes: routes!("/nurs/batches"),
     api: "/nurs/batches",
     title: "Batches",
     nav: Some("Batches"),
-    list_key: "items",
+    list_key: "batches",
     read: &[],
     write: GROWER,
     columns: &[
@@ -139,7 +120,7 @@ const ORDERS: Resource = Resource {
     api: "/nurs/orders",
     title: "Orders",
     nav: Some("Orders"),
-    list_key: "items",
+    list_key: "orders",
     read: &[],
     write: SALES,
     columns: &[
@@ -160,7 +141,7 @@ const ORDERS: Resource = Resource {
 };
 
 /// The module's resources, in nav order.
-pub const RESOURCES: &[Resource] = &[VARIETIES, LOCATIONS, CONTAINERS, BATCHES, ORDERS];
+pub const RESOURCES: &[Resource] = &[VARIETIES, LOCATIONS, BATCHES, ORDERS];
 
 /// The nursery module. Its id is `nurs`.
 pub fn module() -> ResourceModule {

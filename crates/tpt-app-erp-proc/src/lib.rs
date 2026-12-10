@@ -39,7 +39,7 @@ const REQUISITIONS: Resource = Resource {
     api: "/proc/requisitions",
     title: "Requisitions",
     nav: Some("Requisitions"),
-    list_key: "items",
+    list_key: "requisitions",
     read: &[],
     write: REQUESTER,
     columns: &[
@@ -64,7 +64,7 @@ const ORDERS: Resource = Resource {
     api: "/proc/orders",
     title: "Purchase orders",
     nav: Some("Purchase orders"),
-    list_key: "items",
+    list_key: "orders",
     read: &[],
     write: BUYER,
     columns: &[

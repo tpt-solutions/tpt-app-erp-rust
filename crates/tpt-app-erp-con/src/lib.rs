@@ -21,7 +21,7 @@ const JOBS: Resource = Resource {
     api: "/con/jobs",
     title: "Jobs",
     nav: Some("Jobs"),
-    list_key: "items",
+    list_key: "jobs",
     read: &[],
     write: PROJECT_MANAGER,
     columns: &[
@@ -42,7 +42,7 @@ const COST_CODES: Resource = Resource {
     api: "/con/cost-codes",
     title: "Cost codes",
     nav: Some("Cost codes"),
-    list_key: "items",
+    list_key: "cost_codes",
     read: &[],
     write: PROJECT_MANAGER,
     columns: &[
@@ -62,7 +62,7 @@ const BUDGETS: Resource = Resource {
     api: "/con/budgets",
     title: "Budgets",
     nav: Some("Budgets"),
-    list_key: "items",
+    list_key: "budgets",
     read: &[],
     write: PROJECT_MANAGER,
     columns: &[
@@ -82,7 +82,7 @@ const SUBCONTRACTS: Resource = Resource {
     api: "/con/subcontracts",
     title: "Subcontracts",
     nav: Some("Subcontracts"),
-    list_key: "items",
+    list_key: "subcontracts",
     read: &[],
     write: CONTRACTS,
     columns: &[
@@ -104,7 +104,7 @@ const CHANGE_ORDERS: Resource = Resource {
     api: "/con/change-orders",
     title: "Change orders",
     nav: Some("Change orders"),
-    list_key: "items",
+    list_key: "change_orders",
     read: &[],
     write: PROJECT_MANAGER,
     columns: &[

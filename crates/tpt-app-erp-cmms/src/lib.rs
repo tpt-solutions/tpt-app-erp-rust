@@ -64,7 +64,7 @@ const SCHEDULES: Resource = Resource {
     api: "/cmms/schedules",
     title: "Preventive schedules",
     nav: Some("Schedules"),
-    list_key: "items",
+    list_key: "schedules",
     read: &[],
     write: PLANNER,
     columns: &[
@@ -87,7 +87,7 @@ const WORK_ORDERS: Resource = Resource {
     api: "/cmms/work-orders",
     title: "Work orders",
     nav: Some("Work orders"),
-    list_key: "items",
+    list_key: "work_orders",
     read: &[],
     write: TECHNICIAN,
     columns: &[

@@ -217,6 +217,34 @@ impl<T: Transport> ApiClient<T> {
     /// The bearer comes from the session, not from the caller. An expired or missing session is
     /// signed out and the request is never sent. A 401 from the server also signs out. Either way
     /// the caller gets [`ApiError::Unauthorized`] and decides where to go next.
+    /// Like [`ApiClient::call_session`], with an optional `If-Match` version. The reply keeps the
+    /// `ETag`, so the caller can send it back on the next edit (kit K7). A 412 is
+    /// [`ApiError::VersionChanged`].
+    pub async fn call_session_with(
+        &self,
+        sessions: &SessionStore,
+        now_unix: u64,
+        method: Method,
+        path: &str,
+        body: Option<String>,
+        if_match: Option<&str>,
+    ) -> Result<Reply, ApiError> {
+        let session = match sessions.current() {
+            Some(session) if !session.is_expired(now_unix) => session,
+            _ => {
+                sessions.sign_out();
+                return Err(ApiError::Unauthorized);
+            }
+        };
+        let result = self
+            .call_with(method, path, Some(session.token()), body, if_match)
+            .await;
+        if matches!(result, Err(ApiError::Unauthorized)) {
+            sessions.sign_out();
+        }
+        result
+    }
+
     pub async fn call_session(
         &self,
         sessions: &SessionStore,

@@ -17,7 +17,7 @@ const RESOURCES_RES: Resource = Resource {
     api: "/rent/resources",
     title: "Rentable resources",
     nav: Some("Resources"),
-    list_key: "items",
+    list_key: "resources",
     read: &[],
     write: RENTAL_MANAGER,
     columns: &[
@@ -44,7 +44,7 @@ const CUSTOMERS: Resource = Resource {
     api: "/rent/customers",
     title: "Customers",
     nav: Some("Customers"),
-    list_key: "items",
+    list_key: "customers",
     read: &[],
     write: AGENT,
     columns: &[
@@ -64,7 +64,7 @@ const BOOKINGS: Resource = Resource {
     api: "/rent/bookings",
     title: "Bookings",
     nav: Some("Bookings"),
-    list_key: "items",
+    list_key: "bookings",
     read: &[],
     write: AGENT,
     columns: &[

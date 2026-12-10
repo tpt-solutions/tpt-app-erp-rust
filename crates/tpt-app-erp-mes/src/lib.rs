@@ -95,11 +95,8 @@ const WIP: Resource = Resource {
     list_key: "items",
     read: &[],
     write: OPERATOR,
-    columns: &[
-        Field::new("serial", "Serial", Kind::Text),
-        Field::new("state", "State", Kind::Text),
-        Field::new("work_order", "Work order", Kind::Text),
-    ],
+    // The server has no list route for WIP (only POST and GET by id), so this is create-only.
+    columns: &[],
     fields: &[
         Field::new("work_order", "Work order id", Kind::Text).required(),
         Field::new("serial", "Serial", Kind::Text),

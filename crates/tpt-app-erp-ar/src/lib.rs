@@ -40,7 +40,7 @@ const INVOICES: Resource = Resource {
     api: "/ar/invoices",
     title: "Invoices",
     nav: Some("Invoices"),
-    list_key: "items",
+    list_key: "invoices",
     read: &[],
     write: BILLER,
     columns: &[

@@ -15,7 +15,7 @@ const PLANS: Resource = Resource {
     api: "/subs/plans",
     title: "Plans",
     nav: Some("Plans"),
-    list_key: "items",
+    list_key: "plans",
     read: &[],
     write: BILLING_ADMIN,
     columns: &[
@@ -37,7 +37,7 @@ const SUBSCRIPTIONS: Resource = Resource {
     api: "/subs/subscriptions",
     title: "Subscriptions",
     nav: Some("Subscriptions"),
-    list_key: "items",
+    list_key: "subscriptions",
     read: &[],
     write: SUPPORT,
     columns: &[

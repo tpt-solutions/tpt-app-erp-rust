@@ -17,7 +17,7 @@ const PROPERTIES: Resource = Resource {
     api: "/re/properties",
     title: "Properties",
     nav: Some("Properties"),
-    list_key: "items",
+    list_key: "properties",
     read: &[],
     write: MANAGER,
     columns: &[
@@ -37,7 +37,7 @@ const UNITS: Resource = Resource {
     api: "/re/units",
     title: "Units",
     nav: Some("Units"),
-    list_key: "items",
+    list_key: "units",
     read: &[],
     write: MANAGER,
     columns: &[
@@ -59,7 +59,7 @@ const TENANTS: Resource = Resource {
     api: "/re/tenants",
     title: "Tenants",
     nav: Some("Tenants"),
-    list_key: "items",
+    list_key: "tenants",
     read: &[],
     write: MANAGER,
     columns: &[
@@ -79,7 +79,7 @@ const LEASES: Resource = Resource {
     api: "/re/leases",
     title: "Leases",
     nav: Some("Leases"),
-    list_key: "items",
+    list_key: "leases",
     read: &[],
     write: MANAGER,
     columns: &[
@@ -128,10 +128,10 @@ const CHARGE_RUNS: Resource = Resource {
 
 const MAINTENANCE: Resource = Resource {
     routes: routes!("/re/maintenance"),
-    api: "/re/maintenance-requests",
+    api: "/re/maintenance",
     title: "Maintenance requests",
     nav: Some("Maintenance"),
-    list_key: "items",
+    list_key: "maintenance",
     read: &[],
     write: &["tenant", "property_manager", "admin"],
     columns: &[

@@ -26,7 +26,7 @@ const RECIPES: Resource = Resource {
     api: "/brew/recipes",
     title: "Recipes",
     nav: Some("Recipes"),
-    list_key: "items",
+    list_key: "recipes",
     read: &[],
     write: BREWMASTER,
     columns: &[
@@ -48,7 +48,7 @@ const VESSELS: Resource = Resource {
     api: "/brew/vessels",
     title: "Vessels",
     nav: Some("Vessels"),
-    list_key: "items",
+    list_key: "vessels",
     read: &[],
     write: BREWMASTER,
     columns: &[
@@ -74,7 +74,7 @@ const BATCHES: Resource = Resource {
     api: "/brew/batches",
     title: "Batches",
     nav: Some("Batches"),
-    list_key: "items",
+    list_key: "batches",
     read: &[],
     write: CELLAR,
     columns: &[

@@ -327,3 +327,42 @@ impl Module for ResourceModule {
         Update::Stay
     }
 }
+
+/// A domain module made of parts: its generic resource screens, and any bespoke screens (for
+/// example a checkout or a register) that the generic description cannot express. Nav links and
+/// screens are joined in order. A message goes to the first part that handles it.
+pub struct Composite {
+    id: &'static str,
+    parts: Vec<Box<dyn Module>>,
+}
+
+impl Composite {
+    /// A module with these parts. The id is the module's id in the build.
+    pub fn new(id: &'static str, parts: Vec<Box<dyn Module>>) -> Self {
+        Self { id, parts }
+    }
+}
+
+impl Module for Composite {
+    fn id(&self) -> &'static str {
+        self.id
+    }
+
+    fn nav(&self) -> Vec<NavLink> {
+        self.parts.iter().flat_map(|p| p.nav()).collect()
+    }
+
+    fn screens(&self, state: &AppState) -> Vec<Screen> {
+        self.parts.iter().flat_map(|p| p.screens(state)).collect()
+    }
+
+    fn update(&self, state: &AppState, payload: &dyn Any) -> Update {
+        for part in &self.parts {
+            let update = part.update(state, payload);
+            if !matches!(update, Update::Ignored) {
+                return update;
+            }
+        }
+        Update::Ignored
+    }
+}

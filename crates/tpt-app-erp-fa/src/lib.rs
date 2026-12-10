@@ -13,7 +13,7 @@ const CATEGORIES: Resource = Resource {
     api: "/fa/categories",
     title: "Asset categories",
     nav: Some("Categories"),
-    list_key: "items",
+    list_key: "categories",
     read: &[],
     write: ACCOUNTANT,
     columns: &[
@@ -41,7 +41,7 @@ const ASSETS: Resource = Resource {
     api: "/fa/assets",
     title: "Fixed assets",
     nav: Some("Assets"),
-    list_key: "items",
+    list_key: "assets",
     read: &[],
     write: ACCOUNTANT,
     columns: &[

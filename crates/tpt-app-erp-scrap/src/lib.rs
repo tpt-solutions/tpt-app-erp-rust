@@ -19,7 +19,7 @@ const SELLERS: Resource = Resource {
     api: "/scrap/sellers",
     title: "Sellers",
     nav: Some("Sellers"),
-    list_key: "items",
+    list_key: "sellers",
     read: &[],
     write: BUYER,
     columns: &[
@@ -39,7 +39,7 @@ const MATERIALS: Resource = Resource {
     api: "/scrap/materials",
     title: "Materials",
     nav: Some("Materials"),
-    list_key: "items",
+    list_key: "materials",
     read: &[],
     write: BUYER,
     columns: &[
@@ -59,7 +59,7 @@ const PRICES: Resource = Resource {
     api: "/scrap/price-list",
     title: "Price list",
     nav: Some("Prices"),
-    list_key: "items",
+    list_key: "prices",
     read: &[],
     write: BUYER,
     columns: &[
@@ -81,7 +81,7 @@ const TICKETS: Resource = Resource {
     api: "/scrap/tickets",
     title: "Tickets",
     nav: Some("Tickets"),
-    list_key: "items",
+    list_key: "tickets",
     read: &[],
     write: SCALE,
     columns: &[
@@ -148,7 +148,7 @@ const LOADS: Resource = Resource {
     api: "/scrap/loads",
     title: "Outbound loads",
     nav: Some("Loads"),
-    list_key: "items",
+    list_key: "loads",
     read: &[],
     write: DISPATCHER,
     columns: &[

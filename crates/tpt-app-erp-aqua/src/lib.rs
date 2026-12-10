@@ -18,7 +18,7 @@ const UNITS: Resource = Resource {
     api: "/aqua/units",
     title: "Units",
     nav: Some("Units"),
-    list_key: "items",
+    list_key: "units",
     read: &[],
     write: FARM_MANAGER,
     columns: &[
@@ -38,7 +38,7 @@ const BATCHES: Resource = Resource {
     api: "/aqua/batches",
     title: "Stocking batches",
     nav: Some("Batches"),
-    list_key: "items",
+    list_key: "batches",
     read: &[],
     write: TECHNICIAN,
     columns: &[
@@ -104,7 +104,7 @@ const ALARMS: Resource = Resource {
     api: "/aqua/alarms",
     title: "Alarm rules",
     nav: Some("Alarms"),
-    list_key: "items",
+    list_key: "alarms",
     read: &[],
     write: FARM_MANAGER,
     columns: &[

@@ -20,7 +20,7 @@ const BERTHS: Resource = Resource {
     api: "/marina/berths",
     title: "Berths",
     nav: Some("Berths"),
-    list_key: "items",
+    list_key: "berths",
     read: &[],
     write: DOCKMASTER,
     columns: &[
@@ -44,7 +44,7 @@ const VESSELS: Resource = Resource {
     api: "/marina/vessels",
     title: "Vessels",
     nav: Some("Vessels"),
-    list_key: "items",
+    list_key: "vessels",
     read: &[],
     write: DOCKMASTER,
     columns: &[
@@ -67,7 +67,7 @@ const OWNERS: Resource = Resource {
     api: "/marina/owners",
     title: "Owners",
     nav: Some("Owners"),
-    list_key: "items",
+    list_key: "owners",
     read: &[],
     write: DOCKMASTER,
     columns: &[
@@ -87,7 +87,7 @@ const BOOKINGS: Resource = Resource {
     api: "/marina/bookings",
     title: "Bookings",
     nav: Some("Bookings"),
-    list_key: "items",
+    list_key: "bookings",
     read: &[],
     write: DOCKMASTER,
     columns: &[
@@ -114,7 +114,7 @@ const HAULOUTS: Resource = Resource {
     api: "/marina/haulouts",
     title: "Haul-outs",
     nav: Some("Haul-outs"),
-    list_key: "items",
+    list_key: "haulouts",
     read: &[],
     write: YARD,
     columns: &[
@@ -136,7 +136,7 @@ const YARD_WORK: Resource = Resource {
     api: "/marina/work-orders",
     title: "Yard work orders",
     nav: Some("Yard work"),
-    list_key: "items",
+    list_key: "work_orders",
     read: &[],
     write: YARD,
     columns: &[

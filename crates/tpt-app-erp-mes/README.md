@@ -17,6 +17,8 @@ built here; see the gaps below.
 
 ## Gaps
 
+- Work in progress is create-only: the server has no list route for it (only POST and GET by id).
+
 - Bespoke screens from the design doc are not built.
 - Field lists follow the design doc's entity sections. Fields the server adds later need a line in
   `src/lib.rs`. Money fields are sent as bare decimal strings; confirm each against the server

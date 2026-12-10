@@ -50,7 +50,7 @@ const BILLS: Resource = Resource {
     api: "/ap/bills",
     title: "Bills",
     nav: Some("Bills"),
-    list_key: "items",
+    list_key: "bills",
     read: &[],
     write: CLERK,
     columns: &[

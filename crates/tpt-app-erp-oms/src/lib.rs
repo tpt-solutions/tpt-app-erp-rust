@@ -1,10 +1,12 @@
 //! The e-commerce orders module (oms, wave 1): the product catalog and orders.
 //!
-//! Built on [`tpt_app_erp_resource`]. The server owns every price check, stock reservation and
-//! order transition; this crate only describes the screens. Checkout (a bare JSON array body with
-//! a plain-text error contract) and the customer basket are not built here yet.
+//! Built on [`tpt_app_erp_resource`], with the checkout screen in [`checkout`]. The server owns every price check, stock reservation and
+//! order transition; this crate only describes the screens.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+pub mod checkout;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule};
 
 /// Staff write products and orders (docs/domains/oms.md section 2).
 const STAFF: &[&str] = &["staff", "admin"];
@@ -77,7 +79,14 @@ const ORDERS: Resource = Resource {
 /// The module's resources, in nav order.
 pub const RESOURCES: &[Resource] = &[PRODUCTS, ORDERS];
 
-/// The orders module, ready to add to a build's module list. Its id is `oms`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("oms", RESOURCES)
+/// The orders module, ready to add to a build's module list. Its id is `oms`. It is the generic
+/// catalog and order screens plus the checkout.
+pub fn module() -> Composite {
+    Composite::new(
+        "oms",
+        vec![
+            Box::new(ResourceModule::new("oms", RESOURCES)) as Box<dyn Module>,
+            Box::new(checkout::CheckoutModule),
+        ],
+    )
 }

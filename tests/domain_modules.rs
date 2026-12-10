@@ -98,6 +98,7 @@ fn modules() -> Vec<Box<dyn Module>> {
 #[derive(Default)]
 struct FakeServer {
     routes: RefCell<HashMap<String, (u16, String)>>,
+    etags: RefCell<HashMap<String, String>>,
     seen: RefCell<Vec<Seen>>,
 }
 
@@ -105,6 +106,7 @@ struct FakeServer {
 struct Seen {
     line: String,
     body: Option<String>,
+    if_match: Option<String>,
 }
 
 impl FakeServer {
@@ -136,12 +138,17 @@ impl Transport for FakeServer {
         self.seen.borrow_mut().push(Seen {
             line: line.clone(),
             body: request.body.clone(),
+            if_match: request.if_match.clone(),
         });
         let (status, body) = self.routes.borrow().get(&line).cloned().unwrap_or((
             200,
             r#"{"items":[],"page":1,"per_page":50,"total":0}"#.to_string(),
         ));
-        Ok(Response::new(status, body))
+        let mut response = Response::new(status, body);
+        if let Some(tag) = self.etags.borrow().get(&line) {
+            response = response.with_etag(tag.clone());
+        }
+        Ok(response)
     }
 }
 
@@ -275,6 +282,63 @@ fn a_customer_create_is_sent_in_the_shape_its_form_declares() {
 }
 
 #[test]
+fn a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal() {
+    let server = FakeServer::new();
+    server
+        .etags
+        .borrow_mut()
+        .insert("GET /api/ar/customers/c9".to_string(), "\"v3\"".to_string());
+    server.routes.borrow_mut().insert(
+        "GET /api/ar/customers/c9".to_string(),
+        (200, r#"{"id":"c9","name":"Ada"}"#.to_string()),
+    );
+    server.routes.borrow_mut().insert(
+        "PUT /api/ar/customers/c9".to_string(),
+        (412, r#"{"error":"changed"}"#.to_string()),
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/customers")
+        .expect("ar declares customers");
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::Draft {
+            api: resource.api,
+            form: "/ar/customers#c9".into(),
+            key: "name",
+            value: "Grace".into(),
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::Save {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    let sent = server.requests("PUT /api/ar/customers/c9");
+    assert_eq!(sent.len(), 1, "the save is sent once");
+    assert_eq!(
+        sent[0].if_match.as_deref(),
+        Some("\"v3\""),
+        "the save carries the version it was read with"
+    );
+    let text = all_text(&render(&state, "/ar/customers/c9"));
+    assert!(
+        text.contains(&tpt_app_erp_core::api::ApiError::VersionChanged.user_message()),
+        "a stale save shows the refusal to the user: {text}"
+    );
+}
+
+#[test]
 fn an_unknown_module_message_is_ignored_by_the_domains() {
     let server = FakeServer::new();
     let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["admin"]}"#);
@@ -288,4 +352,54 @@ fn an_unknown_module_message_is_ignored_by_the_domains() {
         server.seen.borrow().is_empty(),
         "no domain claims the message"
     );
+}
+
+/// Writes every domain's resource declarations as JSON, for `scripts/domain-contract-test.py`. Runs
+/// only when `TPT_DOMAIN_MANIFEST` names an output file, so ordinary test runs write nothing.
+#[test]
+fn write_the_domain_manifest_when_asked() {
+    use tpt_app_erp_resource::Kind;
+    let Ok(path) = std::env::var("TPT_DOMAIN_MANIFEST") else {
+        return;
+    };
+    let kind = |k: Kind| -> serde_json::Value {
+        match k {
+            Kind::Text => "text".into(),
+            Kind::Number => "number".into(),
+            Kind::Decimal => "decimal".into(),
+            Kind::Money => "money".into(),
+            Kind::Choice(options) => serde_json::json!({"choice": options}),
+            Kind::Json => "json".into(),
+            Kind::Check => "check".into(),
+        }
+    };
+    let fields = |fs: &[tpt_app_erp_resource::Field]| -> Vec<serde_json::Value> {
+        fs.iter()
+            .map(|f| {
+                serde_json::json!({
+                    "key": f.key,
+                    "kind": kind(f.kind),
+                    "required": f.required,
+                })
+            })
+            .collect()
+    };
+    let mut out = Vec::new();
+    for (module, resources) in domains() {
+        for r in resources {
+            out.push(serde_json::json!({
+                "module": module,
+                "api": r.api,
+                "list_key": r.list_key,
+                "browsable": r.is_browsable(),
+                "can_create": r.can_create(),
+                "fields": fields(r.fields),
+                "actions": r.actions.iter().map(|a| serde_json::json!({
+                    "path": a.path,
+                    "fields": fields(a.fields),
+                })).collect::<Vec<_>>(),
+            }));
+        }
+    }
+    std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
 }

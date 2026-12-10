@@ -25,7 +25,7 @@ const ACCOUNTS: Resource = Resource {
     api: "/crm/accounts",
     title: "Accounts",
     nav: Some("Accounts"),
-    list_key: "items",
+    list_key: "accounts",
     read: &[],
     write: REP,
     columns: &[
@@ -47,7 +47,7 @@ const CONTACTS: Resource = Resource {
     api: "/crm/contacts",
     title: "Contacts",
     nav: Some("Contacts"),
-    list_key: "items",
+    list_key: "contacts",
     read: &[],
     write: REP,
     columns: &[
@@ -69,7 +69,7 @@ const LEADS: Resource = Resource {
     api: "/crm/leads",
     title: "Leads",
     nav: Some("Leads"),
-    list_key: "items",
+    list_key: "leads",
     read: &[],
     write: REP,
     columns: &[
@@ -91,7 +91,7 @@ const DEALS: Resource = Resource {
     api: "/crm/deals",
     title: "Deals",
     nav: Some("Deals"),
-    list_key: "items",
+    list_key: "deals",
     read: &[],
     write: REP,
     columns: &[
@@ -122,7 +122,7 @@ const ACTIVITIES: Resource = Resource {
     api: "/crm/activities",
     title: "Activities",
     nav: Some("Activities"),
-    list_key: "items",
+    list_key: "activities",
     read: &[],
     write: REP,
     columns: &[

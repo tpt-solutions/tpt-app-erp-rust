@@ -18,7 +18,7 @@ const PROJECTS: Resource = Resource {
     api: "/psa/projects",
     title: "Projects",
     nav: Some("Projects"),
-    list_key: "items",
+    list_key: "projects",
     read: &[],
     write: PROJECT_MANAGER,
     columns: &[
@@ -40,7 +40,7 @@ const TASKS: Resource = Resource {
     api: "/psa/tasks",
     title: "Tasks",
     nav: Some("Tasks"),
-    list_key: "items",
+    list_key: "tasks",
     read: &[],
     write: PROJECT_MANAGER,
     columns: &[
@@ -61,7 +61,7 @@ const TIME_ENTRIES: Resource = Resource {
     api: "/psa/time-entries",
     title: "Time entries",
     nav: Some("Time"),
-    list_key: "items",
+    list_key: "entries",
     read: &[],
     write: CONSULTANT,
     columns: &[
@@ -84,7 +84,7 @@ const EXPENSES: Resource = Resource {
     api: "/psa/expenses",
     title: "Expenses",
     nav: Some("Expenses"),
-    list_key: "items",
+    list_key: "expenses",
     read: &[],
     write: CONSULTANT,
     columns: &[
