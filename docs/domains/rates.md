@@ -85,7 +85,14 @@ The server evaluates. The app never computes a fee or a rate that is saved.
 The preview in the editor calls the evaluate route with sample facts and shows the server's
 breakdown. The app does no arithmetic on it beyond display.
 
-## 5. Proposed server contract (ask A34, all PROPOSED)
+## 5. Proposed server contract (ask A34)
+
+Roles decided 2026-12-10 (owner): the roles the server enforces today are the decision. `viewer`,
+`rate_admin` and `tax_admin` may read cards. `rate_admin` drafts, saves and renames. A second
+`rate_admin` publishes (not the author). A tax card also needs `tax_admin` to publish. The app
+shows these rules (rates_module, `VIEW_ROLES`, `EDIT_ROLES`) and the server enforces them.
+The routes themselves are still awaiting the owner's acceptance of ask A34.
+
 | Method | Path | Roles | Success | Errors |
 |--------|------|-------|---------|--------|
 | CRUD | /rates/cards | rate_admin write | CRUD (F1 to F5); card header and `facts_schema` | 412 |

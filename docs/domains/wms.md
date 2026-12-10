@@ -1,7 +1,9 @@
 # Warehouse and 3PL (wms)
 
 Crate: tpt-app-erp-wms      Wave: 3      Server: engine only (no HTTP routes)
-Asks: A7                    Status: server built (tpt-erp-rust wms crate, routes 7c5924f); app crate not started
+Asks: A7                    Status: design accepted by the owner 2026-12-10; server routes live (tpt-erp-rust 7c5924f);
+app crate `tpt-app-erp-wms` built with stock by bin and receiving (not enabled in the default build).
+Pick, pallets, counts and waves are not built.
 
 ## 1. Purpose and personas
 Run a warehouse at bin level: receive into lots, put away on pallets, pick efficiently, count, and
@@ -90,4 +92,6 @@ received, a pallet moved, a pick routed and a count reconciled.
 ## 11. Risks, legal notes and open questions
 - Unblocked: the A7 routes are live on the server (tpt-erp-rust 7c5924f). The crate may now be scaffolded.
 - Hazardous goods and food-safety recall rules are not modelled; lot trace supports a recall report only.
-- Open: units are integers. Is that acceptable for bulk or weighed goods?
+- Open: units are integers. Is that acceptable for bulk or weighed goods? Until the engine takes fractional
+  units, the K11 scale entry cannot feed a receipt: the receive screen takes whole numbers only, and
+  says so on the screen. Accepting a weighed receipt would round a stored quantity, which the rules forbid.

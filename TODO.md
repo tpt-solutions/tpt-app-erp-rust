@@ -223,9 +223,9 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] design doc ([wms.md](docs/domains/wms.md))
   - [ ] ask filed in tpt-erp-rust
   - [ ] server routes live
-  - [ ] module crate `tpt-app-erp-wms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
-  - [ ] contract test passes against a real erp-server
+  - [x] module crate `tpt-app-erp-wms` scaffolded (stock by bin, receiving; not enabled in the default build)
+  - [ ] screens built, states covered, accessibility check passes (stock and receive built and host-tested; pick, pallets, counts and waves not built)
+  - [ ] contract test passes against a real erp-server (a manual probe of the receive and stock routes passed on 2026-12-10; `scripts/contract-test.py` has no wms check yet)
 - [x] **mes**: Manufacturing (server: routes live; asks: A7)
   - [x] design doc ([mes.md](docs/domains/mes.md))
   - [ ] ask filed in tpt-erp-rust
@@ -362,7 +362,7 @@ Filing and review
 Rate cards (ask A34, docs/domains/rates.md)
 - [x] Settle A34's open questions on the recommendations: new crate `tpt-erp-rates`; plugin adjusts the rule result within a bounded delta, after the rules; one currency per card in v1 (USD); tax as a flag on the card with `tax_admin` to publish (tpt-erp-rust 2ad7cd5, 134f495, aaf4e59)
 - [x] Once A34's shape is fixed, change the fee and rate fields in these docs to rate-card references (done: each domain doc has a rate-card line and the plugin-based fee notes now point to the cards; tpt-app-erp-rust docs, not committed): ar, re, oms, pos, subs, psa, con, rent, marina, scrap, brew, tms, aqua, nurs
-- [ ] Decide the card roles: `rate_admin`, `tax_admin`, and who may read cards
+- [x] Decide the card roles: `rate_admin`, `tax_admin`, and who may read cards (rates.md section 5: the roles the server enforces today)
 - [x] Design test cases for the rate editor: rounding per line versus per total, overlapping tiers, second-person publish (rates.md 7.1 maps each case to its server and app test; a refused publish now shows the second-admin rule, test `a_refused_publish_names_the_second_admin_rule_not_the_role`)
 
 Decisions to make (each is an open question in a domain doc)
