@@ -10,7 +10,7 @@
 pub mod register;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Composite, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Shift leads and admins make returns, exchanges and drawer reconciliations (pos.md section 2).
 const LEAD: &[&str] = &["shift_lead", "admin"];
@@ -18,6 +18,11 @@ const LEAD: &[&str] = &["shift_lead", "admin"];
 /// The return form: the sale being returned and what came back.
 const RETURNS: Resource = Resource {
     routes: routes!("/pos/returns"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/pos/returns",
     title: "Returns",
     nav: None,
@@ -36,6 +41,11 @@ const RETURNS: Resource = Resource {
 /// The exchange form: the returned lines and the new sale that replaces them.
 const EXCHANGES: Resource = Resource {
     routes: routes!("/pos/exchanges"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/pos/exchanges",
     title: "Exchanges",
     nav: None,
@@ -57,6 +67,11 @@ const EXCHANGES: Resource = Resource {
 /// The drawer reconciliation: the counted cash against what the till expects.
 const DRAWER: Resource = Resource {
     routes: routes!("/pos/drawer"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/pos/drawer/reconcile",
     title: "Drawer",
     nav: None,

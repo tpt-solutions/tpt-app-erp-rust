@@ -6,7 +6,7 @@
 //! booking form's live fit check are bespoke views and are not built here. Liens are a regulated
 //! area: a legal and accounting review is still open (TODO.md).
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Dockmasters run berths, vessels, owners and bookings.
 const DOCKMASTER: &[&str] = &["dockmaster", "admin"];
@@ -17,6 +17,11 @@ const OFFICE: &[&str] = &["office", "admin"];
 
 const BERTHS: Resource = Resource {
     routes: routes!("/marina/berths"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: true,
+    },
     api: "/marina/berths",
     title: "Berths",
     nav: Some("Berths"),
@@ -43,6 +48,11 @@ const BERTHS: Resource = Resource {
 
 const VESSELS: Resource = Resource {
     routes: routes!("/marina/vessels"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: true,
+    },
     api: "/marina/vessels",
     title: "Vessels",
     nav: Some("Vessels"),
@@ -67,6 +77,11 @@ const VESSELS: Resource = Resource {
 
 const OWNERS: Resource = Resource {
     routes: routes!("/marina/owners"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/marina/owners",
     title: "Owners",
     nav: Some("Owners"),
@@ -87,6 +102,7 @@ const OWNERS: Resource = Resource {
 
 const BOOKINGS: Resource = Resource {
     routes: routes!("/marina/bookings"),
+    served: Served::ALL,
     api: "/marina/bookings",
     title: "Bookings",
     nav: Some("Bookings"),
@@ -115,6 +131,11 @@ const BOOKINGS: Resource = Resource {
 
 const HAULOUTS: Resource = Resource {
     routes: routes!("/marina/haulouts"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/marina/haulouts",
     title: "Haul-outs",
     nav: Some("Haul-outs"),
@@ -136,6 +157,11 @@ const HAULOUTS: Resource = Resource {
 
 const YARD_WORK: Resource = Resource {
     routes: routes!("/marina/work-orders"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/marina/work-orders",
     title: "Yard work orders",
     nav: Some("Yard work"),
@@ -157,6 +183,11 @@ const YARD_WORK: Resource = Resource {
 
 const METERS: Resource = Resource {
     routes: routes!("/marina/meters"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/marina/meters/readings",
     title: "Meter readings",
     nav: None,
@@ -176,6 +207,11 @@ const METERS: Resource = Resource {
 
 const BILLING_RUNS: Resource = Resource {
     routes: routes!("/marina/billing"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/marina/billing-runs",
     title: "Billing runs",
     nav: None,

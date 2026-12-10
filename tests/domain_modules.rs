@@ -206,8 +206,10 @@ fn every_declared_screen_renders_and_is_accessible_for_an_admin() {
             if resource.can_create() {
                 paths.push(resource.routes.new.to_string());
             }
-            if resource.is_browsable() {
+            if resource.has_list() {
                 paths.push(resource.routes.list.to_string());
+            }
+            if resource.has_detail() {
                 paths.push(resource.routes.detail.replace(":id", "1"));
             }
             for path in paths {

@@ -57,10 +57,13 @@ pub fn list(state: &AppState, resource: &Resource) -> UITree<Msg> {
                     c.text("Nothing here yet.".to_string());
                 } else {
                     list_table(c, resource, &shown);
-                    for record in &shown {
-                        let id = record_id(record);
-                        c.button(format!("Open {id}"))
-                            .on_click(Msg::Navigate(resource.routes.detail.replace(":id", &id)));
+                    if resource.has_detail() {
+                        for record in &shown {
+                            let id = record_id(record);
+                            c.button(format!("Open {id}")).on_click(Msg::Navigate(
+                                resource.routes.detail.replace(":id", &id),
+                            ));
+                        }
                     }
                 }
                 if page > 1 {

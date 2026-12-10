@@ -5,7 +5,7 @@
 //! trust accounting. The occupancy calendar, the arrears view and the owner statement are not built
 //! here. Trust accounting is a regulated area: a legal and accounting review is still open (TODO.md).
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Property managers run the portfolio, leases and charges.
 const MANAGER: &[&str] = &["property_manager", "admin"];
@@ -14,6 +14,11 @@ const BOOKKEEPER: &[&str] = &["bookkeeper", "admin"];
 
 const PROPERTIES: Resource = Resource {
     routes: routes!("/re/properties"),
+    served: Served {
+        list: true,
+        detail: true,
+        save: false,
+    },
     api: "/re/properties",
     title: "Properties",
     nav: Some("Properties"),
@@ -34,6 +39,11 @@ const PROPERTIES: Resource = Resource {
 
 const UNITS: Resource = Resource {
     routes: routes!("/re/units"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/re/units",
     title: "Units",
     nav: Some("Units"),
@@ -55,6 +65,11 @@ const UNITS: Resource = Resource {
 
 const TENANTS: Resource = Resource {
     routes: routes!("/re/tenants"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/re/tenants",
     title: "Tenants",
     nav: Some("Tenants"),
@@ -75,6 +90,7 @@ const TENANTS: Resource = Resource {
 
 const LEASES: Resource = Resource {
     routes: routes!("/re/leases"),
+    served: Served::ALL,
     api: "/re/leases",
     title: "Leases",
     nav: Some("Leases"),
@@ -114,6 +130,11 @@ const LEASES: Resource = Resource {
 
 const CHARGE_RUNS: Resource = Resource {
     routes: routes!("/re/charge-runs"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/re/charge-runs",
     title: "Charge runs",
     nav: None,
@@ -128,6 +149,11 @@ const CHARGE_RUNS: Resource = Resource {
 
 const MAINTENANCE: Resource = Resource {
     routes: routes!("/re/maintenance"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/re/maintenance",
     title: "Maintenance requests",
     nav: Some("Maintenance"),

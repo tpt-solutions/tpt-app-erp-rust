@@ -4,7 +4,7 @@
 //! crate describes the screens. The ageing report is a read-only summary, not a collection, and is
 //! not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Billers write invoices and customers; admins do everything (ar.md section 3).
 const BILLER: &[&str] = &["biller", "admin"];
@@ -13,6 +13,7 @@ const COLLECTOR: &[&str] = &["collector", "admin"];
 
 const CUSTOMERS: Resource = Resource {
     routes: routes!("/ar/customers"),
+    served: Served::ALL,
     api: "/ar/customers",
     title: "Customers",
     nav: Some("Customers"),
@@ -37,6 +38,7 @@ const CUSTOMERS: Resource = Resource {
 
 const INVOICES: Resource = Resource {
     routes: routes!("/ar/invoices"),
+    served: Served::ALL,
     api: "/ar/invoices",
     title: "Invoices",
     nav: Some("Invoices"),
@@ -76,6 +78,11 @@ const INVOICES: Resource = Resource {
 
 const CREDIT_NOTES: Resource = Resource {
     routes: routes!("/ar/credit-notes"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/ar/credit-notes",
     title: "Credit notes",
     nav: None,

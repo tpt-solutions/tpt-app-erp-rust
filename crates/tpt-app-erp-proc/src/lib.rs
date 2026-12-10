@@ -4,7 +4,7 @@
 //! and the stock postings. The receiving screen (barcode or keyboard entry) is bespoke and is not
 //! built here; the purchase order's receipt action covers the same entry.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Buyers manage suppliers and purchase orders.
 const BUYER: &[&str] = &["buyer", "admin"];
@@ -16,6 +16,7 @@ const RECEIVER: &[&str] = &["receiver", "admin"];
 
 const SUPPLIERS: Resource = Resource {
     routes: routes!("/proc/suppliers"),
+    served: Served::ALL,
     api: "/proc/suppliers",
     title: "Suppliers",
     nav: Some("Suppliers"),
@@ -37,6 +38,7 @@ const SUPPLIERS: Resource = Resource {
 
 const REQUISITIONS: Resource = Resource {
     routes: routes!("/proc/requisitions"),
+    served: Served::ALL,
     api: "/proc/requisitions",
     title: "Requisitions",
     nav: Some("Requisitions"),
@@ -62,6 +64,7 @@ const REQUISITIONS: Resource = Resource {
 
 const ORDERS: Resource = Resource {
     routes: routes!("/proc/orders"),
+    served: Served::ALL,
     api: "/proc/orders",
     title: "Purchase orders",
     nav: Some("Purchase orders"),

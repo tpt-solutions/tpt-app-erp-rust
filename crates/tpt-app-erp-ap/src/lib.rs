@@ -4,7 +4,7 @@
 //! the ledger posting. The approval queue and the match panel are bespoke screens and are not
 //! built here; the generic bill screens and actions cover the flow.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// AP clerks prepare vendors and bills.
 const CLERK: &[&str] = &["ap_clerk", "admin"];
@@ -16,6 +16,7 @@ const TREASURER: &[&str] = &["treasurer", "admin"];
 
 const VENDORS: Resource = Resource {
     routes: routes!("/ap/vendors"),
+    served: Served::ALL,
     api: "/ap/vendors",
     title: "Vendors",
     nav: Some("Vendors"),
@@ -47,6 +48,7 @@ const VENDORS: Resource = Resource {
 
 const BILLS: Resource = Resource {
     routes: routes!("/ap/bills"),
+    served: Served::ALL,
     api: "/ap/bills",
     title: "Bills",
     nav: Some("Bills"),
@@ -77,6 +79,11 @@ const BILLS: Resource = Resource {
 
 const PAYMENTS: Resource = Resource {
     routes: routes!("/ap/payments"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/ap/payments",
     title: "Payments",
     nav: None,

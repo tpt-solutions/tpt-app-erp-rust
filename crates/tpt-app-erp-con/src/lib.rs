@@ -5,7 +5,7 @@
 //! the claim posting. The costing view (budget against actual) and the handheld daily cost entry
 //! are not built here; the cost entry form below is the same data.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Project managers run jobs, budgets and change orders.
 const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
@@ -18,6 +18,7 @@ const CLAIMS: &[&str] = &["project_manager", "accounts", "admin"];
 
 const JOBS: Resource = Resource {
     routes: routes!("/con/jobs"),
+    served: Served::ALL,
     api: "/con/jobs",
     title: "Jobs",
     nav: Some("Jobs"),
@@ -39,6 +40,11 @@ const JOBS: Resource = Resource {
 
 const COST_CODES: Resource = Resource {
     routes: routes!("/con/cost-codes"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/con/cost-codes",
     title: "Cost codes",
     nav: Some("Cost codes"),
@@ -60,6 +66,11 @@ const COST_CODES: Resource = Resource {
 
 const BUDGETS: Resource = Resource {
     routes: routes!("/con/budgets"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: true,
+    },
     api: "/con/budgets",
     title: "Budgets",
     nav: Some("Budgets"),
@@ -81,6 +92,11 @@ const BUDGETS: Resource = Resource {
 
 const SUBCONTRACTS: Resource = Resource {
     routes: routes!("/con/subcontracts"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/con/subcontracts",
     title: "Subcontracts",
     nav: Some("Subcontracts"),
@@ -103,6 +119,11 @@ const SUBCONTRACTS: Resource = Resource {
 
 const CHANGE_ORDERS: Resource = Resource {
     routes: routes!("/con/change-orders"),
+    served: Served {
+        list: true,
+        detail: true,
+        save: false,
+    },
     api: "/con/change-orders",
     title: "Change orders",
     nav: Some("Change orders"),
@@ -126,6 +147,11 @@ const CHANGE_ORDERS: Resource = Resource {
 
 const COSTS: Resource = Resource {
     routes: routes!("/con/costs"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/con/costs",
     title: "Daily costs",
     nav: None,
@@ -145,6 +171,11 @@ const COSTS: Resource = Resource {
 
 const CLAIMS_RES: Resource = Resource {
     routes: routes!("/con/claims"),
+    served: Served {
+        list: true,
+        detail: true,
+        save: false,
+    },
     api: "/con/claims",
     title: "Progress claims",
     nav: None,

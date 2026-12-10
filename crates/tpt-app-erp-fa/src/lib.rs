@@ -3,13 +3,14 @@
 //! Built on [`tpt_app_erp_resource`]. The server computes every depreciation period and posts the
 //! journal. The asset schedule and the register totals are read-only views and are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Accountants own the register and run depreciation.
 const ACCOUNTANT: &[&str] = &["accountant", "admin"];
 
 const CATEGORIES: Resource = Resource {
     routes: routes!("/fa/categories"),
+    served: Served::ALL,
     api: "/fa/categories",
     title: "Asset categories",
     nav: Some("Categories"),
@@ -33,6 +34,7 @@ const CATEGORIES: Resource = Resource {
 
 const ASSETS: Resource = Resource {
     routes: routes!("/fa/assets"),
+    served: Served::ALL,
     api: "/fa/assets",
     title: "Fixed assets",
     nav: Some("Assets"),
@@ -77,6 +79,11 @@ const ASSETS: Resource = Resource {
 
 const DEPRECIATION_RUNS: Resource = Resource {
     routes: routes!("/fa/runs"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/fa/depreciation-runs",
     title: "Depreciation runs",
     nav: None,

@@ -5,7 +5,7 @@
 //! trace and the duty figures (a plugin). Excise is a regulated area: a legal and accounting review
 //! is still open (TODO.md). The vessel board and the batch readings chart are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Brewmasters write recipes and vessels.
 const BREWMASTER: &[&str] = &["brewmaster", "admin"];
@@ -23,6 +23,7 @@ const BATCH_STATES: &[&str] = &[
 
 const RECIPES: Resource = Resource {
     routes: routes!("/brew/recipes"),
+    served: Served::ALL,
     api: "/brew/recipes",
     title: "Recipes",
     nav: Some("Recipes"),
@@ -46,6 +47,11 @@ const RECIPES: Resource = Resource {
 
 const VESSELS: Resource = Resource {
     routes: routes!("/brew/vessels"),
+    served: Served {
+        list: true,
+        detail: true,
+        save: false,
+    },
     api: "/brew/vessels",
     title: "Vessels",
     nav: Some("Vessels"),
@@ -68,6 +74,7 @@ const VESSELS: Resource = Resource {
 
 const BATCHES: Resource = Resource {
     routes: routes!("/brew/batches"),
+    served: Served::ALL,
     api: "/brew/batches",
     title: "Batches",
     nav: Some("Batches"),
@@ -107,6 +114,11 @@ const BATCHES: Resource = Resource {
 
 const TRANSFERS: Resource = Resource {
     routes: routes!("/brew/transfers"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/brew/transfers",
     title: "Transfers",
     nav: None,
@@ -125,6 +137,11 @@ const TRANSFERS: Resource = Resource {
 
 const PACKAGING: Resource = Resource {
     routes: routes!("/brew/packaging"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/brew/packaging-runs",
     title: "Packaging runs",
     nav: None,

@@ -4,7 +4,7 @@
 //! project into the receivables module. The weekly timesheet grid and the budget burn chart are
 //! bespoke screens and are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Project managers run projects and tasks, and approve timesheets.
 const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
@@ -15,6 +15,7 @@ const FINANCE: &[&str] = &["finance", "admin"];
 
 const PROJECTS: Resource = Resource {
     routes: routes!("/psa/projects"),
+    served: Served::ALL,
     api: "/psa/projects",
     title: "Projects",
     nav: Some("Projects"),
@@ -37,6 +38,7 @@ const PROJECTS: Resource = Resource {
 
 const TASKS: Resource = Resource {
     routes: routes!("/psa/tasks"),
+    served: Served::ALL,
     api: "/psa/tasks",
     title: "Tasks",
     nav: Some("Tasks"),
@@ -58,6 +60,7 @@ const TASKS: Resource = Resource {
 
 const TIME_ENTRIES: Resource = Resource {
     routes: routes!("/psa/time"),
+    served: Served::ALL,
     api: "/psa/time-entries",
     title: "Time entries",
     nav: Some("Time"),
@@ -81,6 +84,7 @@ const TIME_ENTRIES: Resource = Resource {
 
 const EXPENSES: Resource = Resource {
     routes: routes!("/psa/expenses"),
+    served: Served::ALL,
     api: "/psa/expenses",
     title: "Expenses",
     nav: Some("Expenses"),

@@ -5,7 +5,7 @@
 //! (docs/domains/mes.md section 4); the server refuses an illegal jump with 409. The WIP board and
 //! the OEE view are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Planners own parts, bills and work orders, and run MRP.
 const PLANNER: &[&str] = &["planner", "admin"];
@@ -28,6 +28,7 @@ const WIP_STATES: &[&str] = &[
 
 const PARTS: Resource = Resource {
     routes: routes!("/mes/parts"),
+    served: Served::ALL,
     api: "/mes/parts",
     title: "Parts",
     nav: Some("Parts"),
@@ -49,6 +50,7 @@ const PARTS: Resource = Resource {
 
 const BOMS: Resource = Resource {
     routes: routes!("/mes/boms"),
+    served: Served::ALL,
     api: "/mes/boms",
     title: "Bills of material",
     nav: Some("Bills of material"),
@@ -70,6 +72,7 @@ const BOMS: Resource = Resource {
 
 const WORK_ORDERS: Resource = Resource {
     routes: routes!("/mes/work-orders"),
+    served: Served::ALL,
     api: "/mes/work-orders",
     title: "Work orders",
     nav: Some("Work orders"),
@@ -94,6 +97,11 @@ const WORK_ORDERS: Resource = Resource {
 
 const WIP: Resource = Resource {
     routes: routes!("/mes/wip"),
+    served: Served {
+        list: false,
+        detail: true,
+        save: false,
+    },
     api: "/mes/wip",
     title: "Work in progress",
     nav: Some("Work in progress"),
@@ -130,6 +138,11 @@ const WIP: Resource = Resource {
 
 const MRP: Resource = Resource {
     routes: routes!("/mes/mrp"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
     api: "/mes/mrp/explode",
     title: "MRP",
     nav: None,

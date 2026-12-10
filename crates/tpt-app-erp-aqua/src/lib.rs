@@ -6,7 +6,7 @@
 //! are not built here. Alarms that must reach people when nobody has the app open are an open
 //! design question (TODO.md, data-protection and notification items).
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// The farm manager owns units, moves, harvests and alarm rules.
 const FARM_MANAGER: &[&str] = &["farm_manager", "admin"];
@@ -15,6 +15,7 @@ const TECHNICIAN: &[&str] = &["technician", "farm_manager", "admin"];
 
 const UNITS: Resource = Resource {
     routes: routes!("/aqua/units"),
+    served: Served::ALL,
     api: "/aqua/units",
     title: "Units",
     nav: Some("Units"),
@@ -35,6 +36,7 @@ const UNITS: Resource = Resource {
 
 const BATCHES: Resource = Resource {
     routes: routes!("/aqua/batches"),
+    served: Served::ALL,
     api: "/aqua/batches",
     title: "Stocking batches",
     nav: Some("Batches"),
@@ -105,6 +107,11 @@ const BATCHES: Resource = Resource {
 
 const ALARMS: Resource = Resource {
     routes: routes!("/aqua/alarms"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/aqua/alarms",
     title: "Alarm rules",
     nav: Some("Alarms"),

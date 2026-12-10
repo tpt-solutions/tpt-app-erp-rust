@@ -4,7 +4,7 @@
 //! into an account, contact and deal. The pipeline board (a grouped view) and the forecast are not
 //! built here; the deal list and its stage action cover the same data.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Reps work accounts, leads and deals; managers also move deals and win them.
 const REP: &[&str] = &["rep", "manager", "admin"];
@@ -22,6 +22,7 @@ const STAGES: &[&str] = &[
 
 const ACCOUNTS: Resource = Resource {
     routes: routes!("/crm/accounts"),
+    served: Served::ALL,
     api: "/crm/accounts",
     title: "Accounts",
     nav: Some("Accounts"),
@@ -43,6 +44,7 @@ const ACCOUNTS: Resource = Resource {
 
 const CONTACTS: Resource = Resource {
     routes: routes!("/crm/contacts"),
+    served: Served::ALL,
     api: "/crm/contacts",
     title: "Contacts",
     nav: Some("Contacts"),
@@ -65,6 +67,7 @@ const CONTACTS: Resource = Resource {
 
 const LEADS: Resource = Resource {
     routes: routes!("/crm/leads"),
+    served: Served::ALL,
     api: "/crm/leads",
     title: "Leads",
     nav: Some("Leads"),
@@ -87,6 +90,7 @@ const LEADS: Resource = Resource {
 
 const DEALS: Resource = Resource {
     routes: routes!("/crm/deals"),
+    served: Served::ALL,
     api: "/crm/deals",
     title: "Deals",
     nav: Some("Deals"),
@@ -120,6 +124,7 @@ const DEALS: Resource = Resource {
 
 const ACTIVITIES: Resource = Resource {
     routes: routes!("/crm/activities"),
+    served: Served::ALL,
     api: "/crm/activities",
     title: "Activities",
     nav: Some("Activities"),

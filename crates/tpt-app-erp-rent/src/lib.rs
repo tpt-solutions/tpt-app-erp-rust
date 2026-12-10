@@ -5,7 +5,7 @@
 //! and posts the charges. The booking calendar grid, the live availability check on the new-booking
 //! form and the due-back list are bespoke views and are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Rental managers write resources and their rates.
 const RENTAL_MANAGER: &[&str] = &["rental_manager", "admin"];
@@ -14,6 +14,7 @@ const AGENT: &[&str] = &["agent", "manager", "admin"];
 
 const RESOURCES_RES: Resource = Resource {
     routes: routes!("/rent/resources"),
+    served: Served::ALL,
     api: "/rent/resources",
     title: "Rentable resources",
     nav: Some("Resources"),
@@ -38,6 +39,11 @@ const RESOURCES_RES: Resource = Resource {
 
 const CUSTOMERS: Resource = Resource {
     routes: routes!("/rent/customers"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/rent/customers",
     title: "Customers",
     nav: Some("Customers"),
@@ -59,6 +65,7 @@ const CUSTOMERS: Resource = Resource {
 
 const BOOKINGS: Resource = Resource {
     routes: routes!("/rent/bookings"),
+    served: Served::ALL,
     api: "/rent/bookings",
     title: "Bookings",
     nav: Some("Bookings"),

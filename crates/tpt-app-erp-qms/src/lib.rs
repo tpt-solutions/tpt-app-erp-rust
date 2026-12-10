@@ -4,7 +4,7 @@
 //! Built on [`tpt_app_erp_resource`]. The server owns the non-conformance states and the document
 //! revisions. The lot trace (a read across domains) and the inspection runner are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Quality managers own checklists, actions and controlled documents.
 const QUALITY_MANAGER: &[&str] = &["quality_manager", "admin"];
@@ -13,6 +13,7 @@ const INSPECTOR: &[&str] = &["inspector", "admin"];
 
 const CHECKLISTS: Resource = Resource {
     routes: routes!("/qms/checklists"),
+    served: Served::ALL,
     api: "/qms/checklists",
     title: "Checklists",
     nav: Some("Checklists"),
@@ -30,6 +31,7 @@ const CHECKLISTS: Resource = Resource {
 
 const INSPECTIONS: Resource = Resource {
     routes: routes!("/qms/inspections"),
+    served: Served::ALL,
     api: "/qms/inspections",
     title: "Inspections",
     nav: Some("Inspections"),
@@ -51,6 +53,11 @@ const INSPECTIONS: Resource = Resource {
 
 const NON_CONFORMANCES: Resource = Resource {
     routes: routes!("/qms/nonconformances"),
+    served: Served {
+        list: true,
+        detail: true,
+        save: false,
+    },
     api: "/qms/nonconformances",
     title: "Non-conformances",
     nav: Some("Non-conformances"),
@@ -92,6 +99,7 @@ const NON_CONFORMANCES: Resource = Resource {
 
 const ACTIONS: Resource = Resource {
     routes: routes!("/qms/actions"),
+    served: Served::ALL,
     api: "/qms/actions",
     title: "Corrective and preventive actions",
     nav: Some("Actions"),
@@ -115,6 +123,7 @@ const ACTIONS: Resource = Resource {
 
 const DOCUMENTS: Resource = Resource {
     routes: routes!("/qms/documents"),
+    served: Served::ALL,
     api: "/qms/documents",
     title: "Controlled documents",
     nav: Some("Documents"),

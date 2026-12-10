@@ -6,7 +6,9 @@
 pub mod checkout;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Staff write products and orders (docs/domains/oms.md section 2).
 const STAFF: &[&str] = &["staff", "admin"];
@@ -44,6 +46,7 @@ const ORDER_STATES: &[&str] = &[
 
 const PRODUCTS: Resource = Resource {
     routes: routes!("/oms/products"),
+    served: Served::ALL,
     api: "/oms/products",
     title: "Products",
     nav: Some("Products"),
@@ -68,6 +71,7 @@ const PRODUCTS: Resource = Resource {
 
 const ORDERS: Resource = Resource {
     routes: routes!("/oms/orders"),
+    served: Served::ALL,
     api: "/oms/orders",
     title: "Orders",
     nav: Some("Orders"),

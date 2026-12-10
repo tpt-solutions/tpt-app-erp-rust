@@ -3,7 +3,7 @@
 //! Built on [`tpt_app_erp_resource`]. The server runs the billing runs and the metrics. The metrics
 //! view and the billing run results are read-only summaries and are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Billing admins manage plans and run billing.
 const BILLING_ADMIN: &[&str] = &["billing_admin", "admin"];
@@ -12,6 +12,7 @@ const SUPPORT: &[&str] = &["support", "admin"];
 
 const PLANS: Resource = Resource {
     routes: routes!("/subs/plans"),
+    served: Served::ALL,
     api: "/subs/plans",
     title: "Plans",
     nav: Some("Plans"),
@@ -34,6 +35,7 @@ const PLANS: Resource = Resource {
 
 const SUBSCRIPTIONS: Resource = Resource {
     routes: routes!("/subs/subscriptions"),
+    served: Served::ALL,
     api: "/subs/subscriptions",
     title: "Subscriptions",
     nav: Some("Subscriptions"),
@@ -66,6 +68,11 @@ const SUBSCRIPTIONS: Resource = Resource {
 
 const USAGE: Resource = Resource {
     routes: routes!("/subs/usage"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/subs/usage",
     title: "Usage",
     nav: None,
@@ -84,6 +91,11 @@ const USAGE: Resource = Resource {
 
 const BILLING_RUNS: Resource = Resource {
     routes: routes!("/subs/billing"),
+    served: Served {
+        list: false,
+        detail: true,
+        save: false,
+    },
     api: "/subs/billing-runs",
     title: "Billing runs",
     nav: None,

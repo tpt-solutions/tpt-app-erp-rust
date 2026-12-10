@@ -5,7 +5,7 @@
 //! and the cost totals. The technician's list (a handheld layout) and the backlog view are not
 //! built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Planners own assets, schedules and work orders.
 const PLANNER: &[&str] = &["planner", "admin"];
@@ -25,6 +25,7 @@ const WORK_ORDER_STATES: &[&str] = &[
 
 const ASSETS: Resource = Resource {
     routes: routes!("/cmms/assets"),
+    served: Served::ALL,
     api: "/cmms/assets",
     title: "Assets",
     nav: Some("Assets"),
@@ -55,6 +56,11 @@ const ASSETS: Resource = Resource {
 
 const SCHEDULES: Resource = Resource {
     routes: routes!("/cmms/schedules"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/cmms/schedules",
     title: "Preventive schedules",
     nav: Some("Schedules"),
@@ -78,6 +84,7 @@ const SCHEDULES: Resource = Resource {
 
 const WORK_ORDERS: Resource = Resource {
     routes: routes!("/cmms/work-orders"),
+    served: Served::ALL,
     api: "/cmms/work-orders",
     title: "Work orders",
     nav: Some("Work orders"),

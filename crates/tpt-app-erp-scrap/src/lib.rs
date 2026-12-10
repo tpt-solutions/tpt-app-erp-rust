@@ -5,7 +5,7 @@
 //! amounts. The weigh station with its live scale reading is a bespoke screen and is not built here;
 //! the scale feed reaches the server over MQTT, never the app.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Buyers manage sellers, materials, prices, lines and payouts.
 const BUYER: &[&str] = &["buyer", "admin"];
@@ -16,6 +16,11 @@ const DISPATCHER: &[&str] = &["dispatcher", "admin"];
 
 const SELLERS: Resource = Resource {
     routes: routes!("/scrap/sellers"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: true,
+    },
     api: "/scrap/sellers",
     title: "Sellers",
     nav: Some("Sellers"),
@@ -36,6 +41,11 @@ const SELLERS: Resource = Resource {
 
 const MATERIALS: Resource = Resource {
     routes: routes!("/scrap/materials"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/scrap/materials",
     title: "Materials",
     nav: Some("Materials"),
@@ -53,6 +63,11 @@ const MATERIALS: Resource = Resource {
 
 const PRICES: Resource = Resource {
     routes: routes!("/scrap/prices"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/scrap/price-list",
     title: "Price list",
     nav: Some("Prices"),
@@ -74,6 +89,11 @@ const PRICES: Resource = Resource {
 
 const TICKETS: Resource = Resource {
     routes: routes!("/scrap/tickets"),
+    served: Served {
+        list: true,
+        detail: true,
+        save: false,
+    },
     api: "/scrap/tickets",
     title: "Tickets",
     nav: Some("Tickets"),
@@ -126,6 +146,11 @@ const TICKETS: Resource = Resource {
 
 const PAYOUTS: Resource = Resource {
     routes: routes!("/scrap/payouts"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/scrap/payouts",
     title: "Payouts",
     nav: None,
@@ -144,6 +169,11 @@ const PAYOUTS: Resource = Resource {
 
 const LOADS: Resource = Resource {
     routes: routes!("/scrap/loads"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/scrap/loads",
     title: "Outbound loads",
     nav: Some("Loads"),

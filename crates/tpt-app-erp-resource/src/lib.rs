@@ -149,10 +149,33 @@ pub fn read_access(roles: &'static [&'static str]) -> Access {
     }
 }
 
+/// Which of a resource's read and update routes the server has. A route the server does not have
+/// is not offered on screen, so the generic screens never call it.
+#[derive(Debug, Clone, Copy)]
+pub struct Served {
+    /// `GET {api}`: the list screen and its nav link.
+    pub list: bool,
+    /// `GET {api}/{id}`: the detail screen and the list's open links.
+    pub detail: bool,
+    /// `PUT {api}/{id}`: the edit form.
+    pub save: bool,
+}
+
+impl Served {
+    /// The list, the detail and the save all exist.
+    pub const ALL: Served = Served {
+        list: true,
+        detail: true,
+        save: true,
+    };
+}
+
 /// One server collection, described as data.
 #[derive(Debug, Clone, Copy)]
 pub struct Resource {
     pub routes: Routes,
+    /// The server routes this resource has.
+    pub served: Served,
     /// The server path of the collection, for example `/ar/invoices`.
     pub api: &'static str,
     /// The heading on each screen.
@@ -183,14 +206,25 @@ impl Resource {
         !self.columns.is_empty()
     }
 
+    /// Whether the list screen is offered: it needs columns and the server's list route.
+    pub fn has_list(&self) -> bool {
+        self.is_browsable() && self.served.list
+    }
+
+    /// Whether the detail screen is offered: it needs columns and the server's detail route.
+    pub fn has_detail(&self) -> bool {
+        self.is_browsable() && self.served.detail
+    }
+
     /// Whether the create screen is offered to this resource's writers.
     pub fn can_create(&self) -> bool {
         self.create && !self.fields.is_empty() && !self.write.is_empty()
     }
 
-    /// Whether the edit form is offered to this resource's writers.
+    /// Whether the edit form is offered to this resource's writers: it needs fields and the
+    /// server's update route.
     pub fn can_edit(&self) -> bool {
-        !self.fields.is_empty()
+        !self.fields.is_empty() && self.served.save
     }
 }
 
@@ -253,7 +287,7 @@ impl Module for ResourceModule {
     fn nav(&self) -> Vec<NavLink> {
         self.resources
             .iter()
-            .filter(|r| r.is_browsable())
+            .filter(|r| r.has_list())
             .filter_map(|r| {
                 r.nav
                     .map(|label| NavLink::new(label, r.routes.list, read_access(r.read)))
@@ -264,7 +298,7 @@ impl Module for ResourceModule {
     fn screens(&self, state: &AppState) -> Vec<Screen> {
         let mut screens = Vec::new();
         for resource in self.resources {
-            if resource.is_browsable() {
+            if resource.has_list() {
                 let list_state = state.clone();
                 screens.push(Screen::new(
                     resource.routes.list,
@@ -280,7 +314,7 @@ impl Module for ResourceModule {
                     move |_: &Params| views::create(&new_state, resource),
                 ));
             }
-            if resource.is_browsable() {
+            if resource.has_detail() {
                 let detail_state = state.clone();
                 screens.push(Screen::new(
                     resource.routes.detail,
@@ -394,4 +428,42 @@ pub fn call_server(
         }
         done(result);
     });
+}
+
+#[cfg(test)]
+mod served_tests {
+    use super::*;
+
+    const THINGS: Resource = Resource {
+        routes: crate::routes!("/x/things"),
+        served: Served {
+            list: false,
+            detail: true,
+            save: false,
+        },
+        api: "/x/things",
+        title: "Things",
+        nav: Some("Things"),
+        list_key: "items",
+        read: &[],
+        write: &["admin"],
+        columns: &[Field::new("name", "Name", Kind::Text)],
+        fields: &[Field::new("name", "Name", Kind::Text)],
+        create: true,
+        actions: &[],
+    };
+
+    #[test]
+    fn a_route_the_server_lacks_is_not_offered() {
+        assert!(
+            !THINGS.has_list(),
+            "no list route, so no list screen or nav link"
+        );
+        assert!(THINGS.has_detail(), "the detail route is served");
+        assert!(!THINGS.can_edit(), "no update route, so no edit form");
+        assert!(
+            THINGS.can_create(),
+            "create is unaffected by the list and save routes"
+        );
+    }
 }

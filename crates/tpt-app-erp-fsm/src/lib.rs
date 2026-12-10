@@ -11,7 +11,9 @@
 pub mod schedule;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Dispatchers write customers, sites, equipment and jobs.
 const DISPATCHER: &[&str] = &["dispatcher", "admin"];
@@ -34,6 +36,11 @@ const JOB_STATES: &[&str] = &[
 
 const CUSTOMERS: Resource = Resource {
     routes: routes!("/fsm/customers"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/fsm/customers",
     title: "Customers",
     nav: Some("Customers"),
@@ -48,6 +55,11 @@ const CUSTOMERS: Resource = Resource {
 
 const SITES: Resource = Resource {
     routes: routes!("/fsm/sites"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/fsm/sites",
     title: "Sites",
     nav: Some("Sites"),
@@ -68,6 +80,11 @@ const SITES: Resource = Resource {
 
 const EQUIPMENT: Resource = Resource {
     routes: routes!("/fsm/equipment"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/fsm/equipment",
     title: "Equipment",
     nav: Some("Equipment"),
@@ -90,6 +107,7 @@ const EQUIPMENT: Resource = Resource {
 
 const JOBS: Resource = Resource {
     routes: routes!("/fsm/jobs"),
+    served: Served::ALL,
     api: "/fsm/jobs",
     title: "Jobs",
     nav: Some("Jobs"),

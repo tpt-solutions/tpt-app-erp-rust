@@ -6,7 +6,7 @@
 //! bespoke and are not built here. The grower's round entry is a handheld layout, not built here.
 //! The containers resource was removed: the server has no `/nurs/containers` route.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Managers write the catalogue: varieties and locations.
 const MANAGER: &[&str] = &["manager", "admin"];
@@ -20,6 +20,11 @@ const STAGES: &[&str] = &["Sown", "Potted", "Growing", "Ready", "Dispatched"];
 
 const VARIETIES: Resource = Resource {
     routes: routes!("/nurs/varieties"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: true,
+    },
     api: "/nurs/varieties",
     title: "Varieties",
     nav: Some("Varieties"),
@@ -41,6 +46,11 @@ const VARIETIES: Resource = Resource {
 
 const LOCATIONS: Resource = Resource {
     routes: routes!("/nurs/locations"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/nurs/locations",
     title: "Locations",
     nav: Some("Locations"),
@@ -62,6 +72,7 @@ const LOCATIONS: Resource = Resource {
 
 const BATCHES: Resource = Resource {
     routes: routes!("/nurs/batches"),
+    served: Served::ALL,
     api: "/nurs/batches",
     title: "Batches",
     nav: Some("Batches"),
@@ -121,6 +132,11 @@ const BATCHES: Resource = Resource {
 
 const ORDERS: Resource = Resource {
     routes: routes!("/nurs/orders"),
+    served: Served {
+        list: true,
+        detail: false,
+        save: false,
+    },
     api: "/nurs/orders",
     title: "Orders",
     nav: Some("Orders"),

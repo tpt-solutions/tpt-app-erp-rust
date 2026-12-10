@@ -4,13 +4,14 @@
 //! The map view, the stop scorer and the live position feed are not generic screens; they are not
 //! built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule};
+use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
 
 /// Dispatchers plan trips; admins do everything (tms.md section 2).
 const DISPATCH: &[&str] = &["dispatcher", "admin"];
 
 const VEHICLES: Resource = Resource {
     routes: routes!("/tms/vehicles"),
+    served: Served::ALL,
     api: "/tms/vehicles",
     title: "Vehicles",
     nav: Some("Vehicles"),
@@ -32,6 +33,7 @@ const VEHICLES: Resource = Resource {
 
 const DRIVERS: Resource = Resource {
     routes: routes!("/tms/drivers"),
+    served: Served::ALL,
     api: "/tms/drivers",
     title: "Drivers",
     nav: Some("Drivers"),
@@ -58,6 +60,7 @@ const DRIVERS: Resource = Resource {
 
 const STOPS: Resource = Resource {
     routes: routes!("/tms/stops"),
+    served: Served::ALL,
     api: "/tms/stops",
     title: "Stops",
     nav: Some("Stops"),
@@ -79,6 +82,7 @@ const STOPS: Resource = Resource {
 
 const GEOFENCES: Resource = Resource {
     routes: routes!("/tms/geofences"),
+    served: Served::ALL,
     api: "/tms/geofences",
     title: "Geofences",
     nav: None,
@@ -101,6 +105,7 @@ const GEOFENCES: Resource = Resource {
 
 const TRIPS: Resource = Resource {
     routes: routes!("/tms/trips"),
+    served: Served::ALL,
     api: "/tms/trips",
     title: "Trips",
     nav: Some("Trips"),
