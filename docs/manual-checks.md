@@ -94,3 +94,13 @@ convention (tpt-erp-rust).
 
 Same setup as the entry above. Run: 55 checks pass against the local erp-server, including the
 bin pick (picker 200 with consumed lots, viewer 403, shortage 409, stale version 412).
+
+## 2026-12-10, optional modules behind cargo features
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Default bundle (gl only) | `trunk build --release` then `bash scripts/wasm-size.sh dist` | 161,691 bytes gzip -9; the gate passes against the 219,376 baseline. The baseline is now 26% above the default build and should be lowered by a reviewed change |
+| Refusal: `wms` listed, feature off | `cargo check` with `enabled_modules = ["gl", "wms"]` | fails in build.rs: "module `wms` is listed in `enabled_modules` but the `wms` feature is off; build with --features wms" |
+| Same config with the feature | `cargo check --features wms` | passes |
+| Tests, default and all-features | `cargo test --workspace --all-targets` and `--all-features` | pass |
+| Lints, default and all-features | `cargo clippy --workspace --all-targets [--all-features] -- -D warnings` | pass |

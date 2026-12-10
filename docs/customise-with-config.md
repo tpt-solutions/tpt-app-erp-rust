@@ -28,8 +28,18 @@ enabled_modules = ["gl"]      # modules compiled into this build, in nav order
 
 Put the module ids in `enabled_modules`, in the order you want them in the header. A module that
 is not listed is left out of the route table and the header, so its screens and links do not
-appear. Its code is still linked into the bundle, because the constructor table in `src/app.rs`
-names every module. An unlisted module therefore does not make the bundle smaller.
+appear.
+
+Optional modules also have a cargo feature, and their code is compiled only when that feature is
+on. `gl` is always compiled in. The others are `rates` and `wms`:
+
+```sh
+trunk build --release --features rates,wms   # or set TRUNK_BUILD_FEATURES=rates,wms
+```
+
+A build that lists a module without its feature fails with a message that names the feature. A
+build without the features keeps the bundle small, so add a feature only for a build that ships
+its module.
 
 Adding a module with a new id also needs its constructor in `src/app.rs` (`module_for`). See
 [write a module](write-a-module.md).
