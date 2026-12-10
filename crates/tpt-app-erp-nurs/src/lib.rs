@@ -31,8 +31,9 @@ const VARIETIES: Resource = Resource {
         Field::new("family", "Family", Kind::Text),
     ],
     fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
-        Field::new("family", "Family", Kind::Text),
+        Field::new("name", "Name", Kind::Text),
+        Field::new("botanical", "Botanical", Kind::Text),
+        Field::new("unit_price", "Unit price", Kind::Money),
     ],
     create: true,
     actions: &[],
@@ -51,8 +52,9 @@ const LOCATIONS: Resource = Resource {
         Field::new("name", "Name", Kind::Text),
     ],
     fields: &[
-        Field::new("code", "Code", Kind::Text).required(),
         Field::new("name", "Name", Kind::Text),
+        Field::new("kind", "Kind", Kind::Text),
+        Field::new("capacity", "Capacity", Kind::Number),
     ],
     create: true,
     actions: &[],
@@ -72,10 +74,12 @@ const BATCHES: Resource = Resource {
         Field::new("quantity", "Quantity", Kind::Number),
     ],
     fields: &[
-        Field::new("variety", "Variety id", Kind::Text).required(),
-        Field::new("quantity", "Quantity", Kind::Number).required(),
+        Field::new("variety", "Variety id", Kind::Text),
+        Field::new("count", "Count", Kind::Number),
         Field::new("location", "Location id", Kind::Text),
-        Field::new("ready", "Ready date (YYYY-MM-DD)", Kind::Text),
+        Field::new("source", "Source", Kind::Text),
+        Field::new("ready_on", "Ready on", Kind::Text),
+        Field::new("unit_cost", "Unit cost", Kind::Money),
     ],
     create: true,
     actions: &[
@@ -90,8 +94,8 @@ const BATCHES: Resource = Resource {
             "move",
             GROWER,
             &[
-                Field::new("location", "Location id", Kind::Text).required(),
-                Field::new("split", "Split off (quantity)", Kind::Number),
+                Field::new("to_location", "To location", Kind::Text),
+                Field::new("count", "Count", Kind::Number),
             ],
         ),
         Action::with_fields(
@@ -129,9 +133,10 @@ const ORDERS: Resource = Resource {
         Field::new("ready_date", "Ready date", Kind::Text),
     ],
     fields: &[
-        Field::new("customer", "Customer", Kind::Text).required(),
-        Field::new("ready_date", "Ready date (YYYY-MM-DD)", Kind::Text),
-        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("customer", "Customer", Kind::Text),
+        Field::new("variety", "Variety", Kind::Text),
+        Field::new("quantity", "Quantity", Kind::Number),
+        Field::new("needed_on", "Needed on", Kind::Text),
     ],
     create: true,
     actions: &[

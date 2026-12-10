@@ -29,9 +29,9 @@ const VENDORS: Resource = Resource {
     ],
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
-        Field::new("terms", "Terms (days)", Kind::Number),
+        Field::new("terms_days", "Terms days", Kind::Number).required(),
         Field::new("tax_id", "Tax id", Kind::Text),
-        Field::new("active", "Active", Kind::Check),
+        Field::new("active", "Active", Kind::Check).required(),
     ],
     create: true,
     actions: &[
@@ -61,8 +61,8 @@ const BILLS: Resource = Resource {
     ],
     fields: &[
         Field::new("vendor", "Vendor id", Kind::Text).required(),
-        Field::new("vendor_ref", "Vendor reference", Kind::Text),
-        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+        Field::new("vendor_ref", "Vendor reference", Kind::Text).required(),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
         Field::new("po", "Purchase order id", Kind::Text),
         Field::new("lines", "Lines (JSON)", Kind::Json).required(),
@@ -85,10 +85,9 @@ const PAYMENTS: Resource = Resource {
     write: TREASURER,
     columns: &[],
     fields: &[
-        Field::new("bills", "Bills paid (JSON)", Kind::Json).required(),
-        Field::new("amount", "Amount", Kind::Money).required(),
-        Field::new("method", "Method", Kind::Text),
-        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
+        Field::new("allocations", "Allocations", Kind::Json).required(),
+        Field::new("method", "Method", Kind::Text).required(),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
     ],
     create: true,
     actions: &[],

@@ -28,7 +28,8 @@ const SUPPLIERS: Resource = Resource {
     ],
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
-        Field::new("terms", "Terms (days)", Kind::Number),
+        Field::new("terms_days", "Terms days", Kind::Number).required(),
+        Field::new("active", "Active", Kind::Check).required(),
     ],
     create: true,
     actions: &[],
@@ -47,8 +48,8 @@ const REQUISITIONS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("description", "Description", Kind::Text).required(),
-        Field::new("lines", "Lines (JSON)", Kind::Json),
+        Field::new("needed_by", "Needed by", Kind::Text).required(),
+        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
     ],
     create: true,
     actions: &[
@@ -74,7 +75,7 @@ const ORDERS: Resource = Resource {
     ],
     fields: &[
         Field::new("supplier", "Supplier id", Kind::Text).required(),
-        Field::new("expected", "Expected (YYYY-MM-DD)", Kind::Text),
+        Field::new("expected", "Expected (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("lines", "Lines (JSON)", Kind::Json).required(),
     ],
     create: true,

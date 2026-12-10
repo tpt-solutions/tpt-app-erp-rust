@@ -11,7 +11,24 @@ use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, Res
 /// Staff write products and orders (docs/domains/oms.md section 2).
 const STAFF: &[&str] = &["staff", "admin"];
 
+/// Every order status, as the server's `OrderStatus` names them. A new order's status is one of these.
+const ORDER_STATUSES: &[&str] = &[
+    "Cart",
+    "Reserved",
+    "Paid",
+    "Fulfilled",
+    "Shipped",
+    "Cancelled",
+    "ReturnRequested",
+    "ReturnAuthorized",
+    "ReturnReceived",
+    "ReturnRejected",
+    "Refunded",
+    "Backordered",
+];
+
 /// The order states the server accepts as a transition target (docs/domains/oms.md section 4).
+/// `ReturnRequested` and `Cart` are not targets: the server refuses them with 422.
 const ORDER_STATES: &[&str] = &[
     "Reserved",
     "Paid",
@@ -19,7 +36,6 @@ const ORDER_STATES: &[&str] = &[
     "Shipped",
     "Cancelled",
     "Backordered",
-    "ReturnRequested",
     "ReturnAuthorized",
     "ReturnReceived",
     "ReturnRejected",
@@ -44,7 +60,7 @@ const PRODUCTS: Resource = Resource {
         Field::new("sku", "SKU", Kind::Text).required(),
         Field::new("name", "Name", Kind::Text).required(),
         Field::new("price", "Price", Kind::Money).required(),
-        Field::new("stock_on_hand", "On hand", Kind::Number),
+        Field::new("stock_on_hand", "On hand", Kind::Number).required(),
     ],
     create: true,
     actions: &[],
@@ -64,8 +80,10 @@ const ORDERS: Resource = Resource {
         Field::new("total", "Total", Kind::Money),
     ],
     fields: &[
-        Field::new("customer", "Customer", Kind::Text).required(),
-        Field::new("lines", "Lines", Kind::Json),
+        Field::new("customer", "Customer id", Kind::Text).required(),
+        Field::new("status", "Status", Kind::Choice(ORDER_STATUSES)).required(),
+        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("total", "Total", Kind::Money).required(),
     ],
     create: true,
     actions: &[Action::with_fields(

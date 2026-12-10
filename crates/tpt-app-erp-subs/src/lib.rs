@@ -91,7 +91,7 @@ const BILLING_RUNS: Resource = Resource {
     read: &[],
     write: BILLING_ADMIN,
     columns: &[],
-    fields: &[Field::new("period", "Period (YYYY-MM)", Kind::Text).required()],
+    fields: &[Field::new("as_of", "As of", Kind::Text)],
     create: true,
     actions: &[],
 };

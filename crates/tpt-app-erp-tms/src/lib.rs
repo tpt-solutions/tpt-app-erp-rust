@@ -24,12 +24,7 @@ const VEHICLES: Resource = Resource {
     ],
     fields: &[
         Field::new("plate", "Plate", Kind::Text).required(),
-        Field::new("capacity", "Capacity", Kind::Decimal),
-        Field::new(
-            "status",
-            "Status",
-            Kind::Choice(&["available", "in_service", "maintenance", "retired"]),
-        ),
+        Field::new("capacity_kg", "Capacity kg", Kind::Number).required(),
     ],
     create: true,
     actions: &[],
@@ -50,7 +45,7 @@ const DRIVERS: Resource = Resource {
     ],
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
-        Field::new("licence_class", "Licence class", Kind::Text),
+        Field::new("licence_no", "Licence no", Kind::Text).required(),
     ],
     create: true,
     actions: &[Action::with_fields(
@@ -74,8 +69,9 @@ const STOPS: Resource = Resource {
         Field::new("demand", "Demand", Kind::Decimal),
     ],
     fields: &[
-        Field::new("address", "Address", Kind::Text).required(),
-        Field::new("demand", "Demand", Kind::Decimal),
+        Field::new("code", "Code", Kind::Text).required(),
+        Field::new("lat", "Lat", Kind::Float).required(),
+        Field::new("lng", "Lng", Kind::Float).required(),
     ],
     create: true,
     actions: &[],
@@ -92,7 +88,12 @@ const GEOFENCES: Resource = Resource {
     columns: &[Field::new("name", "Name", Kind::Text)],
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
-        Field::new("shape", "Shape (JSON)", Kind::Json).required(),
+        Field::new(
+            "fence",
+            "Fence (JSON: {\"Circle\": {...}} or {\"Polygon\": {...}})",
+            Kind::Json,
+        )
+        .required(),
     ],
     create: true,
     actions: &[],
@@ -112,9 +113,9 @@ const TRIPS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("vehicle", "Vehicle id", Kind::Text).required(),
-        Field::new("driver", "Driver id", Kind::Text),
-        Field::new("stops", "Stops (JSON array of ids)", Kind::Json),
+        Field::new("name", "Name", Kind::Text).required(),
+        Field::new("vehicle", "Vehicle id", Kind::Text),
+        Field::new("stop_ids", "Stop ids", Kind::Json).required(),
     ],
     create: true,
     actions: &[Action::new("Optimise route", "optimise", DISPATCH)],

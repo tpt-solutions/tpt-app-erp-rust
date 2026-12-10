@@ -25,5 +25,5 @@ value and every rule; the screens repeat only the field checks that need no serv
 - A timeout after ringing can leave a sale posted. The design doc asks for a check on today's sales
   first (`GET /pos/sales`, A32), which is not built.
 - The receipt view, the sales list, the loyalty lookup and the map and timeline screens are not built.
-- Field lists for the return, exchange and drawer forms follow the design doc. Only the register was
-  checked against the server's request body; the other forms are unverified beyond route presence.
+- The return, exchange and drawer forms' field names and required flags were checked against the
+  server's request bodies. Their line lists are raw JSON, so the inner shape is not checked here.

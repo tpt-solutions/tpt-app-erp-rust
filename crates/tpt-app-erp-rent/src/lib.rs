@@ -26,14 +26,11 @@ const RESOURCES_RES: Resource = Resource {
         Field::new("rate", "Rate", Kind::Decimal),
     ],
     fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
-        Field::new(
-            "kind",
-            "Kind",
-            Kind::Choice(&["vehicle", "equipment", "room", "other"]),
-        )
-        .required(),
-        Field::new("rate", "Rate", Kind::Decimal),
+        Field::new("name", "Name", Kind::Text),
+        Field::new("kind", "Kind", Kind::Text),
+        Field::new("capacity", "Capacity", Kind::Number),
+        Field::new("rates", "Rates", Kind::Json),
+        Field::new("out_of_service", "Out of service", Kind::Check),
     ],
     create: true,
     actions: &[],
@@ -52,8 +49,9 @@ const CUSTOMERS: Resource = Resource {
         Field::new("email", "Email", Kind::Text),
     ],
     fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
-        Field::new("email", "Email", Kind::Text),
+        Field::new("name", "Name", Kind::Text),
+        Field::new("contact", "Contact", Kind::Text),
+        Field::new("id_check_ref", "Id check ref", Kind::Text),
     ],
     create: true,
     actions: &[],
@@ -74,10 +72,10 @@ const BOOKINGS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("resource", "Resource id", Kind::Text).required(),
-        Field::new("customer", "Customer id", Kind::Text).required(),
-        Field::new("starts", "Starts (YYYY-MM-DD HH:MM)", Kind::Text).required(),
-        Field::new("ends", "Ends (YYYY-MM-DD HH:MM)", Kind::Text).required(),
+        Field::new("resource", "Resource id", Kind::Text),
+        Field::new("customer", "Customer id", Kind::Text),
+        Field::new("start", "Start", Kind::Json),
+        Field::new("end", "End", Kind::Json),
     ],
     create: true,
     actions: &[

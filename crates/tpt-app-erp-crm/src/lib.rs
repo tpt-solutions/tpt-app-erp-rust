@@ -34,9 +34,8 @@ const ACCOUNTS: Resource = Resource {
         Field::new("owner", "Owner", Kind::Text),
     ],
     fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
-        Field::new("industry", "Industry", Kind::Text),
-        Field::new("owner", "Owner", Kind::Text),
+        Field::new("name", "Name", Kind::Text),
+        Field::new("website", "Website", Kind::Text),
     ],
     create: true,
     actions: &[],
@@ -100,10 +99,12 @@ const DEALS: Resource = Resource {
         Field::new("amount", "Amount", Kind::Money),
     ],
     fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
         Field::new("account", "Account id", Kind::Text),
+        Field::new("name", "Name", Kind::Text),
         Field::new("amount", "Amount", Kind::Money),
-        Field::new("stage", "Stage", Kind::Choice(STAGES)),
+        Field::new("probability", "Probability", Kind::Decimal),
+        Field::new("close_date", "Close date", Kind::Text),
+        Field::new("owner", "Owner", Kind::Text),
     ],
     create: true,
     actions: &[

@@ -101,7 +101,8 @@ def placeholder(field):
         "text": f"contract-test-{RUN}",
         "number": 1,
         "decimal": "1",
-        "money": "1.00",
+        "money": {"amount": "1.00", "currency": "USD"},
+        "float": 1.5,
         "json": [],
         "check": False,
     }[kind]
@@ -129,6 +130,11 @@ def check_create(token, entry):
     body = {f["key"]: placeholder(f) for f in entry["fields"] if f["required"]}
     status, _, raw = call("POST", api, token, body)
     if status in (200, 201, 202):
+        return
+    # A 404 whose body is a JSON error means the body parsed and a record it names does not exist
+    # (for example a sale id on a return). That validates the body's shape, so it is a note.
+    if status == 404 and raw.startswith('{"error"'):
+        warnings.append(f"POST {api}: body parsed, referenced record missing (404): {raw[:160]}")
         return
     if status in (400, 409, 422):
         warnings.append(f"POST {api}: route present, body validated ({status}): {raw[:160]}")

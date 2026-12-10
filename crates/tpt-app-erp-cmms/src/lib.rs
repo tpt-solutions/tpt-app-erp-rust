@@ -41,21 +41,15 @@ const ASSETS: Resource = Resource {
         Field::new("name", "Name", Kind::Text).required(),
         Field::new("location", "Location", Kind::Text),
         Field::new("parent", "Parent asset id", Kind::Text),
-        Field::new(
-            "criticality",
-            "Criticality",
-            Kind::Choice(&["low", "medium", "high"]),
-        ),
+        Field::new("criticality", "Criticality", Kind::Number).required(),
+        Field::new("active", "Active", Kind::Check).required(),
     ],
     create: true,
     actions: &[Action::with_fields(
         "Record meter reading",
         "meter",
         TECHNICIAN,
-        &[
-            Field::new("value", "Reading", Kind::Decimal).required(),
-            Field::new("at", "Taken at", Kind::Text),
-        ],
+        &[Field::new("value", "Reading", Kind::Decimal).required()],
     )],
 };
 
@@ -73,10 +67,10 @@ const SCHEDULES: Resource = Resource {
         Field::new("interval_days", "Every (days)", Kind::Number),
     ],
     fields: &[
-        Field::new("name", "Name", Kind::Text).required(),
         Field::new("asset", "Asset id", Kind::Text).required(),
+        Field::new("title", "Title", Kind::Text).required(),
         Field::new("interval_days", "Every (days)", Kind::Number),
-        Field::new("meter_interval", "Every (meter units)", Kind::Decimal),
+        Field::new("interval_meter", "Interval meter", Kind::Decimal),
     ],
     create: true,
     actions: &[],
@@ -99,18 +93,9 @@ const WORK_ORDERS: Resource = Resource {
     ],
     fields: &[
         Field::new("asset", "Asset id", Kind::Text).required(),
-        Field::new(
-            "kind",
-            "Kind",
-            Kind::Choice(&["breakdown", "preventive", "inspection"]),
-        ),
-        Field::new(
-            "priority",
-            "Priority",
-            Kind::Choice(&["low", "normal", "high", "urgent"]),
-        ),
-        Field::new("assignee", "Assignee", Kind::Text),
-        Field::new("description", "Description", Kind::Text),
+        Field::new("kind", "Kind", Kind::Text).required(),
+        Field::new("priority", "Priority", Kind::Text).required(),
+        Field::new("description", "Description", Kind::Text).required(),
     ],
     create: true,
     actions: &[
@@ -126,6 +111,7 @@ const WORK_ORDERS: Resource = Resource {
             TECHNICIAN,
             &[
                 Field::new("hours", "Hours", Kind::Decimal).required(),
+                Field::new("date", "Date", Kind::Text).required(),
                 Field::new("note", "Note", Kind::Text),
             ],
         ),
@@ -134,7 +120,7 @@ const WORK_ORDERS: Resource = Resource {
             "parts",
             TECHNICIAN,
             &[
-                Field::new("item", "Part (item id)", Kind::Text).required(),
+                Field::new("sku", "Sku", Kind::Text).required(),
                 Field::new("qty", "Quantity", Kind::Decimal).required(),
             ],
         ),

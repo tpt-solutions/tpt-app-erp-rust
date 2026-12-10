@@ -202,7 +202,10 @@ fn every_declared_screen_renders_and_is_accessible_for_an_admin() {
     let mut rendered = 0;
     for (module, resources) in domains() {
         for resource in resources {
-            let mut paths = vec![resource.routes.new.to_string()];
+            let mut paths = Vec::new();
+            if resource.can_create() {
+                paths.push(resource.routes.new.to_string());
+            }
             if resource.is_browsable() {
                 paths.push(resource.routes.list.to_string());
                 paths.push(resource.routes.detail.replace(":id", "1"));
@@ -269,16 +272,30 @@ fn a_customer_create_is_sent_in_the_shape_its_form_declares() {
         ResourceMsg::Draft {
             api: resource.api,
             form: resource.api.to_string(),
-            key: "terms",
+            key: "terms_days",
             value: "30".into(),
         },
     );
+    for (key, value) in [("credit_limit", "1000"), ("active", "yes")] {
+        module_message(
+            &state,
+            ResourceMsg::Draft {
+                api: resource.api,
+                form: resource.api.to_string(),
+                key,
+                value: value.into(),
+            },
+        );
+    }
     module_message(&state, ResourceMsg::Create { api: resource.api });
     let sent = server.requests("POST /api/ar/customers");
     assert_eq!(sent.len(), 1, "the create is sent once");
     let body: serde_json::Value = serde_json::from_str(sent[0].body.as_deref().unwrap()).unwrap();
     assert_eq!(body["name"], "Ada");
-    assert_eq!(body["terms"], 30, "a number field is sent as a JSON number");
+    assert_eq!(
+        body["terms_days"], 30,
+        "a number field is sent as a JSON number"
+    );
 }
 
 #[test]
@@ -290,7 +307,11 @@ fn a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal()
         .insert("GET /api/ar/customers/c9".to_string(), "\"v3\"".to_string());
     server.routes.borrow_mut().insert(
         "GET /api/ar/customers/c9".to_string(),
-        (200, r#"{"id":"c9","name":"Ada"}"#.to_string()),
+        (
+            200,
+            r#"{"id":"c9","name":"Ada","terms_days":30,"credit_limit":{"amount":"1000","currency":"USD"},"active":true}"#
+                .to_string(),
+        ),
     );
     server.routes.borrow_mut().insert(
         "PUT /api/ar/customers/c9".to_string(),
@@ -368,6 +389,7 @@ fn write_the_domain_manifest_when_asked() {
             Kind::Number => "number".into(),
             Kind::Decimal => "decimal".into(),
             Kind::Money => "money".into(),
+            Kind::Float => "float".into(),
             Kind::Choice(options) => serde_json::json!({"choice": options}),
             Kind::Json => "json".into(),
             Kind::Check => "check".into(),

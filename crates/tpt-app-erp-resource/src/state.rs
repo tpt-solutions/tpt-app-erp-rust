@@ -237,8 +237,16 @@ pub fn build_body(fields: &[Field], form: &HashMap<String, String>) -> Result<Va
                 Ok(n) => json!(n),
                 Err(_) => return Err(format!("{} must be a whole number.", field.label)),
             },
-            Kind::Decimal | Kind::Money => match raw.parse::<Decimal>() {
+            Kind::Decimal => match raw.parse::<Decimal>() {
                 Ok(_) => Value::String(raw.to_string()),
+                Err(_) => return Err(format!("{} must be a number.", field.label)),
+            },
+            Kind::Money => match raw.parse::<Decimal>() {
+                Ok(_) => json!({ "amount": raw, "currency": "USD" }),
+                Err(_) => return Err(format!("{} must be a number.", field.label)),
+            },
+            Kind::Float => match raw.parse::<f64>() {
+                Ok(n) => json!(n),
                 Err(_) => return Err(format!("{} must be a number.", field.label)),
             },
             Kind::Choice(options) => {
@@ -634,5 +642,36 @@ mod tests {
             list_path("/ar/invoices", 2),
             "/ar/invoices?page=2&per_page=50"
         );
+    }
+}
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+    use crate::{Field, Kind};
+
+    fn form(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn money_is_sent_in_the_servers_object_form() {
+        let fields = [Field::new("price", "Price", Kind::Money).required()];
+        let body = build_body(&fields, &form(&[("price", "1.50")])).unwrap();
+        assert_eq!(
+            body["price"],
+            serde_json::json!({"amount": "1.50", "currency": "USD"})
+        );
+    }
+
+    #[test]
+    fn a_float_is_sent_as_a_json_number() {
+        let fields = [Field::new("lat", "Lat", Kind::Float).required()];
+        let body = build_body(&fields, &form(&[("lat", "51.5")])).unwrap();
+        assert_eq!(body["lat"], serde_json::json!(51.5));
+        assert!(build_body(&fields, &form(&[("lat", "north")])).is_err());
     }
 }

@@ -40,7 +40,8 @@ const PARTS: Resource = Resource {
     ],
     fields: &[
         Field::new("number", "Part number", Kind::Text).required(),
-        Field::new("description", "Description", Kind::Text),
+        Field::new("description", "Description", Kind::Text).required(),
+        Field::new("lead_time_days", "Lead time days", Kind::Number).required(),
     ],
     create: true,
     actions: &[],
@@ -59,8 +60,9 @@ const BOMS: Resource = Resource {
         Field::new("children", "Components (JSON)", Kind::Json),
     ],
     fields: &[
+        Field::new("name", "Name", Kind::Text).required(),
         Field::new("part", "Part id", Kind::Text).required(),
-        Field::new("children", "Components (JSON)", Kind::Json).required(),
+        Field::new("root", "Root", Kind::Json).required(),
     ],
     create: true,
     actions: &[],
@@ -80,8 +82,11 @@ const WORK_ORDERS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
+        Field::new("number", "Number", Kind::Text).required(),
         Field::new("part", "Part id", Kind::Text).required(),
-        Field::new("quantity", "Quantity", Kind::Decimal).required(),
+        Field::new("bom", "Bom", Kind::Text),
+        Field::new("quantity", "Quantity", Kind::Number).required(),
+        Field::new("due", "Due", Kind::Text),
     ],
     create: true,
     actions: &[],
@@ -95,13 +100,10 @@ const WIP: Resource = Resource {
     list_key: "items",
     read: &[],
     write: OPERATOR,
-    // The server has no list route for WIP (only POST and GET by id), so this is create-only.
     columns: &[],
-    fields: &[
-        Field::new("work_order", "Work order id", Kind::Text).required(),
-        Field::new("serial", "Serial", Kind::Text),
-    ],
-    create: true,
+    fields: &[],
+    // POST /mes/wip takes no body and makes a unit from nothing, which a form cannot send.
+    create: false,
     actions: &[
         Action::with_fields(
             "Advance",

@@ -47,10 +47,13 @@ const BATCHES: Resource = Resource {
         Field::new("unit", "Unit", Kind::Text),
     ],
     fields: &[
-        Field::new("unit", "Unit id", Kind::Text).required(),
-        Field::new("species", "Species", Kind::Text).required(),
-        Field::new("count", "Count", Kind::Number).required(),
-        Field::new("weight", "Average weight", Kind::Decimal),
+        Field::new("species", "Species", Kind::Text),
+        Field::new("source", "Source", Kind::Text),
+        Field::new("stocked_on", "Stocked on", Kind::Text),
+        Field::new("unit", "Unit id", Kind::Text),
+        Field::new("count", "Count", Kind::Number),
+        Field::new("mean_weight_g", "Mean weight g", Kind::Decimal),
+        Field::new("cost", "Cost", Kind::Money),
     ],
     create: true,
     actions: &[
@@ -59,8 +62,9 @@ const BATCHES: Resource = Resource {
             "feed",
             TECHNICIAN,
             &[
-                Field::new("feed_kg", "Feed (kg)", Kind::Decimal).required(),
+                Field::new("kilograms", "Kilograms", Kind::Decimal),
                 Field::new("feed_type", "Feed type", Kind::Text),
+                Field::new("cost", "Cost", Kind::Money),
             ],
         ),
         Action::with_fields(
@@ -77,8 +81,8 @@ const BATCHES: Resource = Resource {
             "sample",
             TECHNICIAN,
             &[
-                Field::new("count", "Sampled", Kind::Number).required(),
-                Field::new("weight", "Weight", Kind::Decimal).required(),
+                Field::new("count", "Sampled", Kind::Number),
+                Field::new("mean_weight_g", "Mean weight g", Kind::Decimal),
             ],
         ),
         Action::with_fields(
@@ -92,8 +96,8 @@ const BATCHES: Resource = Resource {
             "harvest",
             FARM_MANAGER,
             &[
-                Field::new("weight", "Harvest weight", Kind::Decimal).required(),
-                Field::new("buyer", "Buyer", Kind::Text),
+                Field::new("count", "Count", Kind::Number),
+                Field::new("weight_kg", "Weight kg", Kind::Decimal),
             ],
         ),
     ],
@@ -113,15 +117,10 @@ const ALARMS: Resource = Resource {
         Field::new("threshold", "Threshold", Kind::Decimal),
     ],
     fields: &[
-        Field::new("unit", "Unit id", Kind::Text).required(),
-        Field::new(
-            "metric",
-            "Metric",
-            Kind::Choice(&["temperature", "oxygen", "ph"]),
-        )
-        .required(),
-        Field::new("threshold", "Threshold", Kind::Decimal).required(),
-        Field::new("direction", "Alarm when", Kind::Choice(&["above", "below"])),
+        Field::new("unit", "Unit id", Kind::Text),
+        Field::new("metric", "Metric", Kind::Text),
+        Field::new("min", "Min", Kind::Decimal),
+        Field::new("max", "Max", Kind::Decimal),
     ],
     create: true,
     actions: &[],

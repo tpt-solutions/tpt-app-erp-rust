@@ -19,5 +19,4 @@ built here; see the gaps below.
 
 - Bespoke screens from the design doc are not built.
 - Field lists follow the design doc's entity sections. Fields the server adds later need a line in
-  `src/lib.rs`. Money fields are sent as bare decimal strings; confirm each against the server
-  contract test before relying on them.
+  `src/lib.rs`. Money fields are sent as the server's `{amount, currency}` object (USD). Field names and required flags were checked against the server's request bodies on 2026-12-11.

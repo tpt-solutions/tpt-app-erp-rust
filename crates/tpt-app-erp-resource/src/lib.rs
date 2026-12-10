@@ -53,8 +53,11 @@ pub enum Kind {
     Number,
     /// An exact decimal, sent as a JSON string (for example a quantity or a rate).
     Decimal,
-    /// A money amount, sent as a bare decimal string in the reporting currency.
+    /// A money amount in USD, sent as the server's `{"amount": "<decimal>", "currency": "USD"}`.
+    /// The server's money type rejects a bare string or number here.
     Money,
+    /// A floating-point number (a coordinate, for example), sent as a JSON number.
+    Float,
     /// One of the listed values. The server repeats the check.
     Choice(&'static [&'static str]),
     /// Raw JSON, for a value with its own shape (for example a line list). Checked as JSON.
