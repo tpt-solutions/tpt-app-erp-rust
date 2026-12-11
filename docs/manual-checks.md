@@ -284,3 +284,18 @@ Clippy with `-D warnings` is clean.
 
 Not checked live: the procurement receipt action (`ReceiptLineIn`) and the requisition line's
 estimate.
+
+## 2026-12-12, K4 money input on the generic forms
+
+Generic `Kind::Money` fields now validate with `tpt_app_erp_core::money::check_amount`: a plain
+decimal, at most two significant decimal places, zero allowed, no sign, exponent or separators.
+The journal keeps `parse_amount`, which also refuses zero. A rejected value names the field, for
+example `Price: At most two decimal places.`, and the body sends `{"amount","currency":"USD"}`
+with the normalised text.
+
+Tests: `money_input_tests` in the resource crate (accepts plain amounts, rejects `1e3`, `-5` and
+`5.001` with the field name), and `check_amount_allows_zero_but_not_negative_or_loose_input` in
+core. `cargo test --workspace --all-features` and `cargo clippy --workspace --all-targets
+--all-features -- -D warnings` pass.
+
+Not checked live: the server response to a zero unit price on an optional line.

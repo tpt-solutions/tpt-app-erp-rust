@@ -38,8 +38,19 @@ impl fmt::Display for MoneyError {
     }
 }
 
-/// Parse a user-entered amount. Accepts plain decimals only: no sign, no exponent, no separators.
+/// Parse a user-entered journal leg amount: a plain decimal that is greater than zero.
 pub fn parse_amount(input: &str) -> Result<Decimal, MoneyError> {
+    let value = check_amount(input)?;
+    if value.is_zero() {
+        return Err(MoneyError::NotPositive);
+    }
+    Ok(value)
+}
+
+/// Check a user-entered amount without the sign rule: a plain decimal with at most two significant
+/// decimal places, zero allowed. Optional money fields (such as a line's unit price) use this.
+/// No sign, no exponent, no separators.
+pub fn check_amount(input: &str) -> Result<Decimal, MoneyError> {
     let text = input.trim();
     if text.is_empty() {
         return Err(MoneyError::Empty);
@@ -56,9 +67,6 @@ pub fn parse_amount(input: &str) -> Result<Decimal, MoneyError> {
         return Err(MoneyError::NotDecimal);
     }
     let value = Decimal::from_str(text).map_err(|_| MoneyError::NotDecimal)?;
-    if value.is_zero() {
-        return Err(MoneyError::NotPositive);
-    }
     // Trailing zeros are fine ("100.50" and "100.00"); only significant decimals count.
     if value.normalize().scale() > USD_SCALE {
         return Err(MoneyError::TooManyDecimals);
@@ -175,6 +183,16 @@ mod tests {
     fn rejects_zero() {
         assert_eq!(parse_amount("0"), Err(MoneyError::NotPositive));
         assert_eq!(parse_amount("0.00"), Err(MoneyError::NotPositive));
+    }
+
+    #[test]
+    fn check_amount_allows_zero_but_not_negative_or_loose_input() {
+        assert_eq!(check_amount("0").unwrap(), d("0"));
+        assert_eq!(check_amount("0.00").unwrap(), d("0"));
+        assert_eq!(check_amount("-5"), Err(MoneyError::NotDecimal));
+        assert_eq!(check_amount("1e3"), Err(MoneyError::NotDecimal));
+        assert_eq!(check_amount("5.001"), Err(MoneyError::TooManyDecimals));
+        assert_eq!(check_amount(""), Err(MoneyError::Empty));
     }
 
     #[test]

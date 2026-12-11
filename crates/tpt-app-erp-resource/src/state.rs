@@ -265,9 +265,9 @@ fn value_for(field: &Field, raw: &str) -> Result<Value, String> {
             Ok(_) => Value::String(raw.to_string()),
             Err(_) => return Err(format!("{} must be a number.", field.label)),
         },
-        Kind::Money => match raw.parse::<Decimal>() {
-            Ok(_) => json!({ "amount": raw, "currency": "USD" }),
-            Err(_) => return Err(format!("{} must be a number.", field.label)),
+        Kind::Money => match tpt_app_erp_core::money::check_amount(raw) {
+            Ok(amount) => json!({ "amount": amount.to_string(), "currency": "USD" }),
+            Err(reason) => return Err(format!("{}: {reason}.", field.label)),
         },
         Kind::Float => match raw.parse::<f64>() {
             Ok(n) => json!(n),
@@ -823,6 +823,39 @@ mod wire_tests {
         let body = build_body(&fields, &form(&[("lat", "51.5")])).unwrap();
         assert_eq!(body["lat"], serde_json::json!(51.5));
         assert!(build_body(&fields, &form(&[("lat", "north")])).is_err());
+    }
+}
+
+#[cfg(test)]
+mod money_input_tests {
+    use super::*;
+    use crate::Kind;
+
+    const MONEY: Field = Field::new("price", "Price", Kind::Money);
+
+    #[test]
+    fn money_input_accepts_plain_amounts_and_wraps_them_as_money() {
+        assert_eq!(
+            value_for(&MONEY, "1234.5").unwrap(),
+            json!({ "amount": "1234.5", "currency": "USD" })
+        );
+        assert_eq!(
+            value_for(&MONEY, " 0.00 ").unwrap(),
+            json!({ "amount": "0.00", "currency": "USD" })
+        );
+    }
+
+    #[test]
+    fn money_input_rejects_exponents_signs_and_extra_places_with_the_field_name() {
+        for (bad, reason) in [
+            ("1e3", "Enter a number such as 100.00"),
+            ("-5", "Enter a number such as 100.00"),
+            ("5.001", "At most two decimal places"),
+        ] {
+            let error = value_for(&MONEY, bad).unwrap_err();
+            assert!(error.starts_with("Price: "), "{error}");
+            assert!(error.contains(reason), "{error}");
+        }
     }
 }
 
