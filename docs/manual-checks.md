@@ -299,3 +299,19 @@ core. `cargo test --workspace --all-features` and `cargo clippy --workspace --al
 --all-features -- -D warnings` pass.
 
 Not checked live: the server response to a zero unit price on an optional line.
+
+## 2026-12-12, K3 field errors on the generic forms
+
+`state::check_form` returns every problem with its field key. The generic forms show each
+problem next to its own input: the input carries `aria-invalid` and `aria-describedby`, and the
+message is a `role="alert"` region with a stable id (`err-{form}-{field}`). A bad value shows as it
+is typed. A blank required field shows only after a submit was refused, and a fixed value clears its
+message. A server 400 or 422 still shows next to the submit button, with the values kept.
+
+Tests: `every_bad_field_is_reported_against_its_own_key` (resource crate) and
+`a_bad_field_shows_its_message_by_the_field_and_clears_when_fixed` (harness, with
+`assert_accessible`). Workspace tests, domain tests, clippy with `-D warnings` and `cargo fmt --check`
+are clean.
+
+Not checked live: the server's 422 body for a create still does not name a field, so that message
+stays at the form rather than beside one field.

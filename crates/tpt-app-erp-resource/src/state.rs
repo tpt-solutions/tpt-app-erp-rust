@@ -37,8 +37,9 @@ pub enum Post {
     InFlight,
     /// The server's answer.
     Done(Value),
-    /// Refused before it was sent: a field check failed. The text says which field.
-    Refused(String),
+    /// Refused before it was sent: one or more fields failed their check. Each problem names its
+    /// field, so the form shows it next to that field.
+    Refused(Vec<FieldProblem>),
     Failed(ApiError),
 }
 
@@ -236,21 +237,57 @@ pub fn draft_from(fields: &[Field], record: &Value) -> HashMap<String, String> {
         .collect()
 }
 
-/// Check a form and build the JSON body it sends. The first problem found is returned as text
-/// naming the field. Blank optional fields are left out of the body.
-pub fn build_body(fields: &[Field], form: &HashMap<String, String>) -> Result<Value, String> {
+/// The first problem's text, for the tests that check one message at a time.
+#[cfg(test)]
+fn build_body(fields: &[Field], form: &HashMap<String, String>) -> Result<Value, String> {
+    check_form(fields, form).map_err(|problems| problems[0].message.clone())
+}
+
+/// One problem with one field of a form. `missing` is true for a required field left blank: that is
+/// reported when the user submits, not while they are still filling the form in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FieldProblem {
+    pub key: &'static str,
+    pub message: String,
+    pub missing: bool,
+}
+
+/// Check every field of a form and build the JSON body it sends. Every problem is returned, each
+/// tied to its field. Blank optional fields are left out of the body.
+pub fn check_form(
+    fields: &[Field],
+    form: &HashMap<String, String>,
+) -> Result<Value, Vec<FieldProblem>> {
     let mut body = Map::new();
+    let mut problems = Vec::new();
     for field in fields {
         let raw = form.get(field.key).map(|s| s.trim()).unwrap_or("");
         if raw.is_empty() {
             if field.required {
-                return Err(format!("{} is required.", field.label));
+                problems.push(FieldProblem {
+                    key: field.key,
+                    message: format!("{} is required.", field.label),
+                    missing: true,
+                });
             }
             continue;
         }
-        body.insert(field.key.to_string(), value_for(field, raw)?);
+        match value_for(field, raw) {
+            Ok(value) => {
+                body.insert(field.key.to_string(), value);
+            }
+            Err(message) => problems.push(FieldProblem {
+                key: field.key,
+                message,
+                missing: false,
+            }),
+        }
     }
-    Ok(Value::Object(body))
+    if problems.is_empty() {
+        Ok(Value::Object(body))
+    } else {
+        Err(problems)
+    }
 }
 
 /// The JSON value of one non-blank field, checked against its kind.
@@ -604,7 +641,7 @@ pub fn create(state: &AppState, res: &Rc<ResourceState>, resource: &Resource) {
     if in_flight(res, &key) {
         return;
     }
-    match build_body(resource.fields, &res.form(&key)) {
+    match check_form(resource.fields, &res.form(&key)) {
         Ok(body) => send(
             state,
             res,
@@ -614,7 +651,7 @@ pub fn create(state: &AppState, res: &Rc<ResourceState>, resource: &Resource) {
             Some(body),
             None,
         ),
-        Err(problem) => set_post(res, &key, Post::Refused(problem)),
+        Err(problems) => set_post(res, &key, Post::Refused(problems)),
     }
 }
 
@@ -626,7 +663,7 @@ pub fn save(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, id: 
     }
     // The version the form was opened with. A stale one is refused by the server with a 412.
     let if_match = res.etags.get().get(&key).cloned();
-    match build_body(resource.fields, &res.form(&key)) {
+    match check_form(resource.fields, &res.form(&key)) {
         Ok(body) => send(
             state,
             res,
@@ -636,7 +673,7 @@ pub fn save(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, id: 
             Some(body),
             if_match,
         ),
-        Err(problem) => set_post(res, &key, Post::Refused(problem)),
+        Err(problems) => set_post(res, &key, Post::Refused(problems)),
     }
 }
 
@@ -658,9 +695,9 @@ pub fn act(
         send(state, res, key, Method::Post, path, None, None);
         return;
     }
-    match build_body(action.fields, &res.form(&key)) {
+    match check_form(action.fields, &res.form(&key)) {
         Ok(body) => send(state, res, key, Method::Post, path, Some(body), None),
-        Err(problem) => set_post(res, &key, Post::Refused(problem)),
+        Err(problems) => set_post(res, &key, Post::Refused(problems)),
     }
 }
 
@@ -705,6 +742,19 @@ mod tests {
         assert_eq!(body["status"], "open");
         assert_eq!(body["lines"], json!([1, 2]));
         assert_eq!(body["paid"], true);
+    }
+
+    #[test]
+    fn every_bad_field_is_reported_against_its_own_key() {
+        let problems = check_form(
+            FIELDS,
+            &form(&[("qty", "abc"), ("count", "1.5"), ("name", "")]),
+        )
+        .unwrap_err();
+        let keys: Vec<&str> = problems.iter().map(|p| p.key).collect();
+        assert_eq!(keys, ["name", "qty", "count"]);
+        assert!(problems[0].missing, "a blank required field is missing");
+        assert!(problems[1..].iter().all(|p| !p.missing));
     }
 
     #[test]

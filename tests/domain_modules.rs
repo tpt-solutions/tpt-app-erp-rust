@@ -362,6 +362,45 @@ fn a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal()
 }
 
 #[test]
+fn a_bad_field_shows_its_message_by_the_field_and_clears_when_fixed() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/customers")
+        .expect("ar declares customers");
+    let draft = |key: &'static str, value: &str| {
+        module_message(
+            &state,
+            ResourceMsg::Draft {
+                api: resource.api,
+                form: resource.api.to_string(),
+                key,
+                value: value.into(),
+            },
+        );
+    };
+    // A required field is not reported while the form is being filled in.
+    let blank = render(&state, resource.routes.new);
+    assert!(!all_text(&blank).contains("Name is required."));
+    draft("terms_days", "abc");
+    let bad = render(&state, resource.routes.new);
+    assert!(
+        all_text(&bad).contains("Terms days must be a whole number."),
+        "the bad value is named by its field: {}",
+        all_text(&bad)
+    );
+    assert_accessible(&bad);
+    // Submitting with the name still blank refuses, and reports the blank field too.
+    module_message(&state, ResourceMsg::Create { api: resource.api });
+    assert!(server.requests("POST /api/ar/customers").is_empty());
+    assert!(all_text(&render(&state, resource.routes.new)).contains("Name is required."));
+    // Fixing the value removes its message.
+    draft("terms_days", "30");
+    assert!(!all_text(&render(&state, resource.routes.new)).contains("must be a whole number"));
+}
+
+#[test]
 fn a_line_list_form_adds_a_line_and_stays_accessible() {
     use tpt_app_erp_resource::Kind;
     let server = FakeServer::new();

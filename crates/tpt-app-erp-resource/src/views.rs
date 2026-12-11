@@ -7,8 +7,8 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    action_key, cell, create_key, edit_key, record_id, resource_state, rows, Post, ResourceState,
-    Slot,
+    action_key, cell, check_form, create_key, edit_key, record_id, resource_state, rows, Post,
+    ResourceState, Slot,
 };
 use crate::{msg, Field, Kind, Resource, ResourceMsg};
 
@@ -199,8 +199,9 @@ fn label_for(field: &Field) -> String {
     format!("{}{hint}{required}", field.label)
 }
 
-/// One input per field. Each change is a draft message for this form. A problem with the form as
-/// it stands is shown under the fields, so the user sees it before pressing the button.
+/// One input per field. Each change is a draft message for this form. A field with a problem shows
+/// its message under it, tied to the input with `aria-describedby` (spec 8.3). A bad value shows as
+/// it is typed; a blank required field shows only once the user has pressed the button.
 fn form_inputs(
     c: &mut ContainerBuilder<Msg>,
     fields: &[Field],
@@ -208,16 +209,27 @@ fn form_inputs(
     form: &str,
     api: &'static str,
 ) {
-    let problems = crate::state::build_body(fields, &res.form(form)).err();
+    // The problems as the form stands now, so a field the user has fixed shows no message. A blank
+    // required field is reported only after a submit was refused.
+    let current = check_form(fields, &res.form(form))
+        .err()
+        .unwrap_or_default();
+    let submitted = matches!(res.posts.get().get(form), Some(Post::Refused(_)));
     for field in fields {
+        let problem = current
+            .iter()
+            .find(|p| p.key == field.key && (submitted || !p.missing))
+            .map(|p| p.message.clone());
         if let Kind::Lines(columns) = field.kind {
-            lines_editor(c, res, api, form, field, columns);
+            lines_editor(c, res, api, form, field, columns, problem);
             continue;
         }
         let value = res.draft(form, field.key);
         let form_key = form.to_string();
         let key = field.key;
-        c.input(value)
+        let id = error_id(form, field.key);
+        let input = c
+            .input(value)
             .aria("label", label_for(field))
             .on_input(move |v| {
                 msg(ResourceMsg::Draft {
@@ -227,10 +239,23 @@ fn form_inputs(
                     value: v,
                 })
             });
+        if let Some(message) = &problem {
+            input
+                .aria("invalid", "true")
+                .aria("describedby", id.clone());
+            c.with(ui::field_error(&id, message));
+        }
     }
-    if let Some(problem) = problems {
-        c.with(ui::live_text(&problem));
-    }
+}
+
+/// The id of a field's error, unique on the page: the form and the field name, with characters an
+/// id should not carry replaced.
+fn error_id(form: &str, key: &str) -> String {
+    let clean: String = format!("{form}-{key}")
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '-' })
+        .collect();
+    format!("err-{clean}")
 }
 
 /// A line list (K9): one row of inputs per line, each with a remove button, and an add button. The
@@ -242,6 +267,7 @@ fn lines_editor(
     form: &str,
     field: &Field,
     columns: &[Field],
+    problem: Option<String>,
 ) {
     let draft = res.draft(form, field.key);
     let rows = crate::state::rows_of(&draft);
@@ -290,6 +316,9 @@ fn lines_editor(
             "Line total {total} (a preview; the server's total is the one saved)"
         ));
     }
+    if let Some(message) = problem {
+        c.with(ui::field_error(&error_id(form, field.key), &message));
+    }
 }
 
 fn post_status(c: &mut ContainerBuilder<Msg>, post: &Post) {
@@ -298,8 +327,12 @@ fn post_status(c: &mut ContainerBuilder<Msg>, post: &Post) {
         Post::Done(_) => {
             c.with(ui::live_text("Saved."));
         }
-        Post::Refused(problem) => {
-            c.with(ui::alert(problem));
+        Post::Refused(problems) => {
+            if !problems.is_empty() {
+                c.with(ui::alert(
+                    "Nothing was sent. Check the fields marked above.",
+                ));
+            }
         }
         Post::Failed(error) => {
             c.with(ui::alert(&error.user_message()));
