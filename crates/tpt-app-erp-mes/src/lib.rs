@@ -152,7 +152,7 @@ const MRP: Resource = Resource {
     columns: &[],
     fields: &[
         Field::new("bom", "Bill of material (JSON)", Kind::Json).required(),
-        Field::new("demand", "Demand", Kind::Decimal).required(),
+        Field::new("demand", "Demand", Kind::Number).required(),
     ],
     create: true,
     actions: &[],

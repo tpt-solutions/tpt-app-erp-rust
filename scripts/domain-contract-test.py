@@ -94,6 +94,10 @@ RUN = os.urandom(4).hex()
 
 
 NIL_ID = "00000000-0000-0000-0000-000000000000"
+# A bill of materials node (the server's `BomNode`), for JSON fields that take one tree rather than a
+# list. The other JSON placeholder is an empty list.
+BOM_NODE = {"part": NIL_ID, "qty_per": 1, "lead_time_days": 0, "on_hand": 0, "children": []}
+BOM_KEYS = {"bom", "root"}
 
 
 def placeholder(field):
@@ -116,7 +120,7 @@ def placeholder(field):
         "decimal": "1",
         "money": {"amount": "1.00", "currency": "USD"},
         "float": 1.5,
-        "json": [],
+        "json": BOM_NODE if field["key"] in BOM_KEYS else [],
         "check": False,
     }[kind]
 

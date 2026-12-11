@@ -245,3 +245,21 @@ Still not checked:
 
 - Choice and nested JSON shapes. The placeholder for a choice is its first value, and a nested list
   (MES `mrp/explode`, a BOM tree) gets `[]`, which the server refuses. Those creates are notes only.
+
+## 2026-12-12, contract run after the BOM placeholder and the MES demand fix
+
+Same machine and server as the entry above.
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Domain contract | `python scripts/domain-contract-test.py <manifest>` | 0 failures, 84 validation notes (exit 0). Malformed-body notes: 0 |
+| Route check | `python scripts/route-check.py <manifest> <tpt-erp-rust>/examples` | no missing routes across 94 resources |
+| Tests and lints | `cargo test --workspace --all-features`; `cargo clippy ... -D warnings` | pass |
+
+What changed:
+
+- JSON fields named `bom` or `root` take one BOM node (the server's `BomNode`) in the placeholder,
+  not a list. That removes the last malformed-body note, from `POST /mes/mrp/explode`.
+- MES explode `demand` was `Kind::Decimal`; the server takes a `u64`. Now `Kind::Number`. A sweep of
+  every decimal-declared field against the server's integer types found no other match by name.
+  The sweep matches field names only, so a same-named integer field elsewhere would not show up.
