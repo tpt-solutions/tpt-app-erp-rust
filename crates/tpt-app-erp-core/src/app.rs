@@ -653,12 +653,28 @@ fn events_route(state: &AppState, nav: &[NavLink]) -> UITree<Msg> {
     }
 }
 
+/// The route patterns the modules mount, kept for the run so a screen can ask whether a path is
+/// served (kit K10). Set when the route table is built.
+#[derive(Default)]
+pub struct MountedRoutes {
+    patterns: RefCell<Vec<&'static str>>,
+}
+
+impl MountedRoutes {
+    /// The mounted patterns, in table order.
+    pub fn patterns(&self) -> Vec<&'static str> {
+        self.patterns.borrow().clone()
+    }
+}
+
 /// Build the route table: the core screens, then every module's screens, then not-found.
 pub fn route_table(
     state: AppState,
     modules: &[Box<dyn Module>],
 ) -> Result<RouteTable<Msg>, String> {
     let nav: Rc<Vec<NavLink>> = Rc::new(modules.iter().flat_map(|m| m.nav()).collect());
+    *state.module_state::<MountedRoutes>().patterns.borrow_mut() =
+        mounted_patterns(&state, modules);
 
     let root_state = state.clone();
     let root_nav = nav.clone();

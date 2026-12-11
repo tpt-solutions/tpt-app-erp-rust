@@ -713,6 +713,13 @@ fn a_record_offers_only_the_actions_that_apply_to_its_status() {
     assert!(pending.contains("Approve") && pending.contains("Reject"));
 }
 
+/// Whether the tree has a link to this href.
+fn has_link(ui: &UITree<Msg>, href: &str) -> bool {
+    walk(ui).into_iter().any(|node| {
+        matches!(&node.kind, tpt_appfront::core::NodeKind::Link { href: h, .. } if h == href)
+    })
+}
+
 /// Whether a node in the tree carries this attribute with this value.
 fn has_attr(ui: &UITree<Msg>, name: &str, value: &str) -> bool {
     walk(ui)
@@ -780,6 +787,35 @@ fn pasted_rows_are_imported_and_the_count_is_reported() {
         text.contains("2 rows created."),
         "the count is reported: {text}"
     );
+}
+
+#[test]
+fn a_reference_on_a_detail_links_to_its_record_only_when_that_screen_is_mounted() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ar/invoices/i1",
+        200,
+        r#"{"id":"i1","number":"INV-1","customer":"c9","status":"draft"}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/invoices")
+        .expect("ar declares invoices");
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "i1".into(),
+        },
+    );
+    let ui = render(&state, &resource.routes.detail.replace(":id", "i1"));
+    assert!(
+        has_link(&ui, "/ar/customers/c9"),
+        "the customer on the invoice links to its record"
+    );
+    assert!(all_text(&ui).contains("View Customer id"));
+    assert_accessible(&ui);
 }
 
 #[test]

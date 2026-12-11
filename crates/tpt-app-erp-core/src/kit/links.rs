@@ -4,8 +4,13 @@
 //! no mounted module serves the path, the helper returns `None` and the caller shows plain text
 //! instead of a link that would lead to "Page not found".
 
-use crate::app::is_mounted;
+use crate::app::{is_mounted, AppState, MountedRoutes};
 use crate::auth::pkce::percent_encode;
+
+/// The route patterns the modules mount, as the route table recorded them (K10).
+pub fn mounted_routes(state: &AppState) -> Vec<&'static str> {
+    state.module_state::<MountedRoutes>().patterns()
+}
 
 /// Join `(name, value)` pairs into a query string, with each value percent-encoded.
 pub fn join_query(pairs: &[(&str, &str)]) -> String {

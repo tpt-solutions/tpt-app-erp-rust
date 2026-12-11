@@ -400,3 +400,20 @@ Tests: `the_export_path_for_set_filters_is_encoded_and_has_no_paging`,
 and `cargo fmt --check` are clean.
 
 Not checked live: a real erp-server's export text and import response.
+
+## 2026-12-12, K10 route links from generic detail screens
+
+`route_table` records the patterns the modules mount (`app::MountedRoutes`), and the generic detail
+screen offers `View {label}` for each reference field whose record it has: `link_to` fills
+`{path}/:id` (the detail route of the referenced list) and returns a link only if that pattern is mounted.
+The AR invoice's customer links to `/ar/customers/{id}`.
+
+Tests: the existing `link_to` tests (core: mounted paths get links, unmounted and empty parameters do
+not, values cannot add a path segment) and
+`a_reference_on_a_detail_links_to_its_record_only_when_that_screen_is_mounted` (harness: the link is
+present when the customers screen is mounted). The harness build mounts every module, so the no-link
+case is covered by the `link_to` unit tests rather than by a harness build. Workspace tests, clippy with
+`-D warnings`, and `cargo fmt --check` are clean.
+
+Not checked live: nothing here depends on the server. The link does not check the viewer's role; a
+viewer who lacks the customers read role gets the screen's own refusal.

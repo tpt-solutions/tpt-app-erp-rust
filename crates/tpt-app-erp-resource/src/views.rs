@@ -8,6 +8,7 @@ use tpt_app_erp_core::app::{AppState, Msg};
 use tpt_app_erp_core::kit::conflict::conflict_view;
 use tpt_app_erp_core::kit::csv::{export_link, ImportReport};
 use tpt_app_erp_core::kit::filters::{FilterField, FilterKind};
+use tpt_app_erp_core::kit::links::{link_to, mounted_routes};
 use tpt_app_erp_core::kit::status::badge_text;
 use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
@@ -271,6 +272,7 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
                 for field in resource.columns {
                     c.text(format!("{}: {}", field.label, cell(record, field.key)));
                 }
+                reference_links(c, state, resource, record);
                 // The state, in words (K6), and the actions that apply from it.
                 let status = Some(cell(record, "status")).filter(|s| !s.is_empty());
                 if let Some(state) = &status {
@@ -325,6 +327,29 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
             other => status(c, other),
         }
     })
+}
+
+/// A link to each referenced record (K10), offered only when the screen it leads to is mounted. A
+/// reference to a list that no module serves gets no link.
+fn reference_links(
+    c: &mut ContainerBuilder<Msg>,
+    state: &AppState,
+    resource: &Resource,
+    record: &serde_json::Value,
+) {
+    let patterns = mounted_routes(state);
+    for field in resource.fields {
+        let Kind::Ref { path, .. } = field.kind else {
+            continue;
+        };
+        let value = cell(record, field.key);
+        if value.is_empty() {
+            continue;
+        }
+        if let Some(href) = link_to(&patterns, &format!("{path}/:id"), &[("id", &value)]) {
+            c.link(href, format!("View {}", field.label));
+        }
+    }
 }
 
 /// The label of a field, with its kind's hint, so the user knows what the server will accept.
