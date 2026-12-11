@@ -366,8 +366,91 @@ fn a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal()
     );
     let text = all_text(&render(&state, "/ar/customers/c9"));
     assert!(
-        text.contains(&tpt_app_erp_core::api::ApiError::VersionChanged.user_message()),
-        "a stale save shows the refusal to the user: {text}"
+        text.contains(tpt_app_erp_core::kit::conflict::CONFLICT_MESSAGE),
+        "a stale save shows the conflict to the user: {text}"
+    );
+    assert!(
+        text.contains("Reload the record"),
+        "the conflict offers a reload"
+    );
+}
+
+#[test]
+fn a_reload_after_a_conflict_keeps_the_edits_and_the_next_save_carries_the_new_version() {
+    let server = FakeServer::new();
+    server
+        .etags
+        .borrow_mut()
+        .insert("GET /api/ar/customers/c9".to_string(), "\"v3\"".to_string());
+    let record = r#"{"id":"c9","name":"Ada","terms_days":30,"credit_limit":{"amount":"1000","currency":"USD"},"active":true}"#;
+    server.answer("GET /api/ar/customers/c9", 200, record);
+    server.answer("PUT /api/ar/customers/c9", 412, r#"{"error":"changed"}"#);
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/customers")
+        .expect("ar declares customers");
+    let save = || ResourceMsg::Save {
+        api: resource.api,
+        id: "c9".into(),
+    };
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::Draft {
+            api: resource.api,
+            form: "/ar/customers#c9".into(),
+            key: "name",
+            value: "Grace".into(),
+        },
+    );
+    module_message(&state, save());
+    assert!(all_text(&render(&state, "/ar/customers/c9"))
+        .contains(tpt_app_erp_core::kit::conflict::CONFLICT_MESSAGE));
+
+    // The server moves on to a newer version; the user reloads and saves again.
+    server
+        .etags
+        .borrow_mut()
+        .insert("GET /api/ar/customers/c9".to_string(), "\"v4\"".to_string());
+    server.answer(
+        "GET /api/ar/customers/c9",
+        200,
+        r#"{"id":"c9","name":"Ada Lovelace","terms_days":30,"credit_limit":{"amount":"1000","currency":"USD"},"active":true}"#,
+    );
+    module_message(
+        &state,
+        ResourceMsg::Reload {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    let after_reload = all_text(&render(&state, "/ar/customers/c9"));
+    assert!(!after_reload.contains(tpt_app_erp_core::kit::conflict::CONFLICT_MESSAGE));
+    assert!(
+        after_reload.contains("Ada Lovelace"),
+        "the server's current values are shown"
+    );
+
+    server.answer("PUT /api/ar/customers/c9", 200, record);
+    module_message(&state, save());
+    let sent = server.requests("PUT /api/ar/customers/c9");
+    assert_eq!(sent.len(), 2, "the save is sent again after the reload");
+    assert_eq!(
+        sent[1].if_match.as_deref(),
+        Some("\"v4\""),
+        "the new version is sent"
+    );
+    let body: serde_json::Value = serde_json::from_str(sent[1].body.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        body["name"], "Grace",
+        "the user's edit was kept through the reload"
     );
 }
 

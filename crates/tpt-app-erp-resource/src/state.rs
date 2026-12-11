@@ -682,6 +682,22 @@ pub fn load_list(state: &AppState, res: &Rc<ResourceState>, resource: &Resource,
 
 /// Load one record (`GET {api}/{id}`) and start its edit form from it.
 pub fn load_record(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, id: &str) {
+    fetch_record(state, res, resource, id, true);
+}
+
+/// Re-read a record after a version conflict (K7). The server's current values and version replace
+/// the record and its version, but the user's edits stay in the form, so they can compare.
+pub fn reload_record(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, id: &str) {
+    fetch_record(state, res, resource, id, false);
+}
+
+fn fetch_record(
+    state: &AppState,
+    res: &Rc<ResourceState>,
+    resource: &Resource,
+    id: &str,
+    reseed: bool,
+) {
     let key = edit_key(resource.api, id);
     let generation = res.next_generation();
     let mut records = res.records.get();
@@ -692,6 +708,7 @@ pub fn load_record(state: &AppState, res: &Rc<ResourceState>, resource: &Resourc
     let fields = resource.fields;
     let form_key = key.clone();
     let etags = res.etags.clone();
+    let posts = res.posts.clone();
     request(
         state,
         Method::Get,
@@ -708,9 +725,16 @@ pub fn load_record(state: &AppState, res: &Rc<ResourceState>, resource: &Resourc
                 decode(&reply.body)
             });
             if let Ok(record) = &result {
-                let mut all = drafts.get();
-                all.insert(form_key.clone(), draft_from(fields, record));
-                drafts.set(all);
+                if reseed {
+                    let mut all = drafts.get();
+                    all.insert(form_key.clone(), draft_from(fields, record));
+                    drafts.set(all);
+                } else if matches!(posts.get().get(&form_key), Some(Post::Failed(_))) {
+                    // The conflict is answered: the next save goes out with the new version.
+                    let mut all = posts.get();
+                    all.insert(form_key.clone(), Post::Idle);
+                    posts.set(all);
+                }
             }
             settle(&signal, &key, generation, result);
         },

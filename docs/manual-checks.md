@@ -365,3 +365,17 @@ Workspace tests, clippy with `-D warnings`, and `cargo fmt --check` are clean.
 Not checked live: the server's detail response for a bill in each state. The gates depend on the
 snake_case spelling the server uses (`examples/ap/src/bills.rs` and `examples/ar/src/invoices.rs`
 both set `rename_all = "snake_case"`).
+
+## 2026-12-12, K7 version conflict on the generic edit screens
+
+A save sends `If-Match` with the `ETag` the record was read with. A 412 shows the conflict view
+(`CONFLICT_MESSAGE`, with "Reload the record") in place of the save error. Reload re-reads the record
+and its version without reseeding the form, so the user's edits stay; the server's current values show
+above the form for comparison, and the conflict clears. The next save sends the new version.
+
+Tests: `a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal` (now checks the
+conflict view) and `a_reload_after_a_conflict_keeps_the_edits_and_the_next_save_carries_the_new_version`
+(harness: the second save carries `"v4"` and the edited name). Workspace tests, clippy with
+`-D warnings`, and `cargo fmt --check` are clean.
+
+Not checked live: a real erp-server's 412 for a stale `PUT` and its `ETag` format on `GET`.

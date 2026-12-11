@@ -3,9 +3,8 @@
 //! The server answers 412 when the record changed since the form was opened. The form then shows
 //! that the record changed, offers a reload, and keeps the user's edits so they can compare.
 //!
-//! Not built yet: the `ETag` and `If-Match` headers. The transport does not carry headers today
-//! (see `api::Request`), so no screen sends `If-Match`. The 412 mapping and this view are ready for
-//! when it does.
+//! The generic edit screens send `If-Match` with the `ETag` they read the record with (K7), and show
+//! this view on a 412. The reload re-reads the record and keeps the user's edits in the form.
 
 use tpt_appfront::prelude::UITree;
 

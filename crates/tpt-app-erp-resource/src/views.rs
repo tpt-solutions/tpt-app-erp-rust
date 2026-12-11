@@ -2,7 +2,9 @@
 //! Each is a function of the state. Buttons are shown only to the roles the resource declares; the
 //! server still decides.
 
+use tpt_app_erp_core::api::ApiError;
 use tpt_app_erp_core::app::{AppState, Msg};
+use tpt_app_erp_core::kit::conflict::conflict_view;
 use tpt_app_erp_core::kit::filters::{FilterField, FilterKind};
 use tpt_app_erp_core::kit::status::badge_text;
 use tpt_app_erp_core::ui;
@@ -218,14 +220,21 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
                     if matches!(res.posts.get().get(&record_key), Some(Post::InFlight)) {
                         save.attr("disabled", "disabled");
                     }
-                    post_status(
-                        c,
-                        &res.posts
-                            .get()
-                            .get(&record_key)
-                            .cloned()
-                            .unwrap_or(Post::Idle),
-                    );
+                    // A version conflict (K7) offers a reload, and the edits above are kept.
+                    let save_post = res
+                        .posts
+                        .get()
+                        .get(&record_key)
+                        .cloned()
+                        .unwrap_or(Post::Idle);
+                    if matches!(save_post, Post::Failed(ApiError::VersionChanged)) {
+                        c.with(conflict_view(msg(ResourceMsg::Reload {
+                            api: resource.api,
+                            id: id_text.clone(),
+                        })));
+                    } else {
+                        post_status(c, &save_post);
+                    }
                 }
                 for action in resource.actions {
                     if !permitted(state, action.roles) || !action.applies_to(status.as_deref()) {

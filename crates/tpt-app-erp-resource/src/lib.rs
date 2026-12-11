@@ -310,6 +310,8 @@ pub enum ResourceMsg {
     },
     /// Load one record and seed its edit form from it.
     Open { api: &'static str, id: String },
+    /// Re-read a record after a version conflict (K7), keeping the user's edits in the form.
+    Reload { api: &'static str, id: String },
     /// A form field changed. `form` is the create key (the collection path) or the edit key.
     Draft {
         api: &'static str,
@@ -418,6 +420,7 @@ impl Module for ResourceModule {
             | ResourceMsg::PickerSelect { api, .. }
             | ResourceMsg::Page { api, .. }
             | ResourceMsg::Open { api, .. }
+            | ResourceMsg::Reload { api, .. }
             | ResourceMsg::Draft { api, .. }
             | ResourceMsg::LineEdit { api, .. }
             | ResourceMsg::LineAdd { api, .. }
@@ -450,6 +453,7 @@ impl Module for ResourceModule {
             } => state::picker_select(&res, &form, key, list_key, index),
             ResourceMsg::Page { page, .. } => state::load_list(state, &res, resource, page),
             ResourceMsg::Open { id, .. } => state::load_record(state, &res, resource, &id),
+            ResourceMsg::Reload { id, .. } => state::reload_record(state, &res, resource, &id),
             ResourceMsg::Draft {
                 form, key, value, ..
             } => res.set_draft(&form, key, value),
