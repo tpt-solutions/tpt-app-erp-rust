@@ -86,7 +86,7 @@ const ORDERS: Resource = Resource {
     fields: &[
         Field::new("customer", "Customer id", Kind::Text).required(),
         Field::new("status", "Status", Kind::Choice(ORDER_STATUSES)).required(),
-        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("lines", "Lines", Kind::Lines(ORDER_LINE_COLUMNS)).required(),
         Field::new("total", "Total", Kind::Money).required(),
     ],
     create: true,
@@ -112,3 +112,11 @@ pub fn module() -> Composite {
         ],
     )
 }
+
+/// The columns of an order line (the server's `OrderLine`).
+const ORDER_LINE_COLUMNS: &[Field] = &[
+    Field::new("product", "Product id", Kind::Text).required(),
+    Field::new("sku", "SKU", Kind::Text).required(),
+    Field::new("qty", "Qty", Kind::Number).required(),
+    Field::new("unit_price", "Unit price", Kind::Money).required(),
+];

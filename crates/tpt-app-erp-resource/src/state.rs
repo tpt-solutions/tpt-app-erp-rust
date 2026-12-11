@@ -207,6 +207,23 @@ pub fn draft_from(fields: &[Field], record: &Value) -> HashMap<String, String> {
         .iter()
         .map(|field| {
             let text = match (field.kind, record.get(field.key)) {
+                (Kind::Lines(columns), Some(Value::Array(rows))) => Value::Array(
+                    rows.iter()
+                        .map(|row| {
+                            Value::Object(
+                                columns
+                                    .iter()
+                                    .map(|c| {
+                                        let cell =
+                                            row.get(c.key).map(cell_text).unwrap_or_default();
+                                        (c.key.to_string(), Value::String(cell))
+                                    })
+                                    .collect(),
+                            )
+                        })
+                        .collect(),
+                )
+                .to_string(),
                 (Kind::Json, Some(value)) if !value.is_null() => value.to_string(),
                 (_, Some(Value::Object(map))) if map.contains_key("amount") => {
                     map.get("amount").map(scalar_text).unwrap_or_default()
@@ -231,48 +248,181 @@ pub fn build_body(fields: &[Field], form: &HashMap<String, String>) -> Result<Va
             }
             continue;
         }
-        let value = match field.kind {
-            Kind::Text => Value::String(raw.to_string()),
-            Kind::Number => match raw.parse::<i64>() {
-                Ok(n) => json!(n),
-                Err(_) => return Err(format!("{} must be a whole number.", field.label)),
-            },
-            Kind::Decimal => match raw.parse::<Decimal>() {
-                Ok(_) => Value::String(raw.to_string()),
-                Err(_) => return Err(format!("{} must be a number.", field.label)),
-            },
-            Kind::Money => match raw.parse::<Decimal>() {
-                Ok(_) => json!({ "amount": raw, "currency": "USD" }),
-                Err(_) => return Err(format!("{} must be a number.", field.label)),
-            },
-            Kind::Float => match raw.parse::<f64>() {
-                Ok(n) => json!(n),
-                Err(_) => return Err(format!("{} must be a number.", field.label)),
-            },
-            Kind::Choice(options) => {
-                if options.contains(&raw) {
-                    Value::String(raw.to_string())
-                } else {
-                    return Err(format!(
-                        "{} must be one of: {}.",
-                        field.label,
-                        options.join(", ")
-                    ));
-                }
-            }
-            Kind::Json => match serde_json::from_str::<Value>(raw) {
-                Ok(value) => value,
-                Err(_) => return Err(format!("{} must be valid JSON.", field.label)),
-            },
-            Kind::Check => match raw.to_ascii_lowercase().as_str() {
-                "yes" | "true" => Value::Bool(true),
-                "no" | "false" => Value::Bool(false),
-                _ => return Err(format!("{} must be yes or no.", field.label)),
-            },
-        };
-        body.insert(field.key.to_string(), value);
+        body.insert(field.key.to_string(), value_for(field, raw)?);
     }
     Ok(Value::Object(body))
+}
+
+/// The JSON value of one non-blank field, checked against its kind.
+fn value_for(field: &Field, raw: &str) -> Result<Value, String> {
+    let value = match field.kind {
+        Kind::Text => Value::String(raw.to_string()),
+        Kind::Number => match raw.parse::<i64>() {
+            Ok(n) => json!(n),
+            Err(_) => return Err(format!("{} must be a whole number.", field.label)),
+        },
+        Kind::Decimal => match raw.parse::<Decimal>() {
+            Ok(_) => Value::String(raw.to_string()),
+            Err(_) => return Err(format!("{} must be a number.", field.label)),
+        },
+        Kind::Money => match raw.parse::<Decimal>() {
+            Ok(_) => json!({ "amount": raw, "currency": "USD" }),
+            Err(_) => return Err(format!("{} must be a number.", field.label)),
+        },
+        Kind::Float => match raw.parse::<f64>() {
+            Ok(n) => json!(n),
+            Err(_) => return Err(format!("{} must be a number.", field.label)),
+        },
+        Kind::Choice(options) => {
+            if options.contains(&raw) {
+                Value::String(raw.to_string())
+            } else {
+                return Err(format!(
+                    "{} must be one of: {}.",
+                    field.label,
+                    options.join(", ")
+                ));
+            }
+        }
+        Kind::Lines(columns) => lines_value(field, columns, raw)?,
+        Kind::Json => match serde_json::from_str::<Value>(raw) {
+            Ok(value) => value,
+            Err(_) => return Err(format!("{} must be valid JSON.", field.label)),
+        },
+        Kind::Check => match raw.to_ascii_lowercase().as_str() {
+            "yes" | "true" => Value::Bool(true),
+            "no" | "false" => Value::Bool(false),
+            _ => return Err(format!("{} must be yes or no.", field.label)),
+        },
+    };
+    Ok(value)
+}
+
+/// A `Lines` field's draft (a JSON array of objects whose cells are text) as the typed JSON array
+/// the server takes. Each line is checked against the columns, and a problem names its line.
+fn lines_value(field: &Field, columns: &[Field], raw: &str) -> Result<Value, String> {
+    let rows: Vec<Value> = serde_json::from_str(raw)
+        .map_err(|_| format!("{} must be a list of lines.", field.label))?;
+    if rows.is_empty() && field.required {
+        return Err(format!("{} needs at least one line.", field.label));
+    }
+    let mut out = Vec::with_capacity(rows.len());
+    for (index, row) in rows.iter().enumerate() {
+        let number = index + 1;
+        let Value::Object(cells) = row else {
+            return Err(format!("{} line {number} must be a line.", field.label));
+        };
+        let mut line = Map::new();
+        for column in columns {
+            let text = cells.get(column.key).map(cell_text).unwrap_or_default();
+            let text = text.trim();
+            if text.is_empty() {
+                if column.required {
+                    return Err(format!(
+                        "{} line {number}: {} is required.",
+                        field.label, column.label
+                    ));
+                }
+                continue;
+            }
+            let value = value_for(column, text)
+                .map_err(|problem| format!("{} line {number}: {problem}", field.label))?;
+            line.insert(column.key.to_string(), value);
+        }
+        out.push(Value::Object(line));
+    }
+    Ok(Value::Array(out))
+}
+
+/// A cell as the text a line's input shows: a money object gives its amount, anything else its
+/// scalar text.
+pub fn cell_text(value: &Value) -> String {
+    match value {
+        Value::Object(map) if map.contains_key("amount") => {
+            map.get("amount").map(scalar_text).unwrap_or_default()
+        }
+        other => scalar_text(other),
+    }
+}
+
+/// The lines of a `Lines` draft. A draft that is not a list of objects shows no lines.
+pub fn rows_of(draft: &str) -> Vec<Value> {
+    serde_json::from_str::<Vec<Value>>(draft)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(Value::is_object)
+        .collect()
+}
+
+fn store_rows(res: &ResourceState, form: &str, key: &str, rows: Vec<Value>) {
+    res.set_draft(form, key, Value::Array(rows).to_string());
+}
+
+/// Add an empty line, with every column blank.
+pub fn line_add(res: &ResourceState, form: &str, field: &Field) {
+    let Kind::Lines(columns) = field.kind else {
+        return;
+    };
+    let mut rows = rows_of(&res.draft(form, field.key));
+    let blank: Map<String, Value> = columns
+        .iter()
+        .map(|c| (c.key.to_string(), Value::String(String::new())))
+        .collect();
+    rows.push(Value::Object(blank));
+    store_rows(res, form, field.key, rows);
+}
+
+/// Remove one line. A line that is not there changes nothing.
+pub fn line_remove(res: &ResourceState, form: &str, key: &str, row: usize) {
+    let mut rows = rows_of(&res.draft(form, key));
+    if row < rows.len() {
+        rows.remove(row);
+        store_rows(res, form, key, rows);
+    }
+}
+
+/// Set one cell of one line. A line that is not there changes nothing.
+pub fn line_edit(
+    res: &ResourceState,
+    form: &str,
+    key: &str,
+    row: usize,
+    column: &str,
+    value: String,
+) {
+    let mut rows = rows_of(&res.draft(form, key));
+    if let Some(Value::Object(cells)) = rows.get_mut(row) {
+        cells.insert(column.to_string(), Value::String(value));
+        store_rows(res, form, key, rows);
+    }
+}
+
+/// The preview total of a `Lines` draft: the sum of quantity times unit price, plus tax where the
+/// columns have it. Only shown when the columns include `qty` and `unit_price`. A preview; the
+/// server's total is the one saved. Lines whose cells do not parse count as zero.
+pub fn lines_total(columns: &[Field], draft: &str) -> Option<Decimal> {
+    let has = |name: &str| columns.iter().any(|c| c.key == name);
+    if !(has("qty") && has("unit_price")) {
+        return None;
+    }
+    let total = rows_of(draft)
+        .iter()
+        .map(|row| {
+            let cell = |name: &str| -> Decimal {
+                row.get(name)
+                    .map(cell_text)
+                    .and_then(|t| t.trim().parse::<Decimal>().ok())
+                    .unwrap_or(Decimal::ZERO)
+            };
+            let tax = if has("tax") {
+                cell("tax")
+            } else {
+                Decimal::ZERO
+            };
+            cell("qty") * cell("unit_price") + tax
+        })
+        .sum();
+    Some(total)
 }
 
 /// The `page` query for a list.
@@ -673,5 +823,98 @@ mod wire_tests {
         let body = build_body(&fields, &form(&[("lat", "51.5")])).unwrap();
         assert_eq!(body["lat"], serde_json::json!(51.5));
         assert!(build_body(&fields, &form(&[("lat", "north")])).is_err());
+    }
+}
+
+#[cfg(test)]
+mod lines_tests {
+    use super::*;
+    use crate::Kind;
+
+    const COLUMNS: &[Field] = &[
+        Field::new("item", "Item", Kind::Text).required(),
+        Field::new("qty", "Qty", Kind::Number).required(),
+        Field::new("unit_price", "Unit price", Kind::Money),
+        Field::new("tax", "Tax", Kind::Money),
+    ];
+    const LINES: Field = Field::new("lines", "Lines", Kind::Lines(COLUMNS)).required();
+
+    fn form(text: &str) -> HashMap<String, String> {
+        HashMap::from([("lines".to_string(), text.to_string())])
+    }
+
+    #[test]
+    fn a_line_list_is_sent_as_typed_lines() {
+        let body = build_body(
+            &[LINES],
+            &form(r#"[{"item":"A","qty":"2","unit_price":"5.00","tax":""}]"#),
+        )
+        .unwrap();
+        assert_eq!(
+            body["lines"],
+            json!([{"item": "A", "qty": 2, "unit_price": {"amount": "5.00", "currency": "USD"}}])
+        );
+    }
+
+    #[test]
+    fn a_bad_cell_names_its_line_and_column() {
+        let problem = build_body(
+            &[LINES],
+            &form(r#"[{"item":"A","qty":"2"},{"item":"B","qty":"x"}]"#),
+        )
+        .unwrap_err();
+        assert_eq!(problem, "Lines line 2: Qty must be a whole number.");
+        let blank = build_body(&[LINES], &form(r#"[{"item":"","qty":"1"}]"#)).unwrap_err();
+        assert_eq!(blank, "Lines line 1: Item is required.");
+    }
+
+    #[test]
+    fn a_required_line_list_needs_a_line() {
+        assert_eq!(
+            build_body(&[LINES], &form("[]")).unwrap_err(),
+            "Lines needs at least one line."
+        );
+        assert_eq!(
+            build_body(&[LINES], &form("")).unwrap_err(),
+            "Lines is required."
+        );
+    }
+
+    #[test]
+    fn lines_can_be_added_edited_and_removed() {
+        let res = ResourceState::default();
+        line_add(&res, "new", &LINES);
+        line_add(&res, "new", &LINES);
+        assert_eq!(rows_of(&res.draft("new", "lines")).len(), 2);
+        line_edit(&res, "new", "lines", 1, "qty", "7".to_string());
+        assert_eq!(rows_of(&res.draft("new", "lines"))[1]["qty"], "7");
+        line_remove(&res, "new", "lines", 0);
+        let rows = rows_of(&res.draft("new", "lines"));
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["qty"], "7");
+        // An index that is not there changes nothing.
+        line_remove(&res, "new", "lines", 9);
+        line_edit(&res, "new", "lines", 9, "qty", "1".to_string());
+        assert_eq!(rows_of(&res.draft("new", "lines")).len(), 1);
+    }
+
+    #[test]
+    fn the_preview_total_is_quantity_times_price_plus_tax() {
+        let draft = r#"[{"qty":"2","unit_price":"5.00","tax":"1.00"},{"qty":"1","unit_price":"10","tax":""}]"#;
+        assert_eq!(
+            lines_total(COLUMNS, draft),
+            Some("21".parse::<Decimal>().unwrap())
+        );
+        assert_eq!(lines_total(&COLUMNS[..1], draft), None);
+    }
+
+    #[test]
+    fn a_record_loads_into_text_rows() {
+        let record = json!({"lines": [{"item": "A", "qty": 2, "unit_price": {"amount": "5.00", "currency": "USD"}}]});
+        let draft = draft_from(&[LINES], &record);
+        let rows = rows_of(&draft["lines"]);
+        assert_eq!(rows[0]["qty"], "2");
+        assert_eq!(rows[0]["unit_price"], "5.00");
+        assert_eq!(rows[0]["tax"], "");
     }
 }

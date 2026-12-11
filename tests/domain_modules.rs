@@ -362,6 +362,49 @@ fn a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal()
 }
 
 #[test]
+fn a_line_list_form_adds_a_line_and_stays_accessible() {
+    use tpt_app_erp_resource::Kind;
+    let server = FakeServer::new();
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/invoices")
+        .expect("ar declares invoices");
+    let (key, columns) = resource
+        .fields
+        .iter()
+        .find_map(|f| match f.kind {
+            Kind::Lines(columns) => Some((f.key, columns)),
+            _ => None,
+        })
+        .expect("ar invoices has a line list");
+    let form = resource.api.to_string();
+    module_message(
+        &state,
+        ResourceMsg::LineAdd {
+            api: resource.api,
+            form: form.clone(),
+            key,
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::LineEdit {
+            api: resource.api,
+            form,
+            key,
+            row: 0,
+            column: columns[0].key,
+            value: "Consulting".into(),
+        },
+    );
+    let ui = render(&state, resource.routes.new);
+    let text = all_text(&ui);
+    assert!(text.contains("Line 1"), "the added line is shown: {text}");
+    assert_accessible(&ui);
+}
+
+#[test]
 fn every_list_screen_has_accessible_empty_failed_and_row_states() {
     let page = "?page=1&per_page=50";
     for (module, resources) in domains() {
@@ -459,6 +502,7 @@ fn write_the_domain_manifest_when_asked() {
             Kind::Float => "float".into(),
             Kind::Choice(options) => serde_json::json!({"choice": options}),
             Kind::Json => "json".into(),
+            Kind::Lines(_) => "lines".into(),
             Kind::Check => "check".into(),
         }
     };

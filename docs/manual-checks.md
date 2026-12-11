@@ -263,3 +263,24 @@ What changed:
 - MES explode `demand` was `Kind::Decimal`; the server takes a `u64`. Now `Kind::Number`. A sweep of
   every decimal-declared field against the server's integer types found no other match by name.
   The sweep matches field names only, so a same-named integer field elsewhere would not show up.
+
+## 2026-12-12, K9 line editor on the generic screens (live line shapes)
+
+Server: `erp-server.exe` from the sibling `tpt-erp-rust` checkout, `127.0.0.1:3000`, throwaway
+secret; stopped afterwards. Bodies were built the way the editor builds them: typed cells, money as
+`{amount, currency}`, decimal quantities as strings.
+
+| Route | Body | Result | Reading |
+|-------|------|--------|---------|
+| `POST /ar/invoices` | one line: description, qty, unit price, tax code | 422 "unknown or inactive customer" | the line parsed; the customer is the check that failed |
+| `POST /ap/bills` | one line: description, qty, unit cost, tax code | 422 "unknown or inactive vendor" | the line parsed |
+| `POST /proc/orders` | one line: item, qty, unit cost | 422 "unknown or inactive supplier" | the line parsed |
+| `POST /proc/requisitions` | one line: item, qty, estimated unit cost | 201 | created |
+| `POST /oms/orders` | one line: product, sku, qty, unit price | 422 on `created_at` | the lines and total parsed; the generated create route also needs `created_at` from the client (server issue) |
+
+Tests: `cargo test --workspace --all-features` passes (67 suites), including the resource
+line tests and a harness test that adds a line to the AR invoice form and checks it is accessible.
+Clippy with `-D warnings` is clean.
+
+Not checked live: the procurement receipt action (`ReceiptLineIn`) and the requisition line's
+estimate.

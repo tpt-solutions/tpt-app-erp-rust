@@ -67,7 +67,7 @@ const BILLS: Resource = Resource {
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
         Field::new("po", "Purchase order id", Kind::Text),
-        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("lines", "Lines", Kind::Lines(BILL_LINE_COLUMNS)).required(),
     ],
     create: true,
     actions: &[
@@ -107,3 +107,11 @@ pub const RESOURCES: &[Resource] = &[VENDORS, BILLS, PAYMENTS];
 pub fn module() -> ResourceModule {
     ResourceModule::new("ap", RESOURCES)
 }
+
+/// The columns of a bill line (the server's `BillLine`).
+const BILL_LINE_COLUMNS: &[Field] = &[
+    Field::new("description", "Description", Kind::Text),
+    Field::new("qty", "Qty", Kind::Decimal).required(),
+    Field::new("unit_cost", "Unit cost", Kind::Money).required(),
+    Field::new("tax_code", "Tax code", Kind::Text).required(),
+];

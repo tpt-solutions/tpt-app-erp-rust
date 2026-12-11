@@ -121,6 +121,7 @@ def placeholder(field):
         "money": {"amount": "1.00", "currency": "USD"},
         "float": 1.5,
         "json": BOM_NODE if field["key"] in BOM_KEYS else [],
+        "lines": [],
         "check": False,
     }[kind]
 

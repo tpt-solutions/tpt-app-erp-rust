@@ -210,6 +210,10 @@ fn form_inputs(
 ) {
     let problems = crate::state::build_body(fields, &res.form(form)).err();
     for field in fields {
+        if let Kind::Lines(columns) = field.kind {
+            lines_editor(c, res, api, form, field, columns);
+            continue;
+        }
         let value = res.draft(form, field.key);
         let form_key = form.to_string();
         let key = field.key;
@@ -226,6 +230,65 @@ fn form_inputs(
     }
     if let Some(problem) = problems {
         c.with(ui::live_text(&problem));
+    }
+}
+
+/// A line list (K9): one row of inputs per line, each with a remove button, and an add button. The
+/// line total is a preview under the lines; the server's total is the one saved.
+fn lines_editor(
+    c: &mut ContainerBuilder<Msg>,
+    res: &ResourceState,
+    api: &'static str,
+    form: &str,
+    field: &Field,
+    columns: &[Field],
+) {
+    let draft = res.draft(form, field.key);
+    let rows = crate::state::rows_of(&draft);
+    c.text(field.label.to_string());
+    if rows.is_empty() {
+        c.text("No lines yet.".to_string());
+    }
+    for (index, row) in rows.iter().enumerate() {
+        let number = index + 1;
+        c.text(format!("Line {number}"));
+        for column in columns {
+            let value = row
+                .get(column.key)
+                .map(crate::state::cell_text)
+                .unwrap_or_default();
+            let (form_key, key, col) = (form.to_string(), field.key, column.key);
+            c.input(value)
+                .aria("label", format!("Line {number} {}", column.label))
+                .on_input(move |v| {
+                    msg(ResourceMsg::LineEdit {
+                        api,
+                        form: form_key.clone(),
+                        key,
+                        row: index,
+                        column: col,
+                        value: v,
+                    })
+                });
+        }
+        c.button(format!("Remove line {number}"))
+            .on_click(msg(ResourceMsg::LineRemove {
+                api,
+                form: form.to_string(),
+                key: field.key,
+                row: index,
+            }));
+    }
+    c.button("Add line".to_string())
+        .on_click(msg(ResourceMsg::LineAdd {
+            api,
+            form: form.to_string(),
+            key: field.key,
+        }));
+    if let Some(total) = crate::state::lines_total(columns, &draft) {
+        c.text(format!(
+            "Line total {total} (a preview; the server's total is the one saved)"
+        ));
     }
 }
 

@@ -56,7 +56,7 @@ const INVOICES: Resource = Resource {
         Field::new("customer", "Customer id", Kind::Text).required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
-        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("lines", "Lines", Kind::Lines(INVOICE_LINE_COLUMNS)).required(),
     ],
     create: true,
     actions: &[
@@ -93,7 +93,7 @@ const CREDIT_NOTES: Resource = Resource {
     fields: &[
         Field::new("invoice", "Against invoice id", Kind::Text).required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
-        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("lines", "Lines", Kind::Lines(INVOICE_LINE_COLUMNS)).required(),
     ],
     create: true,
     actions: &[],
@@ -106,3 +106,12 @@ pub const RESOURCES: &[Resource] = &[CUSTOMERS, INVOICES, CREDIT_NOTES];
 pub fn module() -> ResourceModule {
     ResourceModule::new("ar", RESOURCES)
 }
+
+/// The columns of an invoice or credit note line (the server's `InvoiceLine`). Tax is worked out by
+/// the server from the tax code.
+const INVOICE_LINE_COLUMNS: &[Field] = &[
+    Field::new("description", "Description", Kind::Text),
+    Field::new("qty", "Qty", Kind::Decimal).required(),
+    Field::new("unit_price", "Unit price", Kind::Money).required(),
+    Field::new("tax_code", "Tax code", Kind::Text).required(),
+];

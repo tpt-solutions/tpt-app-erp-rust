@@ -51,7 +51,7 @@ const REQUISITIONS: Resource = Resource {
     ],
     fields: &[
         Field::new("needed_by", "Needed by (YYYY-MM-DD)", Kind::Text).required(),
-        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("lines", "Lines", Kind::Lines(REQUISITION_LINE_COLUMNS)).required(),
     ],
     create: true,
     actions: &[
@@ -79,7 +79,7 @@ const ORDERS: Resource = Resource {
     fields: &[
         Field::new("supplier", "Supplier id", Kind::Text).required(),
         Field::new("expected", "Expected (YYYY-MM-DD)", Kind::Text).required(),
-        Field::new("lines", "Lines (JSON)", Kind::Json).required(),
+        Field::new("lines", "Lines", Kind::Lines(ORDER_LINE_COLUMNS)).required(),
     ],
     create: true,
     actions: &[
@@ -91,7 +91,7 @@ const ORDERS: Resource = Resource {
             "Record receipt",
             "receipts",
             RECEIVER,
-            &[Field::new("lines", "Received lines (JSON)", Kind::Json).required()],
+            &[Field::new("lines", "Received lines", Kind::Lines(RECEIPT_LINE_COLUMNS)).required()],
         ),
     ],
 };
@@ -103,3 +103,25 @@ pub const RESOURCES: &[Resource] = &[SUPPLIERS, REQUISITIONS, ORDERS];
 pub fn module() -> ResourceModule {
     ResourceModule::new("proc", RESOURCES)
 }
+
+/// The columns of a requisition line (the server's `RequisitionLine`). The estimate becomes the
+/// price until a buyer changes it.
+const REQUISITION_LINE_COLUMNS: &[Field] = &[
+    Field::new("item", "Item", Kind::Text).required(),
+    Field::new("qty", "Qty", Kind::Decimal).required(),
+    Field::new("est_unit_cost", "Estimated unit cost", Kind::Money).required(),
+];
+
+/// The columns of an order line (the server's `OrderLineIn`).
+const ORDER_LINE_COLUMNS: &[Field] = &[
+    Field::new("item", "Item", Kind::Text).required(),
+    Field::new("qty", "Qty", Kind::Decimal).required(),
+    Field::new("unit_cost", "Unit cost", Kind::Money).required(),
+];
+
+/// The columns of a received line (the server's `ReceiptLineIn`): the order line it is against.
+const RECEIPT_LINE_COLUMNS: &[Field] = &[
+    Field::new("line", "Order line number", Kind::Number).required(),
+    Field::new("qty", "Qty received", Kind::Decimal).required(),
+    Field::new("lot", "Lot", Kind::Text),
+];

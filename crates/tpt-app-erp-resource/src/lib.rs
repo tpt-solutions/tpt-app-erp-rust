@@ -60,8 +60,11 @@ pub enum Kind {
     Float,
     /// One of the listed values. The server repeats the check.
     Choice(&'static [&'static str]),
-    /// Raw JSON, for a value with its own shape (for example a line list). Checked as JSON.
+    /// Raw JSON, for a value with its own shape. Checked as JSON.
     Json,
+    /// A list of lines (K9): each line has the given columns, and each column is typed like a field.
+    /// The form shows one row of inputs per line, with add and remove. Sent as a JSON array.
+    Lines(&'static [Field]),
     /// A yes or no value, sent as a JSON boolean.
     Check,
 }
@@ -266,6 +269,28 @@ pub enum ResourceMsg {
     Create { api: &'static str },
     /// Save the edit form of one record.
     Save { api: &'static str, id: String },
+    /// Change one cell of one line of a `Lines` field. `row` is the zero-based line.
+    LineEdit {
+        api: &'static str,
+        form: String,
+        key: &'static str,
+        row: usize,
+        column: &'static str,
+        value: String,
+    },
+    /// Add an empty line to a `Lines` field.
+    LineAdd {
+        api: &'static str,
+        form: String,
+        key: &'static str,
+    },
+    /// Remove one line of a `Lines` field.
+    LineRemove {
+        api: &'static str,
+        form: String,
+        key: &'static str,
+        row: usize,
+    },
     /// Run one action on one record. `send_form` actions send the edit form.
     Act {
         api: &'static str,
@@ -338,6 +363,9 @@ impl Module for ResourceModule {
             | ResourceMsg::Page { api, .. }
             | ResourceMsg::Open { api, .. }
             | ResourceMsg::Draft { api, .. }
+            | ResourceMsg::LineEdit { api, .. }
+            | ResourceMsg::LineAdd { api, .. }
+            | ResourceMsg::LineRemove { api, .. }
             | ResourceMsg::Create { api }
             | ResourceMsg::Save { api, .. }
             | ResourceMsg::Act { api, .. } => *api,
@@ -353,6 +381,22 @@ impl Module for ResourceModule {
             ResourceMsg::Draft {
                 form, key, value, ..
             } => res.set_draft(&form, key, value),
+            ResourceMsg::LineEdit {
+                form,
+                key,
+                row,
+                column,
+                value,
+                ..
+            } => state::line_edit(&res, &form, key, row, column, value),
+            ResourceMsg::LineAdd { form, key, .. } => {
+                if let Some(field) = resource.fields.iter().find(|f| f.key == key) {
+                    state::line_add(&res, &form, field);
+                }
+            }
+            ResourceMsg::LineRemove { form, key, row, .. } => {
+                state::line_remove(&res, &form, key, row)
+            }
             ResourceMsg::Create { .. } => state::create(state, &res, resource),
             ResourceMsg::Save { id, .. } => state::save(state, &res, resource, &id),
             ResourceMsg::Act { id, action, .. } => {
