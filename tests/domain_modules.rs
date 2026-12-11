@@ -362,6 +362,71 @@ fn a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal()
 }
 
 #[test]
+fn every_list_screen_has_accessible_empty_failed_and_row_states() {
+    let page = "?page=1&per_page=50";
+    for (module, resources) in domains() {
+        for resource in resources.iter().filter(|r| r.has_list()) {
+            // Empty: the server returns no rows.
+            let server = FakeServer::new();
+            let state = signed_in(
+                &server,
+                r#"{"sub":"root","tenant":"acme","roles":["admin"]}"#,
+            );
+            module_message(&state, ResourceMsg::Load { api: resource.api });
+            let ui = render(&state, resource.routes.list);
+            assert!(
+                all_text(&ui).contains("Nothing here yet."),
+                "{module} {} empty list",
+                resource.api
+            );
+            assert_accessible(&ui);
+
+            // Failed: the list route answers 500, so the screen shows the failure, not the empty text.
+            let server = FakeServer::new();
+            server.answer(
+                &format!("GET /api{}{page}", resource.api),
+                500,
+                r#"{"error":"boom"}"#,
+            );
+            let state = signed_in(
+                &server,
+                r#"{"sub":"root","tenant":"acme","roles":["admin"]}"#,
+            );
+            module_message(&state, ResourceMsg::Load { api: resource.api });
+            let ui = render(&state, resource.routes.list);
+            assert!(
+                !all_text(&ui).contains("Nothing here yet."),
+                "{module} {} shows empty after a failure",
+                resource.api
+            );
+            assert_accessible(&ui);
+
+            // Row: one record. It has an "Open" link only when the detail route is served.
+            let server = FakeServer::new();
+            let body = if resource.list_key.is_empty() {
+                r#"[{"id":"r1"}]"#.to_string()
+            } else {
+                format!(r#"{{"{}":[{{"id":"r1"}}]}}"#, resource.list_key)
+            };
+            server.answer(&format!("GET /api{}{page}", resource.api), 200, &body);
+            let state = signed_in(
+                &server,
+                r#"{"sub":"root","tenant":"acme","roles":["admin"]}"#,
+            );
+            module_message(&state, ResourceMsg::Load { api: resource.api });
+            let ui = render(&state, resource.routes.list);
+            assert_eq!(
+                all_text(&ui).contains("Open r1"),
+                resource.has_detail(),
+                "{module} {} open link must match the detail route",
+                resource.api
+            );
+            assert_accessible(&ui);
+        }
+    }
+}
+
+#[test]
 fn an_unknown_module_message_is_ignored_by_the_domains() {
     let server = FakeServer::new();
     let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["admin"]}"#);
