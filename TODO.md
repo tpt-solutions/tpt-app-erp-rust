@@ -160,7 +160,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live
   - [x] module crate `tpt-app-erp-gl` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: all checks in scripts/contract-test.py pass; docs/manual-checks.md)
 
 ### Wave 1: mounted verticals
 
@@ -170,21 +170,21 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live
   - [x] module crate `tpt-app-erp-oms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **pos**: Retail point of sale (server: ready; asks: A10, A32)
   - [x] design doc ([pos.md](docs/domains/pos.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live
   - [x] module crate `tpt-app-erp-pos` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **tms**: Fleet and dispatch (server: ready (score only); asks: A10, A30)
   - [x] design doc ([tms.md](docs/domains/tms.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live
   - [x] module crate `tpt-app-erp-tms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 2: finance and stock documents
 
@@ -201,21 +201,21 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live (tpt-erp-rust db22dcc: crate `ar` tests, erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-ar` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **ap**: Payables (server: new vertical; asks: A13)
   - [x] design doc ([ap.md](docs/domains/ap.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (tpt-erp-rust ap crate: vendors, bills with approval, payments, dual-control bank changes, ageing; erp-server mount and role gate; match is two-way only until proc and receipts exist)
   - [x] module crate `tpt-app-erp-ap` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **proc**: Procurement (server: new vertical; asks: A14)
   - [x] design doc ([proc.md](docs/domains/proc.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [x] module crate `tpt-app-erp-proc` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 3: warehouse, factory, quality, maintenance (wms and mes: server routes live, A7 7c5924f)
 
@@ -232,21 +232,21 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live
   - [x] module crate `tpt-app-erp-mes` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **qms**: Quality and compliance (server: new vertical; asks: A15)
   - [x] design doc ([qms.md](docs/domains/qms.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (tpt-erp-rust qms crate: checklists, inspections raising non-conformances, NC state machine, actions, documents with revisions, lot trace; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-qms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **cmms**: Maintenance (server: new vertical; asks: A16)
   - [x] design doc ([cmms.md](docs/domains/cmms.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (tpt-erp-rust cmms crate: assets and meters, work orders with assignee rules, time and parts, preventive schedules run on the server, backlog and downtime; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-cmms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 4: sales, subscriptions, assets, projects
 
@@ -256,28 +256,28 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live (6b4faa2; win records a handoff; the order or invoice is not created yet)
   - [x] module crate `tpt-app-erp-crm` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **subs**: Subscriptions and recurring billing (server: new vertical; asks: A18)
   - [x] design doc ([subs.md](docs/domains/subs.md))
   - [ ] ask filed in tpt-erp-rust (A18 drafted, not filed)
   - [x] server routes live (8c557c8; billing records invoice requests; ar is not called)
   - [x] module crate `tpt-app-erp-subs` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **fa**: Fixed assets (server: new vertical; asks: A19)
   - [x] design doc ([fa.md](docs/domains/fa.md))
   - [ ] ask filed in tpt-erp-rust (A19 drafted, not filed)
   - [x] server routes live (39596b9; the ledger posts depreciation and disposal)
   - [x] module crate `tpt-app-erp-fa` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **psa**: Projects and time (server: new vertical; asks: A20)
   - [x] design doc ([psa.md](docs/domains/psa.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (2526378)
   - [x] module crate `tpt-app-erp-psa` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 5: field, construction, property, rentals
 
@@ -288,28 +288,28 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live (0694ee5)
   - [x] module crate `tpt-app-erp-fsm` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **con**: Construction (server: new vertical; asks: A22)
   - [x] design doc ([construction.md](docs/domains/construction.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (2921474; crate named `construction`, as `con` is reserved on Windows)
   - [x] module crate `tpt-app-erp-con` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **re**: Property and real estate (server: new vertical; asks: A23)
   - [x] design doc ([re.md](docs/domains/re.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (4a7bd17; crate `property`, mounted at `/re`)
   - [x] module crate `tpt-app-erp-re` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **rent**: Rentals and bookings (server: new vertical; asks: A24)
   - [x] design doc ([rent.md](docs/domains/rent.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (b35dfee; crate `rent`, mounted at `/rent`)
   - [x] module crate `tpt-app-erp-rent` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 6: niche set (brew, scrap, aqua, marina, nurs)
 
@@ -319,35 +319,35 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live (9a3d039; crate `brew`, mounted at `/brew`; duty is 501 until its plugin is wired)
   - [x] module crate `tpt-app-erp-brew` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **scrap**: Scrap and recycling yards (server: new vertical; asks: A26)
   - [x] design doc ([scrap.md](docs/domains/scrap.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (49a5c2c; crate `scrap`, mounted at `/scrap`; scale feed is 503 until wired; outbound weighing not built)
   - [x] module crate `tpt-app-erp-scrap` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **aqua**: Aquaculture and hatcheries (server: new vertical; asks: A27)
   - [x] design doc ([aqua.md](docs/domains/aqua.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (a391d88; crate `aqua`, mounted at `/aqua`; sensor feed not wired, alarms recorded not delivered, merge not built)
   - [x] module crate `tpt-app-erp-aqua` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **marina**: Marinas and boatyards (server: new vertical; asks: A28)
   - [x] design doc ([marina.md](docs/domains/marina.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (62e9137; crate `marina`, mounted at `/marina`; tax, deposits and owner portal not built)
   - [x] module crate `tpt-app-erp-marina` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **nurs**: Nurseries and horticulture (server: new vertical; asks: A29)
   - [x] design doc ([nurs.md](docs/domains/nurs.md))
   - [ ] ask filed in tpt-erp-rust
   - [x] server routes live (30f4068; crate `nurs`, mounted at `/nurs`; no sale posted yet; labour not costed)
   - [x] module crate `tpt-app-erp-nurs` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [x] contract test passes against a real erp-server (2026-12-11, docs/manual-checks.md)
+  - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ---
 
@@ -384,7 +384,7 @@ Core changes the domains need (spec 5.6, shared-kit.md "Gaps")
 - [x] Decide the async transport for `Resource` loading before the domain modules freeze (K1, K5 and K7 depend on it): decided and recorded in `docs/domains/shared-kit.md` (gaps section)
 - [x] Add a shared document type in the core for the lines editor (K9), so ar, ap and proc do not each define one (`core::lines::Lines<K>`, tested; the K9 widget itself is not built)
 - [x] Create the `tpt-app-erp-widgets` crate and add it to the workspace; update spec 5.1 with its layout (crate in place, no widget built yet)
-- [x] Per-domain contract test scaffold, run against a real erp-server (2026-12-11, docs/manual-checks.md)
+- [x] Per-domain contract test scaffold, run against a real erp-server (2026-12-11: 0 failures across 22 modules; creates answered only with validation notes; docs/manual-checks.md)
 
 Keeping the docs honest
 - [ ] Move the docs check (25 domain docs, 11 headings, ask ids, links, kit ids) into the repo as a script and run it in CI: now `tests/docs.rs` (a test, not a script), passes locally; runs in CI's test step once CI runs
