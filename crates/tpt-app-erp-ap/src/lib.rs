@@ -79,9 +79,18 @@ const BILLS: Resource = Resource {
     ],
     create: true,
     actions: &[
-        Action::new("Submit for approval", "submit", CLERK),
-        Action::new("Approve", "approve", APPROVER),
-        Action::new("Reject", "reject", APPROVER),
+        Action {
+            from: &["draft"],
+            ..Action::new("Submit for approval", "submit", CLERK)
+        },
+        Action {
+            from: &["pending_approval"],
+            ..Action::new("Approve", "approve", APPROVER)
+        },
+        Action {
+            from: &["pending_approval"],
+            ..Action::new("Reject", "reject", APPROVER)
+        },
     ],
 };
 

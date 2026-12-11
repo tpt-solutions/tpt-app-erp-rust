@@ -349,3 +349,19 @@ the nil id for a `ref` field, as it does for other ids.
 
 Not checked live: the server's `GET /ar/customers?name_contains=` response shape and whether the
 create route accepts the id the picker stores.
+
+## 2026-12-12, K6 status and state-gated actions on the generic detail
+
+A record's `status` shows as `Status: {state}` on the detail screen. An `Action` with a `from` list
+(wire states, snake_case as the server spells them) is offered only from those states; an action with
+no list, or a record with no status, keeps the old behaviour. AP bills: submit from `draft`, approve
+and reject from `pending_approval`. AR invoices: issue from `draft`, void from `issued`, record payment
+from `issued` and `partially_paid` (the server's own payment rule, `examples/ar`).
+
+Tests: `an_action_with_no_states_applies_everywhere_and_one_with_states_only_there` (resource crate) and
+`a_record_offers_only_the_actions_that_apply_to_its_status` (harness, a draft and a pending bill).
+Workspace tests, clippy with `-D warnings`, and `cargo fmt --check` are clean.
+
+Not checked live: the server's detail response for a bill in each state. The gates depend on the
+snake_case spelling the server uses (`examples/ap/src/bills.rs` and `examples/ar/src/invoices.rs`
+both set `rename_all = "snake_case"`).

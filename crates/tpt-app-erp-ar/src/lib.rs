@@ -68,19 +68,28 @@ const INVOICES: Resource = Resource {
     ],
     create: true,
     actions: &[
-        Action::new("Issue", "issue", BILLER),
-        Action::new("Void", "void", &["admin"]),
-        Action::with_fields(
-            "Record payment",
-            "payments",
-            COLLECTOR,
-            &[
-                Field::new("amount", "Amount", Kind::Money).required(),
-                Field::new("method", "Method", Kind::Text).required(),
-                Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
-                Field::new("reference", "Reference", Kind::Text),
-            ],
-        ),
+        Action {
+            from: &["draft"],
+            ..Action::new("Issue", "issue", BILLER)
+        },
+        Action {
+            from: &["issued"],
+            ..Action::new("Void", "void", &["admin"])
+        },
+        Action {
+            from: &["issued", "partially_paid"],
+            ..Action::with_fields(
+                "Record payment",
+                "payments",
+                COLLECTOR,
+                &[
+                    Field::new("amount", "Amount", Kind::Money).required(),
+                    Field::new("method", "Method", Kind::Text).required(),
+                    Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
+                    Field::new("reference", "Reference", Kind::Text),
+                ],
+            )
+        },
     ],
 };
 

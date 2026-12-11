@@ -4,6 +4,7 @@
 
 use tpt_app_erp_core::app::{AppState, Msg};
 use tpt_app_erp_core::kit::filters::{FilterField, FilterKind};
+use tpt_app_erp_core::kit::status::badge_text;
 use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
@@ -201,6 +202,11 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
                 for field in resource.columns {
                     c.text(format!("{}: {}", field.label, cell(record, field.key)));
                 }
+                // The state, in words (K6), and the actions that apply from it.
+                let status = Some(cell(record, "status")).filter(|s| !s.is_empty());
+                if let Some(state) = &status {
+                    c.text(badge_text(state));
+                }
                 if resource.can_edit() && can_write {
                     c.heading(3, "Edit".to_string());
                     let key = record_key.clone();
@@ -222,7 +228,7 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
                     );
                 }
                 for action in resource.actions {
-                    if !permitted(state, action.roles) {
+                    if !permitted(state, action.roles) || !action.applies_to(status.as_deref()) {
                         continue;
                     }
                     let key = action_key(resource.api, id, action.path);

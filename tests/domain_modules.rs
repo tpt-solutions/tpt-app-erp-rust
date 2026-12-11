@@ -573,6 +573,64 @@ fn a_reference_is_chosen_from_a_search_and_only_its_id_is_sent() {
 }
 
 #[test]
+fn a_record_offers_only_the_actions_that_apply_to_its_status() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ap/bills/b1",
+        200,
+        r#"{"id":"b1","status":"draft","vendor":"v1","vendor_ref":"x","date":"2026-12-01"}"#,
+    );
+    server.answer(
+        "GET /api/ap/bills/b2",
+        200,
+        r#"{"id":"b2","status":"pending_approval","vendor":"v1","vendor_ref":"y","date":"2026-12-01"}"#,
+    );
+    let state = signed_in(
+        &server,
+        r#"{"sub":"a","tenant":"acme","roles":["ap_clerk","approver"]}"#,
+    );
+    let resource = tpt_app_erp_ap::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ap/bills")
+        .expect("ap declares bills");
+    let detail = |id: &str| resource.routes.detail.replace(":id", id);
+
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "b1".into(),
+        },
+    );
+    let draft = all_text(&render(&state, &detail("b1")));
+    assert!(
+        draft.contains("Status: draft"),
+        "the state is named: {draft}"
+    );
+    assert!(
+        draft.contains("Submit for approval"),
+        "a draft can be submitted"
+    );
+    assert!(!draft.contains("Approve"), "a draft cannot be approved yet");
+    assert!(!draft.contains("Reject"), "a draft cannot be rejected yet");
+
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "b2".into(),
+        },
+    );
+    let pending = all_text(&render(&state, &detail("b2")));
+    assert!(pending.contains("Status: pending_approval"));
+    assert!(
+        !pending.contains("Submit for approval"),
+        "a pending bill is not submitted again"
+    );
+    assert!(pending.contains("Approve") && pending.contains("Reject"));
+}
+
+#[test]
 fn a_line_list_form_adds_a_line_and_stays_accessible() {
     use tpt_app_erp_resource::Kind;
     let server = FakeServer::new();

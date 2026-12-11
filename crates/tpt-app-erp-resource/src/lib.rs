@@ -116,6 +116,20 @@ pub struct Action {
     /// The fields the action asks for before it is sent (for example a target state). Empty sends
     /// no body.
     pub fields: &'static [Field],
+    /// The wire states the action applies from (K6), as the server spells them. Empty means any
+    /// state. Set with struct update syntax: `Action { from: &["draft"], ..Action::new(..) }`.
+    pub from: &'static [&'static str],
+}
+
+impl Action {
+    /// Whether the action is offered for a record in this state (K6). A record with no status, or
+    /// an action with no states listed, offers it as before. The server still decides.
+    pub fn applies_to(&self, status: Option<&str>) -> bool {
+        match status {
+            Some(state) if !self.from.is_empty() => self.from.contains(&state),
+            _ => true,
+        }
+    }
 }
 
 impl Action {
@@ -130,6 +144,7 @@ impl Action {
             path,
             roles,
             fields: &[],
+            from: &[],
         }
     }
 
@@ -145,6 +160,7 @@ impl Action {
             path,
             roles,
             fields,
+            from: &[],
         }
     }
 }
@@ -564,6 +580,27 @@ mod served_tests {
         assert!(
             THINGS.can_create(),
             "create is unaffected by the list and save routes"
+        );
+    }
+}
+
+#[cfg(test)]
+mod action_state_tests {
+    use super::*;
+
+    #[test]
+    fn an_action_with_no_states_applies_everywhere_and_one_with_states_only_there() {
+        let any = Action::new("Any", "any", &[]);
+        let gated = Action {
+            from: &["draft"],
+            ..Action::new("Submit", "submit", &[])
+        };
+        assert!(any.applies_to(Some("paid")));
+        assert!(gated.applies_to(Some("draft")));
+        assert!(!gated.applies_to(Some("issued")));
+        assert!(
+            gated.applies_to(None),
+            "a record with no status keeps every action"
         );
     }
 }
