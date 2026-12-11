@@ -12,6 +12,7 @@ use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method, Reply};
 use tpt_app_erp_core::app::{now_unix, AppState};
 use tpt_app_erp_core::auth::pkce::percent_encode;
 use tpt_app_erp_core::config;
+use tpt_app_erp_core::kit::filters::{filter_fields, FilterField};
 use tpt_app_erp_core::kit::money_wire::{format_wire, parse_wire_money};
 use tpt_appfront::prelude::Signal;
 
@@ -61,6 +62,9 @@ pub struct ResourceState {
     /// The `ETag` each record was read with, keyed by `api#id`. Sent back as `If-Match` on save so
     /// a save over a newer version is refused with a 412 rather than silently overwriting it.
     pub etags: Signal<HashMap<String, String>>,
+    /// The filter fields of each list, read from its OpenAPI document (K2), keyed by collection path.
+    /// A list whose document cannot be read has an empty entry and no filter bar.
+    pub filters: Signal<HashMap<String, Vec<FilterField>>>,
 }
 
 impl Default for ResourceState {
@@ -74,6 +78,7 @@ impl Default for ResourceState {
             drafts: Signal::new(HashMap::new()),
             posts: Signal::new(HashMap::new()),
             etags: Signal::new(HashMap::new()),
+            filters: Signal::new(HashMap::new()),
         }
     }
 }
@@ -90,6 +95,7 @@ impl ResourceState {
             self.drafts.set(HashMap::new());
             self.posts.set(HashMap::new());
             self.etags.set(HashMap::new());
+            self.filters.set(HashMap::new());
         }
     }
 
@@ -133,6 +139,12 @@ pub fn create_key(api: &str) -> String {
 /// The key of one record's edit form, and of its loaded record.
 pub fn edit_key(api: &str, id: &str) -> String {
     format!("{api}#{id}")
+}
+
+/// The key of a list's filter values, kept as a form in the drafts. The `?` keeps it apart from the
+/// create key (the collection path) and the edit key (`path#id`).
+pub fn filter_key(api: &str) -> String {
+    format!("{api}?filters")
 }
 
 /// The key of one action's state on one record.
@@ -464,7 +476,56 @@ pub fn lines_total(columns: &[Field], draft: &str) -> Option<Decimal> {
 
 /// The `page` query for a list.
 pub fn list_path(api: &str, page: u32) -> String {
-    format!("{api}?page={page}&per_page={PAGE_SIZE}")
+    list_path_with(api, page, &[])
+}
+
+/// A list path with the filter values that are set, as query parameters (K2).
+pub fn list_path_with(api: &str, page: u32, filters: &[(String, String)]) -> String {
+    let mut path = format!("{api}?page={page}&per_page={PAGE_SIZE}");
+    for (name, value) in filters {
+        path.push_str(&format!(
+            "&{}={}",
+            percent_encode(name),
+            percent_encode(value)
+        ));
+    }
+    path
+}
+
+/// The filter values a list is asked for: each declared filter that has a non-blank value.
+pub fn filter_pairs(res: &ResourceState, api: &str) -> Vec<(String, String)> {
+    let fields = res.filters.get().get(api).cloned().unwrap_or_default();
+    let values = res.form(&filter_key(api));
+    fields
+        .iter()
+        .filter_map(|field| {
+            let value = values.get(&field.name)?.trim();
+            (!value.is_empty()).then(|| (field.name.clone(), value.to_string()))
+        })
+        .collect()
+}
+
+/// Read a list's filter fields from `{api}/openapi.json` (K2). A list whose document cannot be
+/// read gets an empty filter bar, and the list still loads without filters.
+fn load_filters(state: &AppState, res: &Rc<ResourceState>, resource: &Resource) {
+    let api = resource.api.to_string();
+    let filters = res.filters.clone();
+    request(
+        state,
+        Method::Get,
+        format!("{}/openapi.json", resource.api),
+        None,
+        None,
+        move |result| {
+            let fields = result
+                .ok()
+                .and_then(|reply| filter_fields(&reply.body, &api).ok())
+                .unwrap_or_default();
+            let mut all = filters.get();
+            all.insert(api, fields);
+            filters.set(all);
+        },
+    );
 }
 
 fn request(
@@ -518,6 +579,10 @@ fn settle(
 /// Load one page of a collection (`GET {api}?page=&per_page=`).
 pub fn load_list(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, page: u32) {
     let key = resource.api.to_string();
+    if !res.filters.get().contains_key(resource.api) {
+        load_filters(state, res, resource);
+    }
+    let query = list_path_with(resource.api, page.max(1), &filter_pairs(res, resource.api));
     let generation = res.next_generation();
     let mut lists = res.lists.get();
     lists.insert(key.clone(), Slot::Loading(generation));
@@ -526,21 +591,14 @@ pub fn load_list(state: &AppState, res: &Rc<ResourceState>, resource: &Resource,
     pages.insert(key.clone(), page.max(1));
     res.pages.set(pages);
     let signal = res.lists.clone();
-    request(
-        state,
-        Method::Get,
-        list_path(resource.api, page.max(1)),
-        None,
-        None,
-        move |result| {
-            settle(
-                &signal,
-                &key,
-                generation,
-                result.and_then(|reply| decode(&reply.body)),
-            );
-        },
-    );
+    request(state, Method::Get, query, None, None, move |result| {
+        settle(
+            &signal,
+            &key,
+            generation,
+            result.and_then(|reply| decode(&reply.body)),
+        );
+    });
 }
 
 /// Load one record (`GET {api}/{id}`) and start its edit form from it.
@@ -999,5 +1057,60 @@ mod lines_tests {
         assert_eq!(rows[0]["qty"], "2");
         assert_eq!(rows[0]["unit_price"], "5.00");
         assert_eq!(rows[0]["tax"], "");
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+    use tpt_app_erp_core::kit::filters::FilterKind;
+
+    const API: &str = "/ar/customers";
+
+    fn filter(name: &str, kind: FilterKind) -> FilterField {
+        FilterField {
+            name: name.to_string(),
+            kind,
+            required: false,
+        }
+    }
+
+    #[test]
+    fn set_filters_are_sent_as_encoded_query_parameters() {
+        let filters = [
+            ("name_contains".to_string(), "Ada & Co".to_string()),
+            ("status".to_string(), "open".to_string()),
+        ];
+        assert_eq!(
+            list_path_with(API, 2, &filters),
+            "/ar/customers?page=2&per_page=50&name_contains=Ada%20%26%20Co&status=open"
+        );
+        assert_eq!(list_path_with(API, 1, &[]), list_path(API, 1));
+    }
+
+    #[test]
+    fn blank_and_undeclared_filters_are_not_sent() {
+        let res = ResourceState::default();
+        res.filters.set(HashMap::from([(
+            API.to_string(),
+            vec![
+                filter("status", FilterKind::Text),
+                filter("name_contains", FilterKind::Text),
+            ],
+        )]));
+        res.set_draft(&filter_key(API), "status", "  open ".into());
+        res.set_draft(&filter_key(API), "name_contains", "   ".into());
+        res.set_draft(&filter_key(API), "not_declared", "x".into());
+        assert_eq!(
+            filter_pairs(&res, API),
+            vec![("status".to_string(), "open".to_string())]
+        );
+    }
+
+    #[test]
+    fn a_list_with_no_document_has_no_filters() {
+        let res = ResourceState::default();
+        res.set_draft(&filter_key(API), "status", "open".into());
+        assert!(filter_pairs(&res, API).is_empty());
     }
 }

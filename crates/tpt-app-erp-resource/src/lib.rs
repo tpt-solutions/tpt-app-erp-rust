@@ -252,8 +252,14 @@ impl ResourceModule {
 /// A change a resource screen asks for. Sent as [`Msg::Module`] and applied in [`Module::update`].
 #[derive(Debug, Clone)]
 pub enum ResourceMsg {
-    /// Load the first page of a collection.
+    /// Load the first page of a collection, with the filters that are set.
     Load { api: &'static str },
+    /// A filter's value changed. The list reloads from page 1 when the user applies the filters.
+    Filter {
+        api: &'static str,
+        name: String,
+        value: String,
+    },
     /// Load one page of a collection.
     Page { api: &'static str, page: u32 },
     /// Load one record and seed its edit form from it.
@@ -360,6 +366,7 @@ impl Module for ResourceModule {
         };
         let api = match message {
             ResourceMsg::Load { api }
+            | ResourceMsg::Filter { api, .. }
             | ResourceMsg::Page { api, .. }
             | ResourceMsg::Open { api, .. }
             | ResourceMsg::Draft { api, .. }
@@ -376,6 +383,9 @@ impl Module for ResourceModule {
         let res = state::resource_state(state);
         match message.clone() {
             ResourceMsg::Load { .. } => state::load_list(state, &res, resource, 1),
+            ResourceMsg::Filter { name, value, .. } => {
+                res.set_draft(&state::filter_key(resource.api), &name, value)
+            }
             ResourceMsg::Page { page, .. } => state::load_list(state, &res, resource, page),
             ResourceMsg::Open { id, .. } => state::load_record(state, &res, resource, &id),
             ResourceMsg::Draft {

@@ -179,6 +179,16 @@ fn all_text(ui: &UITree<Msg>) -> String {
         .join(" | ")
 }
 
+/// Whether a node in the tree carries this accessible label.
+fn has_label(ui: &UITree<Msg>, label: &str) -> bool {
+    walk(ui).into_iter().any(|node| {
+        node.meta
+            .attrs
+            .iter()
+            .any(|(name, value)| name == "aria-label" && value == label)
+    })
+}
+
 fn module_message(state: &AppState, message: ResourceMsg) {
     apply(state, &modules(), Msg::Module(Rc::new(message)));
 }
@@ -398,6 +408,57 @@ fn a_bad_field_shows_its_message_by_the_field_and_clears_when_fixed() {
     // Fixing the value removes its message.
     draft("terms_days", "30");
     assert!(!all_text(&render(&state, resource.routes.new)).contains("must be a whole number"));
+}
+
+#[test]
+fn a_list_builds_its_filters_from_the_openapi_document_and_sends_the_ones_set() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ar/customers/openapi.json",
+        200,
+        r#"{"paths":{"/ar/customers":{"get":{"parameters":[
+            {"name":"status","in":"query","required":false,"schema":{"type":"string","enum":["open","closed"]}},
+            {"name":"name_contains","in":"query","required":false,"schema":{"type":"string"}},
+            {"name":"page","in":"query","required":false,"schema":{"type":"integer"}}
+        ]}}}}"#,
+    );
+    server.answer(
+        "GET /api/ar/customers?page=1&per_page=50",
+        200,
+        r#"{"items":[]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/customers")
+        .expect("ar declares customers");
+    module_message(&state, ResourceMsg::Load { api: resource.api });
+    let ui = render(&state, resource.routes.list);
+    let text = all_text(&ui);
+    assert!(has_label(&ui, "status"), "the choice filter is shown");
+    assert!(has_label(&ui, "name_contains"), "the text filter is shown");
+    assert!(!has_label(&ui, "page"), "paging is not a filter");
+    assert!(
+        text.contains("Apply filters"),
+        "the filters are applied with a button: {text}"
+    );
+    assert_accessible(&ui);
+    module_message(
+        &state,
+        ResourceMsg::Filter {
+            api: resource.api,
+            name: "status".into(),
+            value: "open".into(),
+        },
+    );
+    module_message(&state, ResourceMsg::Load { api: resource.api });
+    assert_eq!(
+        server
+            .requests("GET /api/ar/customers?page=1&per_page=50&status=open")
+            .len(),
+        1,
+        "the set filter is sent and the blank one is not"
+    );
 }
 
 #[test]

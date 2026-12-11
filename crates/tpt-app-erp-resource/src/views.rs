@@ -3,12 +3,13 @@
 //! server still decides.
 
 use tpt_app_erp_core::app::{AppState, Msg};
+use tpt_app_erp_core::kit::filters::{FilterField, FilterKind};
 use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    action_key, cell, check_form, create_key, edit_key, record_id, resource_state, rows, Post,
-    ResourceState, Slot,
+    action_key, cell, check_form, create_key, edit_key, filter_key, record_id, resource_state,
+    rows, Post, ResourceState, Slot,
 };
 use crate::{msg, Field, Kind, Resource, ResourceMsg};
 
@@ -44,7 +45,20 @@ pub fn list(state: &AppState, resource: &Resource) -> UITree<Msg> {
     let can_create = resource.can_create() && allowed(state, resource.write);
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, resource.title.to_string());
-        c.button("Load")
+        let filters = res
+            .filters
+            .get()
+            .get(resource.api)
+            .cloned()
+            .unwrap_or_default();
+        filter_bar(c, resource, &res, &filters);
+        // Applying the filters loads from page 1, so a changed filter starts at the first page.
+        let load = if filters.is_empty() {
+            "Load"
+        } else {
+            "Apply filters"
+        };
+        c.button(load)
             .on_click(msg(ResourceMsg::Load { api: resource.api }));
         if can_create {
             c.button("New")
@@ -82,6 +96,50 @@ pub fn list(state: &AppState, resource: &Resource) -> UITree<Msg> {
             other => status(c, other),
         }
     })
+}
+
+/// The filters a list accepts (K2), one input per filter. A choice is a select with an "Any" entry.
+/// Each change is a filter message for this list; the values are sent when the user applies them.
+fn filter_bar(
+    c: &mut ContainerBuilder<Msg>,
+    resource: &Resource,
+    res: &ResourceState,
+    filters: &[FilterField],
+) {
+    let api = resource.api;
+    let values = res.form(&filter_key(api));
+    for filter in filters {
+        let value = values.get(&filter.name).cloned().unwrap_or_default();
+        let mut label = filter.name.clone();
+        if filter.required {
+            label.push_str(" *");
+        }
+        let name = filter.name.clone();
+        match &filter.kind {
+            FilterKind::Choice(options) => {
+                let mut choices = vec![(String::new(), "Any".to_string())];
+                choices.extend(options.iter().map(|o| (o.clone(), o.clone())));
+                c.select(choices, value)
+                    .aria("label", label)
+                    .on_input(move |v| {
+                        msg(ResourceMsg::Filter {
+                            api,
+                            name: name.clone(),
+                            value: v,
+                        })
+                    });
+            }
+            FilterKind::Text | FilterKind::Integer => {
+                c.input(value).aria("label", label).on_input(move |v| {
+                    msg(ResourceMsg::Filter {
+                        api,
+                        name: name.clone(),
+                        value: v,
+                    })
+                });
+            }
+        }
+    }
 }
 
 fn list_table(c: &mut ContainerBuilder<Msg>, resource: &Resource, records: &[serde_json::Value]) {

@@ -315,3 +315,20 @@ are clean.
 
 Not checked live: the server's 422 body for a create still does not name a field, so that message
 stays at the form rather than beside one field.
+
+## 2026-12-12, K2 filter bar on the generic list screens
+
+A list reads its filters from `{api}/openapi.json` (the document the entity serves, F1) with
+`kit::filters::filter_fields`. A choice filter is a select with an "Any" entry; other kinds are text
+inputs. The list sends only the filters that are set, percent-encoded, with `page` and `per_page`.
+"Apply filters" loads from page 1. If the document cannot be read, the list shows no filter bar and
+does not ask again until the tenant changes.
+
+Tests: `set_filters_are_sent_as_encoded_query_parameters` and
+`blank_and_undeclared_filters_are_not_sent` (resource crate), and
+`a_list_builds_its_filters_from_the_openapi_document_and_sends_the_ones_set` (harness, which checks
+the controls by their `aria-label`). Workspace tests, clippy with `-D warnings`, and `cargo fmt
+--check` are clean.
+
+Not checked live: a real erp-server's `/ar/customers/openapi.json` response, and the server's
+handling of the `name_contains` style parameters from the generic list.
