@@ -106,7 +106,7 @@ def placeholder(field):
         return kind["choice"][0]
     # A text field labelled as a reference ("Vessel id") is a typed server id. Text that is not a
     # UUID fails to parse as an id before any business check runs, so send the nil id instead.
-    if kind == "text" and field.get("label", "").lower().endswith(" id"):
+    if kind in ("text", "ref") and field.get("label", "").lower().endswith(" id"):
         return NIL_ID
     # A text field whose label names a date format ("Date (YYYY-MM-DD)") is a typed date.
     label = field.get("label", "")
@@ -122,6 +122,7 @@ def placeholder(field):
         "float": 1.5,
         "json": BOM_NODE if field["key"] in BOM_KEYS else [],
         "lines": [],
+        "ref": NIL_ID,
         "check": False,
     }[kind]
 

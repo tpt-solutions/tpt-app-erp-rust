@@ -67,6 +67,13 @@ pub enum Kind {
     Lines(&'static [Field]),
     /// A yes or no value, sent as a JSON boolean.
     Check,
+    /// The id of a record in another list (K5). The form searches `path` by name, shows the matches
+    /// as `code name`, and stores only the chosen id. `list_key` is the envelope the matches come in
+    /// (empty for a bare array). Sent as a JSON string, as a text field is.
+    Ref {
+        path: &'static str,
+        list_key: &'static str,
+    },
 }
 
 /// One field: its key in the server's JSON, its label, and its kind.
@@ -262,6 +269,29 @@ pub enum ResourceMsg {
     },
     /// Load one page of a collection.
     Page { api: &'static str, page: u32 },
+    /// The search text of a reference picker (K5) changed.
+    PickerQuery {
+        api: &'static str,
+        form: String,
+        key: &'static str,
+        value: String,
+    },
+    /// Search the referenced list (K5). `path` comes from the field's `Kind::Ref`.
+    PickerSearch {
+        api: &'static str,
+        form: String,
+        key: &'static str,
+        path: &'static str,
+    },
+    /// Choose one of the last search's matches (K5): the form stores its id. `list_key` is the
+    /// envelope of the matches, from the field's `Kind::Ref`.
+    PickerSelect {
+        api: &'static str,
+        form: String,
+        key: &'static str,
+        list_key: &'static str,
+        index: usize,
+    },
     /// Load one record and seed its edit form from it.
     Open { api: &'static str, id: String },
     /// A form field changed. `form` is the create key (the collection path) or the edit key.
@@ -367,6 +397,9 @@ impl Module for ResourceModule {
         let api = match message {
             ResourceMsg::Load { api }
             | ResourceMsg::Filter { api, .. }
+            | ResourceMsg::PickerQuery { api, .. }
+            | ResourceMsg::PickerSearch { api, .. }
+            | ResourceMsg::PickerSelect { api, .. }
             | ResourceMsg::Page { api, .. }
             | ResourceMsg::Open { api, .. }
             | ResourceMsg::Draft { api, .. }
@@ -386,6 +419,19 @@ impl Module for ResourceModule {
             ResourceMsg::Filter { name, value, .. } => {
                 res.set_draft(&state::filter_key(resource.api), &name, value)
             }
+            ResourceMsg::PickerQuery {
+                form, key, value, ..
+            } => res.set_draft(&state::picker_key(&form, key), "query", value),
+            ResourceMsg::PickerSearch {
+                form, key, path, ..
+            } => state::picker_search(state, &res, &form, key, path),
+            ResourceMsg::PickerSelect {
+                form,
+                key,
+                list_key,
+                index,
+                ..
+            } => state::picker_select(&res, &form, key, list_key, index),
             ResourceMsg::Page { page, .. } => state::load_list(state, &res, resource, page),
             ResourceMsg::Open { id, .. } => state::load_record(state, &res, resource, &id),
             ResourceMsg::Draft {

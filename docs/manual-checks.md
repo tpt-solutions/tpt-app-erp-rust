@@ -332,3 +332,20 @@ the controls by their `aria-label`). Workspace tests, clippy with `-D warnings`,
 
 Not checked live: a real erp-server's `/ar/customers/openapi.json` response, and the server's
 handling of the `name_contains` style parameters from the generic list.
+
+## 2026-12-12, K5 reference picker on the AR invoice and AP bill forms
+
+`Kind::Ref { path, list_key }` marks a reference. The form has a search box (`name_contains` on the
+referenced list, the server's substring filter for a text field), a search button, and one
+"Choose {code name}" button per match. Choosing a match stores its id in the form; the label stays
+only while the form still holds that id. AR invoice `customer` (`/ar/customers`) and AP bill `vendor`
+(`/ap/vendors`) use it; both list envelopes are `items`.
+
+Tests: `ref` picker logic in `kit::picker` (search path, record to item, id-only selection), and
+`a_reference_is_chosen_from_a_search_and_only_its_id_is_sent` (harness: search, choose, add a line,
+create; the request carries `"customer": "c9"` and nothing else). Workspace tests, clippy with
+`-D warnings`, and `cargo fmt --check` are clean. `scripts/domain-contract-test.py` compiles; it sends
+the nil id for a `ref` field, as it does for other ids.
+
+Not checked live: the server's `GET /ar/customers?name_contains=` response shape and whether the
+create route accepts the id the picker stores.

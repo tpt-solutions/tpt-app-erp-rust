@@ -8,8 +8,8 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    action_key, cell, check_form, create_key, edit_key, filter_key, record_id, resource_state,
-    rows, Post, ResourceState, Slot,
+    action_key, cell, check_form, create_key, edit_key, filter_key, picker_items, picker_key,
+    record_id, resource_state, rows, Post, ResourceState, Slot,
 };
 use crate::{msg, Field, Kind, Resource, ResourceMsg};
 
@@ -282,6 +282,10 @@ fn form_inputs(
             lines_editor(c, res, api, form, field, columns, problem);
             continue;
         }
+        if let Kind::Ref { path, list_key } = field.kind {
+            ref_picker(c, res, api, form, field, path, list_key, problem);
+            continue;
+        }
         let value = res.draft(form, field.key);
         let form_key = form.to_string();
         let key = field.key;
@@ -303,6 +307,90 @@ fn form_inputs(
                 .aria("describedby", id.clone());
             c.with(ui::field_error(&id, message));
         }
+    }
+}
+
+/// A reference picker (K5): the chosen record's label, a search box with its button, and one button
+/// per match. Only the chosen id is stored in the form; a changed id loses its label.
+#[allow(clippy::too_many_arguments)]
+fn ref_picker(
+    c: &mut ContainerBuilder<Msg>,
+    res: &ResourceState,
+    api: &'static str,
+    form: &str,
+    field: &Field,
+    path: &'static str,
+    list_key: &'static str,
+    problem: Option<String>,
+) {
+    let key = field.key;
+    let picker = picker_key(form, key);
+    let value = res.draft(form, key);
+    let chosen = res
+        .picked
+        .get()
+        .get(&picker)
+        .cloned()
+        .filter(|(id, _)| *id == value);
+    let shown = match chosen {
+        Some((_, label)) => label,
+        None if value.is_empty() => "none chosen".to_string(),
+        None => format!("id {value}"),
+    };
+    c.text(format!("{}: {shown}", field.label));
+    let id = error_id(form, key);
+    let (query_form, search_form) = (form.to_string(), form.to_string());
+    let search = c
+        .input(res.draft(&picker, "query"))
+        .aria("label", format!("Search {}", field.label))
+        .on_input(move |v| {
+            msg(ResourceMsg::PickerQuery {
+                api,
+                form: query_form.clone(),
+                key,
+                value: v,
+            })
+        });
+    if problem.is_some() {
+        search
+            .aria("invalid", "true")
+            .aria("describedby", id.clone());
+    }
+    c.button(format!("Search {}", field.label))
+        .on_click(msg(ResourceMsg::PickerSearch {
+            api,
+            form: search_form.clone(),
+            key,
+            path,
+        }));
+    match res.pickers.get().get(&picker) {
+        Some(Slot::Loading(_)) => {
+            c.text("Searching…".to_string());
+        }
+        Some(Slot::Failed(error)) => {
+            c.with(ui::alert(&error.user_message()));
+        }
+        Some(Slot::Ready(_)) => {
+            let items = picker_items(res, form, key, list_key);
+            if items.is_empty() {
+                c.text("No matches.".to_string());
+            }
+            for (index, item) in items.iter().enumerate() {
+                c.button(format!("Choose {}", item.label())).on_click(msg(
+                    ResourceMsg::PickerSelect {
+                        api,
+                        form: form.to_string(),
+                        key,
+                        list_key,
+                        index,
+                    },
+                ));
+            }
+        }
+        Some(Slot::Idle) | None => {}
+    }
+    if let Some(message) = problem {
+        c.with(ui::field_error(&id, &message));
     }
 }
 

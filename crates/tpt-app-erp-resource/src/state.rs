@@ -14,6 +14,7 @@ use tpt_app_erp_core::auth::pkce::percent_encode;
 use tpt_app_erp_core::config;
 use tpt_app_erp_core::kit::filters::{filter_fields, FilterField};
 use tpt_app_erp_core::kit::money_wire::{format_wire, parse_wire_money};
+use tpt_app_erp_core::kit::picker::{Picker, PickerItem};
 use tpt_appfront::prelude::Signal;
 
 use crate::{Action, Field, Kind, Resource};
@@ -65,6 +66,11 @@ pub struct ResourceState {
     /// The filter fields of each list, read from its OpenAPI document (K2), keyed by collection path.
     /// A list whose document cannot be read has an empty entry and no filter bar.
     pub filters: Signal<HashMap<String, Vec<FilterField>>>,
+    /// The last search of each reference picker (K5), keyed by `picker_key`. Holds the list response.
+    pub pickers: Signal<HashMap<String, Slot>>,
+    /// The chosen record of each reference picker: its id and label, keyed by `picker_key`. The label
+    /// is shown only while the form still holds that id.
+    pub picked: Signal<HashMap<String, (String, String)>>,
 }
 
 impl Default for ResourceState {
@@ -79,6 +85,8 @@ impl Default for ResourceState {
             posts: Signal::new(HashMap::new()),
             etags: Signal::new(HashMap::new()),
             filters: Signal::new(HashMap::new()),
+            pickers: Signal::new(HashMap::new()),
+            picked: Signal::new(HashMap::new()),
         }
     }
 }
@@ -96,6 +104,8 @@ impl ResourceState {
             self.posts.set(HashMap::new());
             self.etags.set(HashMap::new());
             self.filters.set(HashMap::new());
+            self.pickers.set(HashMap::new());
+            self.picked.set(HashMap::new());
         }
     }
 
@@ -305,7 +315,7 @@ pub fn check_form(
 /// The JSON value of one non-blank field, checked against its kind.
 fn value_for(field: &Field, raw: &str) -> Result<Value, String> {
     let value = match field.kind {
-        Kind::Text => Value::String(raw.to_string()),
+        Kind::Text | Kind::Ref { .. } => Value::String(raw.to_string()),
         Kind::Number => match raw.parse::<i64>() {
             Ok(n) => json!(n),
             Err(_) => return Err(format!("{} must be a whole number.", field.label)),
@@ -503,6 +513,75 @@ pub fn filter_pairs(res: &ResourceState, api: &str) -> Vec<(String, String)> {
             (!value.is_empty()).then(|| (field.name.clone(), value.to_string()))
         })
         .collect()
+}
+
+/// The key of one reference picker on one form field (K5). Its search text is kept in the drafts
+/// under the `query` key, and its results in `pickers`.
+pub fn picker_key(form: &str, field: &str) -> String {
+    format!("{form}?pick:{field}")
+}
+
+/// Search the referenced list for the picker's text (K5). A blank search sends nothing and clears the
+/// matches. The answer is kept only if no newer search has started.
+pub fn picker_search(
+    state: &AppState,
+    res: &Rc<ResourceState>,
+    form: &str,
+    field: &str,
+    path: &str,
+) {
+    let key = picker_key(form, field);
+    let mut picker = Picker::new();
+    picker.set_query(&res.draft(&key, "query"));
+    let Some(query) = picker.search_path(path) else {
+        let mut all = res.pickers.get();
+        all.insert(key, Slot::Ready(json!([])));
+        res.pickers.set(all);
+        return;
+    };
+    let generation = res.next_generation();
+    let mut all = res.pickers.get();
+    all.insert(key.clone(), Slot::Loading(generation));
+    res.pickers.set(all);
+    let signal = res.pickers.clone();
+    request(state, Method::Get, query, None, None, move |result| {
+        settle(
+            &signal,
+            &key,
+            generation,
+            result.and_then(|reply| decode(&reply.body)),
+        );
+    });
+}
+
+/// The matches of the picker's last search, as picker items.
+pub fn picker_items(
+    res: &ResourceState,
+    form: &str,
+    field: &str,
+    list_key: &str,
+) -> Vec<PickerItem> {
+    match res.pickers.get().get(&picker_key(form, field)) {
+        Some(Slot::Ready(body)) => rows(body, list_key)
+            .iter()
+            .filter_map(PickerItem::from_record)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Choose one match: the form stores its id, and the picker remembers its label (K5).
+pub fn picker_select(res: &ResourceState, form: &str, field: &str, list_key: &str, index: usize) {
+    let key = picker_key(form, field);
+    let mut picker = Picker::new();
+    picker.set_results(picker_items(res, form, field, list_key));
+    let Some(item) = picker.select(index).cloned() else {
+        return;
+    };
+    res.set_draft(form, field, item.id.clone());
+    let mut picked = res.picked.get();
+    picked.insert(key, (item.id.clone(), item.label()));
+    res.picked.set(picked);
 }
 
 /// Read a list's filter fields from `{api}/openapi.json` (K2). A list whose document cannot be

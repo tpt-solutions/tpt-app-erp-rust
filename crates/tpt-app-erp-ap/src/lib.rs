@@ -62,7 +62,15 @@ const BILLS: Resource = Resource {
         Field::new("total", "Total", Kind::Money),
     ],
     fields: &[
-        Field::new("vendor", "Vendor id", Kind::Text).required(),
+        Field::new(
+            "vendor",
+            "Vendor id",
+            Kind::Ref {
+                path: "/ap/vendors",
+                list_key: "items",
+            },
+        )
+        .required(),
         Field::new("vendor_ref", "Vendor reference", Kind::Text).required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),

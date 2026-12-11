@@ -53,7 +53,15 @@ const INVOICES: Resource = Resource {
         Field::new("balance", "Balance", Kind::Money),
     ],
     fields: &[
-        Field::new("customer", "Customer id", Kind::Text).required(),
+        Field::new(
+            "customer",
+            "Customer id",
+            Kind::Ref {
+                path: "/ar/customers",
+                list_key: "items",
+            },
+        )
+        .required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
         Field::new("lines", "Lines", Kind::Lines(INVOICE_LINE_COLUMNS)).required(),

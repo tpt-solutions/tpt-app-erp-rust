@@ -462,6 +462,117 @@ fn a_list_builds_its_filters_from_the_openapi_document_and_sends_the_ones_set() 
 }
 
 #[test]
+fn a_reference_is_chosen_from_a_search_and_only_its_id_is_sent() {
+    use tpt_app_erp_resource::Kind;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ar/customers?name_contains=ac",
+        200,
+        r#"{"items":[{"id":"c9","code":"C9","name":"Acme"},{"id":"c10","code":"C10","name":"Acorn"}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/invoices")
+        .expect("ar declares invoices");
+    let form = resource.api.to_string();
+    let customer = resource
+        .fields
+        .iter()
+        .find(|f| f.key == "customer")
+        .expect("invoices has a customer");
+    assert!(matches!(customer.kind, Kind::Ref { .. }));
+    module_message(
+        &state,
+        ResourceMsg::PickerQuery {
+            api: resource.api,
+            form: form.clone(),
+            key: "customer",
+            value: "ac".into(),
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::PickerSearch {
+            api: resource.api,
+            form: form.clone(),
+            key: "customer",
+            path: "/ar/customers",
+        },
+    );
+    let ui = render(&state, resource.routes.new);
+    assert!(
+        all_text(&ui).contains("Choose C9 Acme"),
+        "the match is offered"
+    );
+    assert_accessible(&ui);
+    module_message(
+        &state,
+        ResourceMsg::PickerSelect {
+            api: resource.api,
+            form: form.clone(),
+            key: "customer",
+            list_key: "items",
+            index: 0,
+        },
+    );
+    assert!(
+        all_text(&render(&state, resource.routes.new)).contains("Customer id: C9 Acme"),
+        "the chosen label is shown"
+    );
+    // The rest of a valid invoice: a date and one line.
+    module_message(
+        &state,
+        ResourceMsg::Draft {
+            api: resource.api,
+            form: form.clone(),
+            key: "date",
+            value: "2026-12-12".into(),
+        },
+    );
+    let (lines_key, columns) = resource
+        .fields
+        .iter()
+        .find_map(|f| match f.kind {
+            Kind::Lines(columns) => Some((f.key, columns)),
+            _ => None,
+        })
+        .expect("invoices has a line list");
+    module_message(
+        &state,
+        ResourceMsg::LineAdd {
+            api: resource.api,
+            form: form.clone(),
+            key: lines_key,
+        },
+    );
+    for column in columns {
+        let value = match column.key {
+            "description" => "Consulting",
+            "qty" => "1",
+            "unit_price" => "10.00",
+            _ => "T",
+        };
+        module_message(
+            &state,
+            ResourceMsg::LineEdit {
+                api: resource.api,
+                form: form.clone(),
+                key: lines_key,
+                row: 0,
+                column: column.key,
+                value: value.into(),
+            },
+        );
+    }
+    module_message(&state, ResourceMsg::Create { api: resource.api });
+    let sent = server.requests("POST /api/ar/invoices");
+    assert_eq!(sent.len(), 1, "the invoice is sent once");
+    let body: serde_json::Value = serde_json::from_str(sent[0].body.as_deref().unwrap()).unwrap();
+    assert_eq!(body["customer"], "c9", "only the chosen id is sent");
+}
+
+#[test]
 fn a_line_list_form_adds_a_line_and_stays_accessible() {
     use tpt_app_erp_resource::Kind;
     let server = FakeServer::new();
@@ -603,6 +714,7 @@ fn write_the_domain_manifest_when_asked() {
             Kind::Choice(options) => serde_json::json!({"choice": options}),
             Kind::Json => "json".into(),
             Kind::Lines(_) => "lines".into(),
+            Kind::Ref { .. } => "ref".into(),
             Kind::Check => "check".into(),
         }
     };
