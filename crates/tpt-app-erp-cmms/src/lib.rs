@@ -100,8 +100,18 @@ const WORK_ORDERS: Resource = Resource {
     ],
     fields: &[
         Field::new("asset", "Asset id", Kind::Text).required(),
-        Field::new("kind", "Kind", Kind::Text).required(),
-        Field::new("priority", "Priority", Kind::Text).required(),
+        Field::new(
+            "kind",
+            "Kind",
+            Kind::Choice(&["breakdown", "preventive", "inspection"]),
+        )
+        .required(),
+        Field::new(
+            "priority",
+            "Priority",
+            Kind::Choice(&["low", "normal", "high", "urgent"]),
+        )
+        .required(),
         Field::new("description", "Description", Kind::Text).required(),
     ],
     create: true,

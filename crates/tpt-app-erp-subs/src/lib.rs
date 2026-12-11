@@ -82,7 +82,7 @@ const USAGE: Resource = Resource {
     columns: &[],
     fields: &[
         Field::new("subscription", "Subscription id", Kind::Text).required(),
-        Field::new("quantity", "Quantity", Kind::Decimal).required(),
+        Field::new("quantity", "Quantity", Kind::Number).required(),
         Field::new("at", "Taken at", Kind::Text),
     ],
     create: true,

@@ -402,6 +402,7 @@ fn write_the_domain_manifest_when_asked() {
             .map(|f| {
                 serde_json::json!({
                     "key": f.key,
+                    "label": f.label,
                     "kind": kind(f.kind),
                     "required": f.required,
                 })
@@ -416,6 +417,11 @@ fn write_the_domain_manifest_when_asked() {
                 "api": r.api,
                 "list_key": r.list_key,
                 "browsable": r.is_browsable(),
+                "served": {
+                    "list": r.served.list,
+                    "detail": r.served.detail,
+                    "save": r.served.save,
+                },
                 "can_create": r.can_create(),
                 "fields": fields(r.fields),
                 "actions": r.actions.iter().map(|a| serde_json::json!({

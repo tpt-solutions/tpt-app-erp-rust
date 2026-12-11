@@ -157,7 +157,11 @@ pub fn cents(text: &str) -> Option<u64> {
     if major.is_empty() || !major.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    if minor.len() > 2 || !minor.bytes().all(|b| b.is_ascii_digit()) {
+    // A dot with no decimals ("5.") is refused: the rules are whole cents after a dot, or none.
+    if (text.contains('.') && minor.is_empty()) || minor.len() > 2 {
+        return None;
+    }
+    if !minor.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let major: u64 = major.parse().ok()?;
@@ -588,7 +592,7 @@ mod tests {
 
     #[test]
     fn signs_exponents_and_extra_decimals_are_refused() {
-        for bad in ["", ".5", "-1", "1.001", "1e3", "1.2.3", "a"] {
+        for bad in ["", ".5", "5.", "-1", "1.001", "1e3", "1.2.3", "a"] {
             assert!(cents(bad).is_none(), "{bad} should be refused");
         }
         let problems = check_sale(

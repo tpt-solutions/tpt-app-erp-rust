@@ -112,7 +112,7 @@ const ACTIONS: Resource = Resource {
         Field::new("due", "Due", Kind::Text),
     ],
     fields: &[
-        Field::new("nc", "Nc", Kind::Text).required(),
+        Field::new("nc", "Nonconformance id", Kind::Text).required(),
         Field::new("kind", "Kind", Kind::Choice(&["corrective", "preventive"])).required(),
         Field::new("description", "Description", Kind::Text).required(),
         Field::new("owner", "Owner", Kind::Text),

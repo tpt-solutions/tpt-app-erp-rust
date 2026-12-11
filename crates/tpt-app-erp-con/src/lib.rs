@@ -161,7 +161,7 @@ const COSTS: Resource = Resource {
     columns: &[],
     fields: &[
         Field::new("job", "Job id", Kind::Text).required(),
-        Field::new("cost_code", "Cost code", Kind::Text).required(),
+        Field::new("cost_code", "Cost code id", Kind::Text).required(),
         Field::new("amount", "Amount", Kind::Money).required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
     ],
@@ -185,7 +185,7 @@ const CLAIMS_RES: Resource = Resource {
     columns: &[],
     fields: &[
         Field::new("job", "Job id", Kind::Text),
-        Field::new("date", "Date", Kind::Text),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
         Field::new("gross_to_date", "Gross to date", Kind::Money),
     ],
     create: true,

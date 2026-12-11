@@ -50,7 +50,7 @@ const REQUISITIONS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("needed_by", "Needed by", Kind::Text).required(),
+        Field::new("needed_by", "Needed by (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("lines", "Lines (JSON)", Kind::Json).required(),
     ],
     create: true,

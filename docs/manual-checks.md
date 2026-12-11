@@ -215,3 +215,33 @@ Tried: `default = ["rates"]` in `Cargo.toml` and `enabled_modules = ["gl", "rate
 
 The baseline is changed only in a reviewed change (see the baseline file). Shipping `rates` by
 default needs that review first, or a smaller rates bundle.
+
+## 2026-12-12, contract run after the placeholder and declaration fixes
+
+Machine: Windows 11, Rust 1.97.0. Server: `erp-server.exe` from the sibling `tpt-erp-rust` checkout,
+started on `127.0.0.1:3000` with a throwaway secret; stopped afterwards.
+
+| Check | Command | Result |
+|-------|---------|--------|
+| Domain contract | `python scripts/domain-contract-test.py <manifest>` | 0 failures, 85 validation notes (exit 0). Malformed-body notes went from 20 to 1 |
+| Route check | `python scripts/route-check.py <manifest> <tpt-erp-rust>/examples` | no missing routes across 94 resources (exit 0). Negative case, FSM customers with detail flipped on, reports 1 missing route (exit 1) |
+| Tests | `cargo test --workspace --all-features` | 67 suites pass |
+| Lints | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass |
+
+What changed and why:
+
+- **Contract placeholders.** Text fields labelled as ids ("Vessel id") now get a nil UUID, and date
+  fields with a format in their label get a date. The earlier 400 "malformed body" notes came from
+  text placeholders in typed id and date fields, so the checks never reached business validation.
+  The marina work-order 400 from 2026-12-11 is explained: it was this placeholder, not the server.
+- **Declaration bugs found by the contract run.**
+  - Subs usage `quantity` was `Kind::Decimal` (sent as a string); the server takes a `u64`. Now `Kind::Number`.
+  - Scrap ticket `direction` offered `inbound` and `outbound`; the server accepts `in` and `out`.
+  - CMMS work order `kind` and `priority` were free text; now choice fields with the server's values.
+  - Reference and date labels now say what to type (for example "Cost code id", "Date (YYYY-MM-DD)").
+- **Amounts.** A trailing dot ("5.") is refused on the POS register.
+
+Still not checked:
+
+- Choice and nested JSON shapes. The placeholder for a choice is its first value, and a nested list
+  (MES `mrp/explode`, a BOM tree) gets `[]`, which the server refuses. Those creates are notes only.

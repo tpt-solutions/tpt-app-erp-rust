@@ -108,12 +108,7 @@ const TICKETS: Resource = Resource {
     ],
     fields: &[
         Field::new("seller", "Seller id", Kind::Text).required(),
-        Field::new(
-            "direction",
-            "Direction",
-            Kind::Choice(&["inbound", "outbound"]),
-        )
-        .required(),
+        Field::new("direction", "Direction", Kind::Choice(&["in", "out"])).required(),
     ],
     create: true,
     actions: &[

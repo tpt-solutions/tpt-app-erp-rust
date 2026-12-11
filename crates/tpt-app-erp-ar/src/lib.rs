@@ -92,7 +92,7 @@ const CREDIT_NOTES: Resource = Resource {
     columns: &[],
     fields: &[
         Field::new("invoice", "Against invoice id", Kind::Text).required(),
-        Field::new("date", "Date", Kind::Text).required(),
+        Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("lines", "Lines (JSON)", Kind::Json).required(),
     ],
     create: true,
