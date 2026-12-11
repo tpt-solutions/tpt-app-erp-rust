@@ -63,8 +63,10 @@ since you opened it", offers Reload, and keeps the user's edits for comparison. 
 CRUD-backed edit screen.
 
 ## K8 CSV import and export
-Export is a link to `/export.csv` with the current filter (it reads every page). Import is a file input
-posting to `/import.csv`, showing the server's per-row errors. Role-gated by the route's `List` and
+Export is `GET /export.csv` with the current filter (it reads every page). The server needs the bearer
+token, so the app fetches the text and offers a `data:` download; a plain link cannot send the token. Import
+is `POST /import.csv` with the pasted rows as the body (no file input yet). The server answers
+`{"created": n}` or one 400 message: it reports no per-row errors. Role-gated by the route's `List` and
 `Create` policies.
 
 ## K9 Document lines editor

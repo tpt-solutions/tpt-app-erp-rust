@@ -379,3 +379,24 @@ conflict view) and `a_reload_after_a_conflict_keeps_the_edits_and_the_next_save_
 `-D warnings`, and `cargo fmt --check` are clean.
 
 Not checked live: a real erp-server's 412 for a stale `PUT` and its `ETag` format on `GET`.
+
+## 2026-12-12, K8 CSV export and import on the generic list screens
+
+Export fetches `GET {api}/export.csv` with the bearer token and the filters that are set, then offers
+the text as a `data:text/csv` link with a `download` name (`ar-customers.csv`). Import posts the pasted
+text as the body of `POST {api}/import.csv` and reports `{"created": n}` as "n rows created." A blank
+paste sends nothing. A 400 from the server shows its message.
+
+Server facts checked in `tpt-erp-rust` (`crates/tpt-erp-macros/src/tpt_api.rs`): the export and import
+handlers require a principal, export reads every page, and import validates every row before it writes
+but creates rows one at a time and answers `{"created": n}` (201). It gives no per-row errors. axum's
+`String` extractor does not check the content type, so the JSON-typed request carries the CSV.
+
+Tests: `the_export_path_for_set_filters_is_encoded_and_has_no_paging`,
+`the_download_is_a_csv_data_url_with_the_text_encoded`, and
+`the_import_report_is_the_count_of_rows_created` (core); and
+`a_list_exports_its_csv_with_the_filters_and_offers_it_as_a_download` and
+`pasted_rows_are_imported_and_the_count_is_reported` (harness). Workspace tests, clippy with `-D warnings`,
+and `cargo fmt --check` are clean.
+
+Not checked live: a real erp-server's export text and import response.

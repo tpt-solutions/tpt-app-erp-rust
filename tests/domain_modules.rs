@@ -713,6 +713,75 @@ fn a_record_offers_only_the_actions_that_apply_to_its_status() {
     assert!(pending.contains("Approve") && pending.contains("Reject"));
 }
 
+/// Whether a node in the tree carries this attribute with this value.
+fn has_attr(ui: &UITree<Msg>, name: &str, value: &str) -> bool {
+    walk(ui)
+        .into_iter()
+        .any(|node| node.meta.attrs.iter().any(|(n, v)| n == name && v == value))
+}
+
+#[test]
+fn a_list_exports_its_csv_with_the_filters_and_offers_it_as_a_download() {
+    let server = FakeServer::new();
+    server.answer("GET /api/ar/customers/export.csv", 200, "id,name\nc9,Ada\n");
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/customers")
+        .expect("ar declares customers");
+    module_message(&state, ResourceMsg::Export { api: resource.api });
+    assert_eq!(
+        server.requests("GET /api/ar/customers/export.csv").len(),
+        1,
+        "the export is fetched with the token, so it is not a plain link"
+    );
+    let ui = render(&state, resource.routes.list);
+    assert!(
+        all_text(&ui).contains("Download CSV"),
+        "the download is offered"
+    );
+    assert!(
+        has_attr(&ui, "download", "ar-customers.csv"),
+        "the download has a file name"
+    );
+    assert_accessible(&ui);
+}
+
+#[test]
+fn pasted_rows_are_imported_and_the_count_is_reported() {
+    let server = FakeServer::new();
+    server.answer("POST /api/ar/customers/import.csv", 201, r#"{"created":2}"#);
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/customers")
+        .expect("ar declares customers");
+    // A blank paste sends nothing.
+    module_message(&state, ResourceMsg::ImportCsv { api: resource.api });
+    assert!(server
+        .requests("POST /api/ar/customers/import.csv")
+        .is_empty());
+    let rows = "name\nAda\nBob\n";
+    module_message(
+        &state,
+        ResourceMsg::Draft {
+            api: resource.api,
+            form: format!("{}?import", resource.api),
+            key: "csv",
+            value: rows.into(),
+        },
+    );
+    module_message(&state, ResourceMsg::ImportCsv { api: resource.api });
+    let sent = server.requests("POST /api/ar/customers/import.csv");
+    assert_eq!(sent.len(), 1, "the import is sent once");
+    assert_eq!(sent[0].body.as_deref(), Some(rows), "the rows are the body");
+    let text = all_text(&render(&state, resource.routes.list));
+    assert!(
+        text.contains("2 rows created."),
+        "the count is reported: {text}"
+    );
+}
+
 #[test]
 fn a_line_list_form_adds_a_line_and_stays_accessible() {
     use tpt_app_erp_resource::Kind;

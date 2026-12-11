@@ -2,17 +2,19 @@
 //! Each is a function of the state. Buttons are shown only to the roles the resource declares; the
 //! server still decides.
 
+use serde_json::Value;
 use tpt_app_erp_core::api::ApiError;
 use tpt_app_erp_core::app::{AppState, Msg};
 use tpt_app_erp_core::kit::conflict::conflict_view;
+use tpt_app_erp_core::kit::csv::{export_link, ImportReport};
 use tpt_app_erp_core::kit::filters::{FilterField, FilterKind};
 use tpt_app_erp_core::kit::status::badge_text;
 use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    action_key, cell, check_form, create_key, edit_key, filter_key, picker_items, picker_key,
-    record_id, resource_state, rows, Post, ResourceState, Slot,
+    action_key, cell, check_form, create_key, edit_key, filter_key, import_key, picker_items,
+    picker_key, record_id, resource_state, rows, Post, ResourceState, Slot,
 };
 use crate::{msg, Field, Kind, Resource, ResourceMsg};
 
@@ -98,7 +100,72 @@ pub fn list(state: &AppState, resource: &Resource) -> UITree<Msg> {
             }
             other => status(c, other),
         }
+        transfer(c, state, resource, &res);
     })
+}
+
+/// CSV export and import (K8), under the list. Export needs the list right; import needs the create
+/// right. The server decides either way.
+fn transfer(
+    c: &mut ContainerBuilder<Msg>,
+    state: &AppState,
+    resource: &Resource,
+    res: &ResourceState,
+) {
+    let api = resource.api;
+    if resource.has_list() && permitted(state, resource.read) {
+        c.button("Export CSV".to_string())
+            .on_click(msg(ResourceMsg::Export { api }));
+        match res.exports.get().get(api) {
+            Some(Slot::Ready(Value::String(text))) => {
+                let file_name = format!("{}.csv", api.trim_start_matches('/').replace('/', "-"));
+                c.with(export_link(text, &file_name));
+            }
+            Some(Slot::Loading(_)) => {
+                c.text("Preparing the export…".to_string());
+            }
+            Some(Slot::Failed(error)) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+            _ => {}
+        }
+    }
+    if resource.can_create() && allowed(state, resource.write) {
+        c.heading(3, "Import rows (CSV)".to_string());
+        let key = import_key(api);
+        let text = res.draft(&key, "csv");
+        let blank = text.trim().is_empty();
+        c.textarea(text)
+            .aria("label", "CSV rows to import".to_string())
+            .on_input(move |v| {
+                msg(ResourceMsg::Draft {
+                    api,
+                    form: import_key(api),
+                    key: "csv",
+                    value: v,
+                })
+            });
+        let post = res.posts.get().get(&key).cloned().unwrap_or(Post::Idle);
+        let in_flight = matches!(post, Post::InFlight);
+        let button = c
+            .button("Import CSV".to_string())
+            .on_click(msg(ResourceMsg::ImportCsv { api }));
+        if in_flight || blank {
+            button.attr("disabled", "disabled");
+        }
+        match post {
+            Post::Done(value) => {
+                let summary = ImportReport::parse(&value.to_string())
+                    .map(|report| report.summary())
+                    .unwrap_or_else(|_| "Imported.".to_string());
+                c.with(ui::live_text(&summary));
+            }
+            Post::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+            _ => {}
+        }
+    }
 }
 
 /// The filters a list accepts (K2), one input per filter. A choice is a select with an "Any" entry.

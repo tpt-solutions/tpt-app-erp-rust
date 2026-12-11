@@ -12,6 +12,7 @@ use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method, Reply};
 use tpt_app_erp_core::app::{now_unix, AppState};
 use tpt_app_erp_core::auth::pkce::percent_encode;
 use tpt_app_erp_core::config;
+use tpt_app_erp_core::kit::csv::export_path_for;
 use tpt_app_erp_core::kit::filters::{filter_fields, FilterField};
 use tpt_app_erp_core::kit::money_wire::{format_wire, parse_wire_money};
 use tpt_app_erp_core::kit::picker::{Picker, PickerItem};
@@ -71,6 +72,8 @@ pub struct ResourceState {
     /// The chosen record of each reference picker: its id and label, keyed by `picker_key`. The label
     /// is shown only while the form still holds that id.
     pub picked: Signal<HashMap<String, (String, String)>>,
+    /// The last CSV export of each list (K8), keyed by collection path. Holds the CSV text.
+    pub exports: Signal<HashMap<String, Slot>>,
 }
 
 impl Default for ResourceState {
@@ -87,6 +90,7 @@ impl Default for ResourceState {
             filters: Signal::new(HashMap::new()),
             pickers: Signal::new(HashMap::new()),
             picked: Signal::new(HashMap::new()),
+            exports: Signal::new(HashMap::new()),
         }
     }
 }
@@ -106,6 +110,7 @@ impl ResourceState {
             self.filters.set(HashMap::new());
             self.pickers.set(HashMap::new());
             self.picked.set(HashMap::new());
+            self.exports.set(HashMap::new());
         }
     }
 
@@ -582,6 +587,63 @@ pub fn picker_select(res: &ResourceState, form: &str, field: &str, list_key: &st
     let mut picked = res.picked.get();
     picked.insert(key, (item.id.clone(), item.label()));
     res.picked.set(picked);
+}
+
+/// The key of a collection's CSV import: its pasted text is a draft under `csv`, and its answer is a
+/// post under this key (K8).
+pub fn import_key(api: &str) -> String {
+    format!("{api}?import")
+}
+
+/// Export a list as CSV (K8): `GET {api}/export.csv` with the filters that are set. Every page is read
+/// by the server, so paging is not sent.
+pub fn export(state: &AppState, res: &Rc<ResourceState>, resource: &Resource) {
+    let key = resource.api.to_string();
+    let generation = res.next_generation();
+    let mut all = res.exports.get();
+    all.insert(key.clone(), Slot::Loading(generation));
+    res.exports.set(all);
+    let signal = res.exports.clone();
+    let path = export_path_for(resource.api, &filter_pairs(res, resource.api));
+    request(state, Method::Get, path, None, None, move |result| {
+        settle(
+            &signal,
+            &key,
+            generation,
+            result.map(|reply| Value::String(reply.body)),
+        );
+    });
+}
+
+/// Import the pasted rows (K8): `POST {api}/import.csv` with the text as the body. The server checks
+/// every row before it writes, and answers `{"created": n}` or one 400 message.
+pub fn import_csv(state: &AppState, res: &Rc<ResourceState>, resource: &Resource) {
+    let key = import_key(resource.api);
+    if in_flight(res, &key) {
+        return;
+    }
+    let text = res.draft(&key, "csv");
+    if text.trim().is_empty() {
+        return;
+    }
+    set_post(res, &key, Post::InFlight);
+    let posts = res.posts.clone();
+    request(
+        state,
+        Method::Post,
+        format!("{}/import.csv", resource.api),
+        Some(text),
+        None,
+        move |result| {
+            let post = match result.and_then(|reply| decode(&reply.body)) {
+                Ok(value) => Post::Done(value),
+                Err(error) => Post::Failed(error),
+            };
+            let mut all = posts.get();
+            all.insert(key, post);
+            posts.set(all);
+        },
+    );
 }
 
 /// Read a list's filter fields from `{api}/openapi.json` (K2). A list whose document cannot be

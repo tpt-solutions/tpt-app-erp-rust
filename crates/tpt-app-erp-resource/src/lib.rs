@@ -312,6 +312,10 @@ pub enum ResourceMsg {
     Open { api: &'static str, id: String },
     /// Re-read a record after a version conflict (K7), keeping the user's edits in the form.
     Reload { api: &'static str, id: String },
+    /// Export the list as CSV (K8), with the filters that are set.
+    Export { api: &'static str },
+    /// Import the CSV text pasted for this collection (K8).
+    ImportCsv { api: &'static str },
     /// A form field changed. `form` is the create key (the collection path) or the edit key.
     Draft {
         api: &'static str,
@@ -421,6 +425,8 @@ impl Module for ResourceModule {
             | ResourceMsg::Page { api, .. }
             | ResourceMsg::Open { api, .. }
             | ResourceMsg::Reload { api, .. }
+            | ResourceMsg::Export { api }
+            | ResourceMsg::ImportCsv { api }
             | ResourceMsg::Draft { api, .. }
             | ResourceMsg::LineEdit { api, .. }
             | ResourceMsg::LineAdd { api, .. }
@@ -454,6 +460,8 @@ impl Module for ResourceModule {
             ResourceMsg::Page { page, .. } => state::load_list(state, &res, resource, page),
             ResourceMsg::Open { id, .. } => state::load_record(state, &res, resource, &id),
             ResourceMsg::Reload { id, .. } => state::reload_record(state, &res, resource, &id),
+            ResourceMsg::Export { .. } => state::export(state, &res, resource),
+            ResourceMsg::ImportCsv { .. } => state::import_csv(state, &res, resource),
             ResourceMsg::Draft {
                 form, key, value, ..
             } => res.set_draft(&form, key, value),
