@@ -93,10 +93,23 @@ def call(method, path, token, body=None):
 RUN = os.urandom(4).hex()
 
 
+NIL_ID = "00000000-0000-0000-0000-000000000000"
+
+
 def placeholder(field):
     kind = field["kind"]
     if isinstance(kind, dict):
         return kind["choice"][0]
+    # A text field labelled as a reference ("Vessel id") is a typed server id. Text that is not a
+    # UUID fails to parse as an id before any business check runs, so send the nil id instead.
+    if kind == "text" and field.get("label", "").lower().endswith(" id"):
+        return NIL_ID
+    # A text field whose label names a date format ("Date (YYYY-MM-DD)") is a typed date.
+    label = field.get("label", "")
+    if kind == "text" and "YYYY-MM-DDTHH" in label:
+        return "2026-01-01T09:00:00"
+    if kind == "text" and "YYYY-MM-DD" in label:
+        return "2026-01-01"
     return {
         "text": f"contract-test-{RUN}",
         "number": 1,
