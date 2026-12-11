@@ -200,3 +200,18 @@ Notes:
   a server message to improve, not an app fault.
 - The server still accepts bare whole-unit integers for POS amounts. Removing that fallback is the
   server's next minor version (A32).
+
+## 2026-12-12, rates in the default build (not applied)
+
+Tried: `default = ["rates"]` in `Cargo.toml` and `enabled_modules = ["gl", "rates"]` in
+`tpt-app-erp.toml`, then `trunk build --release` and `bash scripts/wasm-size.sh dist`.
+
+| Result | Value |
+|--------|-------|
+| Bundle, gzip -9 | 219,646 bytes |
+| Baseline (gl only, `scripts/wasm-size-baseline.txt`) | 161,691 bytes |
+| Gate limit (+10%) | 177,860 bytes |
+| Outcome | FAIL, +36%. Reverted; `rates` stays optional |
+
+The baseline is changed only in a reviewed change (see the baseline file). Shipping `rates` by
+default needs that review first, or a smaller rates bundle.
