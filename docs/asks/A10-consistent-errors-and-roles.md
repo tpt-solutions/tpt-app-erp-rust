@@ -3,6 +3,8 @@
 Repository: tpt-erp-rust      Raised by: tpt-app-erp-rust      Checked against source: 2026-12-05
 Labels (suggested): api, security, breaking-change
 
+Status: IMPLEMENTED on master in tpt-erp-rust (97dff0a for the OMS, POS and TMS routes; 908d9c6 for the malformed path and query errors). Made directly on master, not filed.
+
 ## Problem
 Three hand-written routes behave differently from the GL routes and the generated CRUD routes.
 A browser client cannot tell a rule failure from a server fault, and any signed-in user can call them.
