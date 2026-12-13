@@ -149,8 +149,36 @@ const RETURNS: Resource = Resource {
     ],
 };
 
+/// Backorder fulfilment (docs/domains/oms.md section 5). The server offers one POST, which takes the
+/// backordered `{sku, qty}` lines and prices them from the catalog. The form is that POST, so the
+/// resource has no list and no record: it is reached from the nav link and posts to its own api.
+const BACKORDERS: Resource = Resource {
+    routes: routes!("/oms/backorders/fulfill"),
+    served: Served {
+        list: false,
+        detail: false,
+        save: false,
+    },
+    api: "/oms/backorders/fulfill",
+    title: "Fulfil backorders",
+    nav: Some("Backorders"),
+    list_key: "",
+    read: &[],
+    write: STAFF,
+    columns: &[],
+    fields: &[Field::new("lines", "Lines", Kind::Lines(FULFIL_LINE_COLUMNS)).required()],
+    create: true,
+    actions: &[],
+};
+
+/// The columns of a backordered line to fulfil: the SKU and how many units are now in stock.
+const FULFIL_LINE_COLUMNS: &[Field] = &[
+    Field::new("sku", "SKU", Kind::Text).required(),
+    Field::new("qty", "Qty", Kind::Number).required(),
+];
+
 /// The module's resources, in nav order.
-pub const RESOURCES: &[Resource] = &[PRODUCTS, ORDERS, RETURNS];
+pub const RESOURCES: &[Resource] = &[PRODUCTS, ORDERS, RETURNS, BACKORDERS];
 
 /// The orders module, ready to add to a build's module list. Its id is `oms`. It is the generic
 /// catalog and order screens plus the checkout.

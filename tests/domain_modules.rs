@@ -807,6 +807,55 @@ fn a_shipped_order_offers_a_return_and_a_cart_does_not() {
     assert!(!cart.contains("Request return"), "a cart cannot take a return");
 }
 
+#[test]
+fn a_backorder_fulfilment_is_posted_with_its_lines_and_offered_to_staff_only() {
+    use tpt_app_erp_resource::Kind;
+    let server = FakeServer::new();
+    let staff = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["staff"]}"#);
+    let resource = tpt_app_erp_oms::RESOURCES
+        .iter()
+        .find(|r| r.api == "/oms/backorders/fulfill")
+        .expect("oms declares backorder fulfilment");
+    assert!(!resource.has_list(), "the server has no backorder list");
+    assert_eq!(resource.write, &["staff", "admin"], "only staff may fulfil");
+    let (key, columns) = resource
+        .fields
+        .iter()
+        .find_map(|f| match f.kind {
+            Kind::Lines(columns) => Some((f.key, columns)),
+            _ => None,
+        })
+        .expect("the fulfilment form has a line list");
+    let form = resource.api.to_string();
+    module_message(
+        &staff,
+        ResourceMsg::LineAdd {
+            api: resource.api,
+            form: form.clone(),
+            key,
+        },
+    );
+    for (column, value) in [("sku", "SKU-7"), ("qty", "2")] {
+        module_message(
+            &staff,
+            ResourceMsg::LineEdit {
+                api: resource.api,
+                form: form.clone(),
+                key,
+                row: 0,
+                column: columns.iter().find(|c| c.key == column).unwrap().key,
+                value: value.into(),
+            },
+        );
+    }
+    module_message(&staff, ResourceMsg::Create { api: resource.api });
+    let sent = server.requests("POST /api/oms/backorders/fulfill");
+    assert_eq!(sent.len(), 1, "the fulfilment is sent once");
+    let body: serde_json::Value = serde_json::from_str(sent[0].body.as_deref().unwrap()).unwrap();
+    assert_eq!(body["lines"][0]["sku"], "SKU-7");
+    assert_eq!(body["lines"][0]["qty"], 2, "a number field is sent as a JSON number");
+}
+
 /// Whether the tree has a link to this href.
 fn has_link(ui: &UITree<Msg>, href: &str) -> bool {
     walk(ui).into_iter().any(|node| {

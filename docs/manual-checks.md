@@ -585,3 +585,20 @@ return from the storefront still needs a customer-facing path, which the v1 app 
 Checks: the oms server tests pass (31 unit tests and the integration tests); the app test
 `a_shipped_order_offers_a_return_and_a_cart_does_not` passes. Both contract scripts pass against the
 rebuilt local server (contract: all checks; domain: 95 resources, 170 collection calls, 0 failures).
+
+## 2026-12-14, backorder fulfilment (server and app)
+
+Server (`examples/oms/src/operations.rs`): `POST /oms/backorders/fulfill` takes `{"lines": [{"sku", "qty"}]}`.
+Each line is priced from the product's catalog price (`ProductRowFilter` by sku), so the client sends no
+money. A SKU not in the catalog is 422 "a backordered SKU is not in the catalog"; a zero quantity is 422.
+Test: `backorder_lines_are_priced_from_the_catalog_and_must_be_in_it`.
+
+App: the oms module has a create-only "Backorders" resource whose form posts to the fulfil endpoint, with
+lines of SKU and quantity. To make it reachable, the resource crate's nav now links a resource that has no
+list but can be created to its form, for the roles that may create (test
+`a_create_only_resource_links_to_its_form_for_its_writers`). The app test
+`a_backorder_fulfilment_is_posted_with_its_lines_and_offered_to_staff_only` checks the post shape and the
+write roles.
+
+Checks: the oms server tests pass; both contract scripts pass against the rebuilt local server (contract: all
+checks; domain: 96 resources, 171 collection calls, 93 creates checked for a viewer refusal, 0 failures).

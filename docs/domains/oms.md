@@ -39,6 +39,8 @@ at `:129` and `:134` and below. The checkout handler checks no role (F8).
 
 Checkout body (VERIFIED `checkout.rs:39`): a bare JSON array `[{"sku":"<id>","qty":2,"unit_price":{"amount":"10.00","currency":"USD"}}]`.
 Response (VERIFIED `checkout.rs:47`): `{status, transaction_id, subtotal, discount, total, promo_applied, backorders:[{sku,qty}]}`
+
+Backorder fulfilment body: `{"lines": [{"sku", "qty"}]}`, the same `{sku, qty}` pairs. The server prices each line from the catalog, so the client sends no price (spec 16.1: the server is authoritative for money).
 with money as `Money` objects. Every error is HTTP 500 with a plain-text message (F7), so the
 client cannot tell a short-stock failure from a server fault until A10 is done.
 

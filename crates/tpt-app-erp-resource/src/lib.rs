@@ -368,12 +368,20 @@ impl Module for ResourceModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
+        // A resource with a list links to it. One with no list but a create route (an action the
+        // server offers only as a POST, such as a fulfilment) links to its form instead, for the
+        // roles that may create.
         self.resources
             .iter()
-            .filter(|r| r.has_list())
             .filter_map(|r| {
-                r.nav
-                    .map(|label| NavLink::new(label, r.routes.list, read_access(r.read)))
+                let label = r.nav?;
+                if r.has_list() {
+                    Some(NavLink::new(label, r.routes.list, read_access(r.read)))
+                } else if r.can_create() {
+                    Some(NavLink::new(label, r.routes.new, Access::Roles(r.write)))
+                } else {
+                    None
+                }
             })
             .collect()
     }
@@ -580,6 +588,16 @@ mod served_tests {
         create: true,
         actions: &[],
     };
+
+    #[test]
+    fn a_create_only_resource_links_to_its_form_for_its_writers() {
+        let module = ResourceModule::new("x", std::slice::from_ref(&THINGS));
+        let nav = module.nav();
+        assert_eq!(nav.len(), 1, "one link, to the form");
+        assert_eq!(nav[0].label, "Things");
+        assert_eq!(nav[0].path, "/x/things/new");
+        assert!(matches!(nav[0].access, Access::Roles(roles) if roles == ["admin"]));
+    }
 
     #[test]
     fn a_route_the_server_lacks_is_not_offered() {
