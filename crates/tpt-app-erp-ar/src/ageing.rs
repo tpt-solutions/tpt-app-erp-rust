@@ -220,7 +220,7 @@ fn decode(text: &str) -> Result<Ageing, ApiError> {
     serde_json::from_str(text).map_err(|e| ApiError::Decode(e.to_string()))
 }
 
-fn request(
+pub(crate) fn request(
     state: &AppState,
     method: Method,
     path: String,

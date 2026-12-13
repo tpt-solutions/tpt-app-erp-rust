@@ -1,9 +1,11 @@
 //! The receivables module (ar, wave 2): customers, invoices, payments and credit notes.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server computes tax, totals and the ledger posting; this
-//! crate describes the screens. The ageing report is a read-only summary, built in [`ageing`].
+//! crate describes the screens. The ageing report is a read-only summary, built in [`ageing`], and
+//! a customer's statement is built in [`statement`].
 
 pub mod ageing;
+pub mod statement;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
@@ -128,6 +130,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("ar", RESOURCES)) as Box<dyn Module>,
             Box::new(ageing::AgeingModule),
+            Box::new(statement::StatementModule),
         ],
     )
 }

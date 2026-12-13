@@ -895,6 +895,40 @@ fn the_ageing_report_shows_each_customer_by_bucket_and_the_totals() {
     assert!(empty.contains("Nothing is open"), "{empty}");
 }
 
+#[test]
+fn a_customers_statement_lists_its_invoices_and_credit_notes_and_what_it_owes() {
+    use tpt_app_erp_ar::statement::StatementMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ar/customers/c1/statement",
+        200,
+        r#"{"customer":{"id":"c1","name":"Ada Ltd"},
+            "invoices":[{"number":"INV-0007","date":"2026-11-01","due":"2026-12-01","status":"issued",
+                         "total":{"amount":"120","currency":"USD"},"balance":{"amount":"40.5","currency":"USD"}}],
+            "credit_notes":[{"number":"CN-0002","date":"2026-11-20","total":{"amount":"10","currency":"USD"}}],
+            "balance":{"amount":"40.5","currency":"USD"}}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["viewer"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(StatementMsg::Load("c1".into()))));
+    let text = all_text(&render(&state, "/ar/customers/c1/statement"));
+    assert!(text.contains("Ada Ltd"), "{text}");
+    assert!(text.contains("Balance owed: 40.50 USD"), "{text}");
+    assert!(text.contains("Credit notes"), "{text}");
+    assert_accessible(&render(&state, "/ar/customers/c1/statement"));
+    assert_eq!(server.requests("GET /api/ar/customers/c1/statement").len(), 1);
+
+    server.answer(
+        "GET /api/ar/customers/c2/statement",
+        200,
+        r#"{"customer":{"id":"c2","name":"Bo Co"},"invoices":[],"credit_notes":[],"balance":{"amount":"0","currency":"USD"}}"#,
+    );
+    apply(&state, &modules(), Msg::Module(Rc::new(StatementMsg::Load("c2".into()))));
+    let other = all_text(&render(&state, "/ar/customers/c1/statement"));
+    assert!(!other.contains("Bo Co"), "another customer's statement is not shown: {other}");
+    let empty = all_text(&render(&state, "/ar/customers/c2/statement"));
+    assert!(empty.contains("Bo Co") && empty.contains("No invoices"), "{empty}");
+}
+
 /// Whether the tree has a link to this href.
 fn has_link(ui: &UITree<Msg>, href: &str) -> bool {
     walk(ui).into_iter().any(|node| {

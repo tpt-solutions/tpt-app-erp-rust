@@ -617,3 +617,20 @@ decodes; a malformed body is a decode error) and `the_ageing_report_shows_each_c
 loaded screen). The harness does not read table cells, so the row content is covered by the unit test.
 
 Not built: the customer statement (`/ar/customers/:id/statement`).
+
+## 2026-12-14, ar customer statement (read-only screen)
+
+`crates/tpt-app-erp-ar/src/statement.rs`: the screen at `/ar/customers/:id/statement` loads
+`GET /ar/customers/{id}/statement` on "Load statement" and shows the customer's name, the balance owed, the
+invoices (number, dates, status, total, balance) and the credit notes. Drafts and cancelled invoices are
+left out by the server. The screen shows a statement only when its customer id matches the route, so a
+statement loaded for one customer does not appear under another's route. A missing or null field is an
+empty cell. The module has no nav link: it is reached from a customer, and the customer record does not
+link to it yet.
+
+Tests: unit tests in `statement.rs` (an invoice row, empty cells for null fields, decode, malformed body) and
+`a_customers_statement_lists_its_invoices_and_credit_notes_and_what_it_owes` (tests/domain_modules.rs: the
+name, balance, credit-note heading, accessibility, one request, another customer's statement not shown, and
+the empty case).
+
+Not built: a link from the customer record to its statement.
