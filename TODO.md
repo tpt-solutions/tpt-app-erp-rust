@@ -169,7 +169,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A31 on master (2211ff1)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-oms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (products, orders and the checkout are built; the returns queue is built with its three steps and request-a-return from a shipped order, 2026-12-14; still open: rejecting a return (no server route) and the backorder fulfil screen)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **pos**: Retail point of sale (server: ready; asks: A10, A32)
   - [x] design doc ([pos.md](docs/domains/pos.md))

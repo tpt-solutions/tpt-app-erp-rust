@@ -713,6 +713,100 @@ fn a_record_offers_only_the_actions_that_apply_to_its_status() {
     assert!(pending.contains("Approve") && pending.contains("Reject"));
 }
 
+#[test]
+fn a_return_offers_only_the_steps_its_state_allows() {
+    let server = FakeServer::new();
+    for (id, status) in [
+        ("r1", "Requested"),
+        ("r2", "Authorized"),
+        ("r3", "Received"),
+        ("r4", "Refunded"),
+    ] {
+        server.answer(
+            &format!("GET /api/oms/returns/{id}"),
+            200,
+            &format!(
+                r#"{{"id":"{id}","order":"o1","status":"{status}","lines":[],"refund_total":{{"amount":"10.00","currency":"USD"}}}}"#
+            ),
+        );
+    }
+    let state = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["staff"]}"#);
+    let resource = tpt_app_erp_oms::RESOURCES
+        .iter()
+        .find(|r| r.api == "/oms/returns")
+        .expect("oms declares returns");
+    let detail = |id: &str| resource.routes.detail.replace(":id", id);
+    let page_for = |id: &str| {
+        module_message(
+            &state,
+            ResourceMsg::Open {
+                api: resource.api,
+                id: id.into(),
+            },
+        );
+        all_text(&render(&state, &detail(id)))
+    };
+
+    let requested = page_for("r1");
+    assert!(requested.contains("Status: Requested"), "{requested}");
+    assert!(requested.contains("Authorise"), "a requested return can be authorised");
+    assert!(!requested.contains("Record received"), "nothing is received before it is authorised");
+    assert!(!requested.contains("Issue refund"), "nothing is refunded before it is received");
+
+    let authorized = page_for("r2");
+    assert!(authorized.contains("Record received"));
+    assert!(!authorized.contains("Authorise"), "an authorised return is not authorised again");
+
+    let received = page_for("r3");
+    assert!(received.contains("Issue refund"), "a received return can be refunded");
+    assert!(!received.contains("Record received"));
+
+    let refunded = page_for("r4");
+    assert!(refunded.contains("Status: Refunded"));
+    for step in ["Authorise", "Record received", "Issue refund"] {
+        assert!(!refunded.contains(step), "a refunded return offers no {step}");
+    }
+}
+
+#[test]
+fn a_shipped_order_offers_a_return_and_a_cart_does_not() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/oms/orders/o1",
+        200,
+        r#"{"id":"o1","customer":"c1","status":"Shipped","lines":[],"total":{"amount":"30","currency":"USD"}}"#,
+    );
+    server.answer(
+        "GET /api/oms/orders/o2",
+        200,
+        r#"{"id":"o2","customer":"c1","status":"Cart","lines":[],"total":{"amount":"0","currency":"USD"}}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["staff"]}"#);
+    let resource = tpt_app_erp_oms::RESOURCES
+        .iter()
+        .find(|r| r.api == "/oms/orders")
+        .expect("oms declares orders");
+    let detail = |id: &str| resource.routes.detail.replace(":id", id);
+    let page_for = |id: &str| {
+        module_message(
+            &state,
+            ResourceMsg::Open {
+                api: resource.api,
+                id: id.into(),
+            },
+        );
+        all_text(&render(&state, &detail(id)))
+    };
+
+    let shipped = page_for("o1");
+    assert!(shipped.contains("Status: Shipped"), "{shipped}");
+    assert!(shipped.contains("Request return"), "a shipped order can take a return");
+
+    let cart = page_for("o2");
+    assert!(cart.contains("Status: Cart"), "{cart}");
+    assert!(!cart.contains("Request return"), "a cart cannot take a return");
+}
+
 /// Whether the tree has a link to this href.
 fn has_link(ui: &UITree<Msg>, href: &str) -> bool {
     walk(ui).into_iter().any(|node| {

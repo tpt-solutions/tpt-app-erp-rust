@@ -547,3 +547,41 @@ Results, against the local `erp-server` built from tpt-erp-rust master at 08a362
 Recommendation taken: tenants do not raise maintenance requests in v1. The server (`MANAGE_ROLES`) and
 the app already grant only the manager roles. `docs/domains/re.md` now says so, and says that tenant
 self-service needs a customer-facing sign-in, which v1 does not have. No server or app change.
+
+## 2026-12-14, oms returns queue (server and app)
+
+Server (tpt-erp-rust, `examples/oms/src/operations.rs`): `GET /oms/returns` lists the return records
+(`{"items": [...], "total": n}`) and `GET /oms/returns/{id}` reads one (404 when unknown). Both are staff
+only, as the return steps are. Test: `the_return_queue_is_staff_only_and_a_return_is_read_by_id`.
+
+App (`crates/tpt-app-erp-oms/src/lib.rs`): a Returns resource with list and detail, and three steps:
+Authorise (from Requested), Record received (from Authorized), Issue refund (from Received). The refund
+label is "Issue refund" so the word does not clash with the refund column. Test:
+`a_return_offers_only_the_steps_its_state_allows` (tests/domain_modules.rs).
+
+Not built: rejecting a return (the server has no reject route), and requesting a return from an order.
+The server's request body is a bare array of lines that each carry a `unit_price`, but the generic action
+form posts an object, so that step needs a server change (accept `{"lines": [{sku, qty}]}` and price the
+lines from the order) before it can be a generic action. The backorder fulfil screen is also not built.
+
+Checks: `cargo test --workspace --all-features` in tpt-app-erp-rust: 67 test binaries, all ok.
+`scripts/contract-test.py` and `scripts/domain-contract-test.py` against the rebuilt local server: all
+pass, the domain check now covers 95 resources and 170 collection calls, with 0 failures.
+`cargo test --workspace --no-fail-fast` in tpt-erp-rust after the oms change: 181 test binaries, 744 tests, exit 0.
+
+## 2026-12-14, request a return from a shipped order (server change and app action)
+
+Server (tpt-erp-rust, `examples/oms/src/operations.rs`): `POST /oms/orders/{id}/returns` now takes
+`{"lines": [{"sku", "qty"}]}`. The old bare array with a client `unit_price` is gone. Each line is priced
+at the order's own unit price, so the refund matches the order. A SKU that is not on the order is 422, as
+before. Tests: `a_return_is_priced_at_the_orders_unit_price` (2 of 3 units at 10 refund 20) and the
+existing return tests, whose helper now sends the new shape.
+
+App (`crates/tpt-app-erp-oms/src/lib.rs`): "Request return" is an order action from status Shipped, with a
+lines editor for SKU and quantity. It is staff only, as the resource's write roles are; customers placing a
+return from the storefront still needs a customer-facing path, which the v1 app does not have. Test:
+`a_shipped_order_offers_a_return_and_a_cart_does_not`.
+
+Checks: the oms server tests pass (31 unit tests and the integration tests); the app test
+`a_shipped_order_offers_a_return_and_a_cart_does_not` passes. Both contract scripts pass against the
+rebuilt local server (contract: all checks; domain: 95 resources, 170 collection calls, 0 failures).

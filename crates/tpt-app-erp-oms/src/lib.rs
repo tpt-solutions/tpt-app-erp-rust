@@ -90,16 +90,67 @@ const ORDERS: Resource = Resource {
         Field::new("total", "Total", Kind::Money).required(),
     ],
     create: true,
-    actions: &[Action::with_fields(
-        "Move to state",
-        "transition",
-        STAFF,
-        &[Field::new("to", "New state", Kind::Choice(ORDER_STATES)).required()],
-    )],
+    actions: &[
+        Action {
+            from: &["Shipped"],
+            ..Action::with_fields(
+                "Request return",
+                "returns",
+                STAFF,
+                &[Field::new("lines", "Lines", Kind::Lines(RETURN_LINE_COLUMNS)).required()],
+            )
+        },
+        Action::with_fields(
+            "Move to state",
+            "transition",
+            STAFF,
+            &[Field::new("to", "New state", Kind::Choice(ORDER_STATES)).required()],
+        ),
+    ],
+};
+
+/// The return queue (docs/domains/oms.md section 5). Staff read the returns and move each one
+/// along: authorise, then receive the units, then refund. The server's return states are
+/// `Requested`, `Authorized`, `Received`, `Refunded` and `Rejected`. The server has no reject
+/// route yet, so a return cannot be rejected from this screen.
+const RETURNS: Resource = Resource {
+    routes: routes!("/oms/returns"),
+    served: Served {
+        list: true,
+        detail: true,
+        save: false,
+    },
+    api: "/oms/returns",
+    title: "Returns",
+    nav: Some("Returns"),
+    list_key: "items",
+    read: &[],
+    write: STAFF,
+    columns: &[
+        Field::new("order", "Order", Kind::Text),
+        Field::new("status", "Status", Kind::Text),
+        Field::new("refund_total", "Refund", Kind::Money),
+    ],
+    fields: &[],
+    create: false,
+    actions: &[
+        Action {
+            from: &["Requested"],
+            ..Action::new("Authorise", "authorize", STAFF)
+        },
+        Action {
+            from: &["Authorized"],
+            ..Action::new("Record received", "receive", STAFF)
+        },
+        Action {
+            from: &["Received"],
+            ..Action::new("Issue refund", "refund", STAFF)
+        },
+    ],
 };
 
 /// The module's resources, in nav order.
-pub const RESOURCES: &[Resource] = &[PRODUCTS, ORDERS];
+pub const RESOURCES: &[Resource] = &[PRODUCTS, ORDERS, RETURNS];
 
 /// The orders module, ready to add to a build's module list. Its id is `oms`. It is the generic
 /// catalog and order screens plus the checkout.
@@ -112,6 +163,13 @@ pub fn module() -> Composite {
         ],
     )
 }
+
+/// The columns of a return line: which SKU and how many units. The server prices the line at the
+/// order's own unit price, so no price is sent (`POST /oms/orders/{id}/returns`).
+const RETURN_LINE_COLUMNS: &[Field] = &[
+    Field::new("sku", "SKU", Kind::Text).required(),
+    Field::new("qty", "Qty", Kind::Number).required(),
+];
 
 /// The columns of an order line (the server's `OrderLine`).
 const ORDER_LINE_COLUMNS: &[Field] = &[
