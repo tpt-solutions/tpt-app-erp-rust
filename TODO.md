@@ -200,7 +200,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A12 on master (db22dcc)
   - [x] server routes live (tpt-erp-rust db22dcc: crate `ar` tests, erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-ar` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (customers, invoices, credit notes and the ageing report are built, 2026-12-14; still open: the customer statement, `/ar/customers/:id/statement`)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **ap**: Payables (server: new vertical; asks: A13)
   - [x] design doc ([ap.md](docs/domains/ap.md))

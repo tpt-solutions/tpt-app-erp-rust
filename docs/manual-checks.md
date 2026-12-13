@@ -602,3 +602,18 @@ write roles.
 
 Checks: the oms server tests pass; both contract scripts pass against the rebuilt local server (contract: all
 checks; domain: 96 resources, 171 collection calls, 93 creates checked for a viewer refusal, 0 failures).
+
+## 2026-12-14, ar ageing report (read-only screen)
+
+`crates/tpt-app-erp-ar/src/ageing.rs`: the ageing report reads `GET /ar/ageing` and shows the overall
+buckets, the total open, and each customer with a balance by bucket. Read only; the server computes
+every figure. The module is a `Composite` next to the resource screens (`ar::module()`), so the nav
+gains "Ageing" for the roles that read it (`viewer`, `biller`, `collector`, `admin`, as the server's
+`READ_ROLES`). The crate now depends on `serde` and `serde_json` (workspace versions).
+
+Tests: unit tests in `ageing.rs` (a customer's row has its name, five buckets and total; the server shape
+decodes; a malformed body is a decode error) and `the_ageing_report_shows_each_customer_by_bucket_and_the_totals`
+(tests/domain_modules.rs: the as-of date, the total, the empty case, and the accessibility check on the
+loaded screen). The harness does not read table cells, so the row content is covered by the unit test.
+
+Not built: the customer statement (`/ar/customers/:id/statement`).

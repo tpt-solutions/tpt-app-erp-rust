@@ -1,10 +1,12 @@
 //! The receivables module (ar, wave 2): customers, invoices, payments and credit notes.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server computes tax, totals and the ledger posting; this
-//! crate describes the screens. The ageing report is a read-only summary, not a collection, and is
-//! not built here.
+//! crate describes the screens. The ageing report is a read-only summary, built in [`ageing`].
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod ageing;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Billers write invoices and customers; admins do everything (ar.md section 3).
 const BILLER: &[&str] = &["biller", "admin"];
@@ -120,8 +122,14 @@ const CREDIT_NOTES: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[CUSTOMERS, INVOICES, CREDIT_NOTES];
 
 /// The receivables module. Its id is `ar`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("ar", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "ar",
+        vec![
+            Box::new(ResourceModule::new("ar", RESOURCES)) as Box<dyn Module>,
+            Box::new(ageing::AgeingModule),
+        ],
+    )
 }
 
 /// The columns of an invoice or credit note line (the server's `InvoiceLine`). Tax is worked out by

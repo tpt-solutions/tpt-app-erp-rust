@@ -856,6 +856,45 @@ fn a_backorder_fulfilment_is_posted_with_its_lines_and_offered_to_staff_only() {
     assert_eq!(body["lines"][0]["qty"], 2, "a number field is sent as a JSON number");
 }
 
+#[test]
+fn the_ageing_report_shows_each_customer_by_bucket_and_the_totals() {
+    use tpt_app_erp_ar::ageing::AgeingMsg;
+    let server = FakeServer::new();
+    let buckets = |current: &str, overdue: &str| {
+        format!(
+            r#"[{{"label":"current","amount":{{"amount":"{current}","currency":"USD"}}}},{{"label":"1-30","amount":{{"amount":"{overdue}","currency":"USD"}}}},{{"label":"31-60","amount":{{"amount":"0","currency":"USD"}}}},{{"label":"61-90","amount":{{"amount":"0","currency":"USD"}}}},{{"label":"90+","amount":{{"amount":"0","currency":"USD"}}}}]"#
+        )
+    };
+    server.answer(
+        "GET /api/ar/ageing",
+        200,
+        &format!(
+            r#"{{"as_of":"2026-12-14","buckets":{},"total":{{"amount":"75","currency":"USD"}},"customers":[{{"customer":"c1","name":"Ada Ltd","buckets":{},"total":{{"amount":"75","currency":"USD"}}}}]}}"#,
+            buckets("50", "25"),
+            buckets("50", "25"),
+        ),
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(AgeingMsg::Load)));
+    let text = all_text(&render(&state, "/ar/ageing"));
+    assert!(text.contains("As of 2026-12-14"), "{text}");
+    assert!(text.contains("Total open: 75.00 USD"), "the overall total is shown: {text}");
+    assert!(!text.contains("Nothing is open"));
+    assert_accessible(&render(&state, "/ar/ageing"));
+
+    server.answer(
+        "GET /api/ar/ageing",
+        200,
+        &format!(
+            r#"{{"as_of":"2026-12-14","buckets":{},"total":{{"amount":"0","currency":"USD"}},"customers":[]}}"#,
+            buckets("0", "0"),
+        ),
+    );
+    apply(&state, &modules(), Msg::Module(Rc::new(AgeingMsg::Load)));
+    let empty = all_text(&render(&state, "/ar/ageing"));
+    assert!(empty.contains("Nothing is open"), "{empty}");
+}
+
 /// Whether the tree has a link to this href.
 fn has_link(ui: &UITree<Msg>, href: &str) -> bool {
     walk(ui).into_iter().any(|node| {
