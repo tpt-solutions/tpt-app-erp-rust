@@ -33,7 +33,9 @@ requests. It is a landlord and agent tool for ordinary leases.
 | POST | /re/leases/{id}/payments | bookkeeper | 201 | 409, 422 |
 | GET | /re/leases/{id}/ledger | viewer and up | charges, payments, balance (`Money`) | |
 | GET | /re/arrears | viewer and up | list | |
-| CRUD | /re/maintenance-requests | tenant or manager | CRUD | |
+| CRUD | /re/maintenance | property manager or admin (the server's `MANAGE_ROLES`); tenants do not raise requests in v1 | CRUD | |
+
+Tenants raising requests themselves needs a customer-facing sign-in, which the v1 app does not have (the same point as rent.md section 11). It is a later change, not a v1 role.
 | GET | /re/owners/{id}/statement | owner, manager | 200 | 404 |
 
 ## 4. Entities, money and state machines

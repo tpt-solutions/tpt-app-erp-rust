@@ -990,6 +990,8 @@ fn write_the_domain_manifest_when_asked() {
                     "save": r.served.save,
                 },
                 "can_create": r.can_create(),
+                "read_roles": r.read,
+                "write_roles": r.write,
                 "fields": fields(r.fields),
                 "actions": r.actions.iter().map(|a| serde_json::json!({
                     "path": a.path,

@@ -1,6 +1,9 @@
 [package]
 name = "tpt-app-erp-wms"
-description = "Warehouse module for TPT App ERP: stock by bin and lot, and receiving a lot (wms, wave 3)."
+description = "Warehouse module for TPT App ERP: stock by bin and lot, receiving, picking, pallets, cycle counts, and wave planning."
+readme = "README.md"
+keywords = ["erp", "warehouse", "wms", "inventory", "wasm"]
+categories = ["gui", "wasm", "web-programming"]
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

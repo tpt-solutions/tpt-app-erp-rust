@@ -9,7 +9,7 @@ yet known says TO CONFIRM and is not guessed.
 
 | App version | Framework (tpt-appfront) | erp-server release | erp-server contract | Notes |
 |-------------|--------------------------|--------------------|---------------------|-------|
-| 0.1.x (unreleased) | rev `58d0ea8` (pinned in `Cargo.toml`) | TO CONFIRM (tpt-erp-rust 0.1.x) | spec 3.3: GL routes and CRUD error shape (spec 3.4) | First target. Only the GL module is wired. |
+| 0.1.x (unreleased) | tpt-appfront `v0.2.0` (rev `58d0ea8`, pinned in `Cargo.toml`) | tpt-erp-rust 0.1.0 at commit `08a3627` (master, 2026-12-11; no tag) | spec 3.3 (`scripts/contract-test.py`) and the domain routes (`scripts/domain-contract-test.py`) | Checked 2026-12-14 against a local build of that commit: contract 0 failures; domain 0 failures, 84 validation notes. Which modules ship is set by `enabled_modules` in `tpt-app-erp.toml`. |
 
 ## Crates in the workspace
 

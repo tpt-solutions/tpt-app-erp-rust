@@ -406,6 +406,101 @@ def check_wms():
         status, _ = call("GET", f"/wms/waves/{uuid.uuid4()}", picker)
         check("an unknown wave is 404", status == 404, f"got {status}")
 
+def check_inv():
+    """Inventory routes (inv, docs/domains/inv.md section 3), used by the inv module. Viewers read
+    stock and valuation; storekeepers move stock and open counts; buyers change items. Ids are
+    random, so the checks that need a real record only look for the refusal that comes first."""
+    viewer = mint(["viewer"], "contract-viewer")
+    no_role = mint([], "contract-none")
+    storekeeper = mint(["storekeeper"], "contract-storekeeper")
+    buyer = mint(["buyer"], "contract-buyer")
+    unknown_id = str(uuid.uuid4())
+
+    status, _ = call("GET", "/inv/stock")
+    check("GET /inv/stock without a token is 401", status == 401, f"got {status}")
+
+    status, _ = call("GET", "/inv/stock", no_role)
+    check("GET /inv/stock with no inv role is 403", status == 403, f"got {status}")
+
+    status, body = call("GET", "/inv/stock", viewer)
+    check("GET /inv/stock as viewer is 200", status == 200, f"got {status} {body!r}")
+    check(
+        "stock is a list under 'stock'",
+        isinstance(body, dict) and isinstance(body.get("stock"), list),
+        f"body {body!r}",
+    )
+
+    status, body = call("GET", "/inv/items", viewer)
+    check("GET /inv/items as viewer is 200", status == 200, f"got {status} {body!r}")
+    check(
+        "items is a list under 'items' with a total",
+        isinstance(body, dict) and isinstance(body.get("items"), list) and "total" in body,
+        f"body {body!r}",
+    )
+
+    status, body = call("GET", "/inv/locations", viewer)
+    check("GET /inv/locations as viewer is 200", status == 200, f"got {status} {body!r}")
+
+    status, body = call("GET", "/inv/valuation", viewer)
+    check("GET /inv/valuation as viewer is 200", status == 200, f"got {status} {body!r}")
+    check(
+        "valuation carries items and a total",
+        has_fields(body, ["items", "total"]),
+        f"body {body!r}",
+    )
+
+    # A create body without the server-set audit fields is read, so the role check answers.
+    item = {
+        "id": unknown_id,
+        "sku": "CONTRACT-1",
+        "name": "Contract item",
+        "unit": "ea",
+        "tracking": "none",
+        "reorder_point": "0",
+        "standard_cost": {"amount": "1.00", "currency": "USD"},
+        "active": True,
+    }
+    status, _ = call("POST", "/inv/items", viewer, item)
+    check("POST /inv/items as viewer is 403", status == 403, f"got {status}")
+
+    status, body = call("POST", "/inv/items", buyer, {})
+    check("POST /inv/items as buyer with an empty body is 422", status == 422, f"got {status} {body!r}")
+
+    move = {"item": unknown_id, "qty": "1", "reason": "receipt", "to": unknown_id}
+    status, _ = call("POST", "/inv/moves", viewer, move)
+    check("POST /inv/moves as viewer is 403", status == 403, f"got {status}")
+
+    status, body = call("POST", "/inv/moves", storekeeper, move)
+    check(
+        "POST /inv/moves with an unknown item is 422",
+        status == 422 and isinstance(body, dict) and "error" in body,
+        f"got {status} {body!r}",
+    )
+
+    status, _ = call("GET", "/inv/moves?item=not-an-id", viewer)
+    check("GET /inv/moves with an item that is not an id is 422", status == 422, f"got {status}")
+
+    status, body = call("GET", "/inv/moves", viewer)
+    check(
+        "GET /inv/moves as viewer is 200 with a 'moves' list",
+        status == 200 and isinstance(body, dict) and isinstance(body.get("moves"), list),
+        f"got {status} {body!r}",
+    )
+
+    status, _ = call("POST", "/inv/counts", viewer, {"location": unknown_id})
+    check("POST /inv/counts as viewer is 403", status == 403, f"got {status}")
+
+    status, body = call("POST", "/inv/counts", storekeeper, {"location": unknown_id})
+    check(
+        "POST /inv/counts with an unknown location is 422",
+        status == 422 and isinstance(body, dict) and "error" in body,
+        f"got {status} {body!r}",
+    )
+
+    status, _ = call("GET", f"/inv/counts/{unknown_id}", viewer)
+    check("GET /inv/counts for an unknown sheet is 404", status == 404, f"got {status}")
+
+
 def main():
     if len(SECRET.encode()) < 32:
         raise SystemExit("TPT_JWT_SECRET must be set and at least 32 bytes")
@@ -521,6 +616,9 @@ def main():
 
     if os.environ.get("TPT_CONTRACT_WMS", "1") != "0":
         check_wms()
+
+    if os.environ.get("TPT_CONTRACT_INV", "1") != "0":
+        check_inv()
 
     # Routes the app reaches through the client (not all in spec 3.3, kept to catch drift).
     status, body = call("GET", "/auth/config")

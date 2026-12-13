@@ -417,3 +417,133 @@ case is covered by the `link_to` unit tests rather than by a harness build. Work
 
 Not checked live: nothing here depends on the server. The link does not check the viewer's role; a
 viewer who lacks the customers read role gets the screen's own refusal.
+
+## 2026-12-14, closing the remaining local checks (docs check, host tests, wasm size, contract)
+
+Docs check and host tests: `cargo test --test docs` passes (4 tests). `cargo test --workspace` exits 0.
+
+Wasm bundle size before and after the split (spec 13), measured with `trunk build --release` and
+`scripts/wasm-size.sh` (`gzip -9 -n`):
+
+| Commit | What it is | Raw bytes | gzip -9 bytes |
+|--------|------------|-----------|---------------|
+| a0c96b3 | Initial commit: core and gl already split into two crates | 228,465 | 98,713 |
+| e49fbee | HEAD of this repo | 386,408 | 162,217 |
+
+The history has no commit before the split. The core and gl crates were split in the initial commit,
+so the 98,713 figure is the closest "before" the history holds. The growth since then comes from the
+M1 and later code (see the notes in `scripts/wasm-size-baseline.txt`), not from the split itself.
+HEAD passes the gate against the 161,691 baseline (+0.3%, limit +10%). The baseline file records
+98,077 for the scaffold; this toolchain (rust 1.97.0, trunk on this machine) gives 98,713 for the
+same commit.
+
+Server contract, against `erp-server` built from `tpt-erp-rust` master at 08a3627 (run locally, a
+throwaway data directory and a test secret):
+
+- `scripts/contract-test.py`: all checks pass (exit 0).
+- Domain manifest from `write_the_domain_manifest_when_asked`, then `scripts/domain-contract-test.py`:
+  0 failures, 84 validation notes (exit 0).
+
+Not checked: the CI run of the nightly contract workflow, which this check does not replace.
+
+## 2026-12-14, inventory (inv) contract
+
+`scripts/contract-test.py` gained `check_inv` (set `TPT_CONTRACT_INV=0` to skip it). It checks the
+routes the inv module calls: stock, items, locations, valuation, moves, and count sheets, with the
+role gates (viewer, storekeeper, buyer, no role) and the refusals that come before any record is
+needed (unknown item or location, a malformed id, an unknown sheet).
+
+Result: `python scripts/contract-test.py` against a local `erp-server` built from tpt-erp-rust master
+at 08a3627 passes every check (exit 0).
+
+Finding for the server (not changed here): `POST /inv/items` reads the JSON body before it checks
+the role, and its create body must include the server-set audit fields (`created_at`,
+`updated_at`, `created_by`, `updated_by`). Without them every caller gets a 422 with
+"missing field `created_at`", so the check sends a complete body to reach the 403. The same
+ordering probably applies to the other generated create routes. The domain contract's
+"validation notes" for creates may be hiding these 422s, so they do not show that the role check
+ran. Worth a look in `tpt-erp-macros` (`tpt_api.rs`, the create handler) before the next server release.
+
+## 2026-12-14, audit fields are optional on create (fix for the inv finding above)
+
+Change in tpt-erp-rust (uncommitted on master): every `#[audit] created_at` and `updated_at` field
+(42 fields across 13 files, the examples and the CLI scaffold template) now has `#[serde(default)]`,
+so a create body without them is read and the server stamps them. The derive's doc example shows the
+attribute. Regression test: `create_without_audit_fields_is_stamped_by_the_server`
+(`crates/tpt-erp-macros/tests/tpt_entity_api.rs`); the entity API tests pass 16 of 16.
+
+Checks after the change, against a local `erp-server` built from tpt-erp-rust:
+
+- `cargo test --workspace --no-fail-fast`: 181 test binaries, 743 tests, exit 0.
+- `scripts/contract-test.py`: all checks pass (exit 0). The inv viewer check now sends a body without
+  the audit fields and gets 403.
+- `scripts/domain-contract-test.py` on the same manifest: 0 failures, 84 validation notes (unchanged).
+
+Still open, found while re-running: 13 of the domain notes are `missing field id`. The placeholder
+create bodies in `domain-contract-test.py` do not send an `id`, and the server takes the id from the
+body. That is the script's gap, not a server bug, and it hides whether those routes reach their role
+check. Fix: have the script send a UUID `id` in each create body, then re-read the notes.
+
+## 2026-12-14, domain contract sends an id on creates (follow-up to the audit fix)
+
+`scripts/domain-contract-test.py` now sends a fresh UUID `id` in each create body, because the server
+takes a created record's id from the body. Run against the same local `erp-server` (tpt-erp-rust
+master at 08a3627 with the audit-field change): 0 failures, 71 validation notes (down from 84). The 13
+`missing field id` notes are gone. The remaining notes are business refusals from the route
+(for example "an account needs a name", "unknown or inactive customer"), so the body reached the role
+check and the validation. One note is a JSON placeholder rejected by `POST /tms/geofences` (400,
+"fence: expected value"), which is the script's placeholder for a geometry field, not a server fault.
+
+## 2026-12-14, geofence placeholder and a viewer refusal on every domain create
+
+`scripts/domain-contract-test.py` changed in two ways:
+
+- The `fence` placeholder for `POST /tms/geofences` is now a circle (`{"Circle": {"center", "radius_m"}}`).
+  The route accepts it, so the 400 note from the earlier run is gone.
+- Each create is now also sent with a token holding only the `viewer` role, and must get 403. The
+  one exception is `/oms/orders`, listed in `CUSTOMER_CREATES` with its reason: the OMS
+  `CustomerAuth` policy lets any principal without a staff role place an order, by design.
+
+Run against the local `erp-server` built from tpt-erp-rust master at 08a3627 (with the audit-field
+change): `checked 169 collection call(s) across 94 resource(s); 92 create(s) checked for a viewer
+refusal`, 0 failures, 70 validation notes.
+
+The first run of the viewer check found the `/oms/orders` 201 described above (it was the only
+create a viewer could make). That is the design, so it is recorded as an exception, not a server fix.
+
+Not checked: positive role checks (that the write role is accepted) and the create routes that take
+a role other than `viewer` to refuse, such as a read-only `storekeeper`. The manifest does not carry
+the write roles, so the script cannot name them yet.
+
+## 2026-12-14, write roles in the domain manifest, and two app role lists aligned with the server
+
+`tests/domain_modules.rs` (the manifest writer) now records `read_roles` and `write_roles` for every
+resource, from each module's `Resource`. Every creatable resource has write roles, and each includes
+`admin`. `read_roles` is empty for every resource: the server gates reads per module, not per resource.
+
+`scripts/domain-contract-test.py` now uses the write roles, on top of the viewer refusal:
+
+- a holder of a non-admin write role is not refused (401 or 403);
+- a holder of a role that writes only other resources is refused with 403.
+
+The first run found two places where the app's role list did not match the server:
+
+- `con` subcontracts: the app required `contracts_admin`; the server (construction `CONTRACTS_ROLES`)
+  requires `contracts`. The app now uses `["contracts", "admin"]`.
+- `re` maintenance: the app allowed `tenant`; no server handler in the property module grants it, and
+  `create_maintenance` requires `MANAGE_ROLES` (`property_manager`, `admin`). The app now uses the
+  manager list. `docs/domains/re.md` (section 3, `/re/maintenance-requests`: "tenant or manager") still
+  says tenants can raise requests. That is a product decision to confirm; until then the server and
+  the app follow the server.
+
+Results, against the local `erp-server` built from tpt-erp-rust master at 08a3627:
+
+- `scripts/domain-contract-test.py`: `checked 169 collection call(s) across 94 resource(s); 92 create(s)
+  checked for a viewer refusal`, 0 failures, 70 validation notes.
+- `cargo test --workspace --all-features` in tpt-app-erp-rust: 67 test binaries, all ok.
+
+## 2026-12-14, tenant maintenance question (recommendation followed)
+
+Recommendation taken: tenants do not raise maintenance requests in v1. The server (`MANAGE_ROLES`) and
+the app already grant only the manager roles. `docs/domains/re.md` now says so, and says that tenant
+self-service needs a customer-facing sign-in, which v1 does not have. No server or app change.

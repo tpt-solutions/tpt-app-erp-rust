@@ -33,8 +33,11 @@ This repository is a Cargo workspace. Each crate has its own README and changelo
 | `tpt-app-erp-rust` | `.` | This app: the composition root that chooses the modules to ship | this README, [CHANGELOG.md](CHANGELOG.md) |
 | `tpt-app-erp-core` | [crates/tpt-app-erp-core](crates/tpt-app-erp-core/) | Shell, sessions, API client, exact money, the `Module` contract | [README](crates/tpt-app-erp-core/README.md), [CHANGELOG](crates/tpt-app-erp-core/CHANGELOG.md) |
 | `tpt-app-erp-gl` | [crates/tpt-app-erp-gl](crates/tpt-app-erp-gl/) | General-ledger module: chart of accounts, balances, journal posting | [README](crates/tpt-app-erp-gl/README.md), [CHANGELOG](crates/tpt-app-erp-gl/CHANGELOG.md) |
+| `tpt-app-erp-widgets` | [crates/tpt-app-erp-widgets](crates/tpt-app-erp-widgets/) | Optional widgets: scale entry, lot trace, booking grid, time series, rate card editor (module `rates`) | [README](crates/tpt-app-erp-widgets/README.md), [CHANGELOG](crates/tpt-app-erp-widgets/CHANGELOG.md) |
+| `tpt-app-erp-wms` | [crates/tpt-app-erp-wms](crates/tpt-app-erp-wms/) | Warehouse module (wms): stock, receiving, picking, pallets, cycle counts, wave planning | [README](crates/tpt-app-erp-wms/README.md), [CHANGELOG](crates/tpt-app-erp-wms/CHANGELOG.md) |
 
-None of the crates is published to crates.io yet (`publish = false`).
+None of the crates is published to crates.io yet (`publish = false`). Each crate's `Cargo.toml`
+sets `readme`, `keywords` and `categories` for when that changes.
 
 ## Prerequisites
 

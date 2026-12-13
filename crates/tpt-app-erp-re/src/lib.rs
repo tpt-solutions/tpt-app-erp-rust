@@ -159,7 +159,7 @@ const MAINTENANCE: Resource = Resource {
     nav: Some("Maintenance"),
     list_key: "maintenance",
     read: &[],
-    write: &["tenant", "property_manager", "admin"],
+    write: MANAGER,
     columns: &[
         Field::new("subject", "Subject", Kind::Text),
         Field::new("status", "Status", Kind::Text),

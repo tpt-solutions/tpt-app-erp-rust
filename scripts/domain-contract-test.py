@@ -28,6 +28,7 @@ import json
 import os
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.request
 
@@ -52,12 +53,12 @@ def b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
-def mint():
+def mint(roles=None):
     header = b64url(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
     claims = {
         "sub": "domain-contract-test",
         "tenant": TENANT,
-        "roles": ROLES,
+        "roles": ROLES if roles is None else roles,
         "exp": int(time.time()) + 3600,
     }
     payload = b64url(json.dumps(claims).encode())
@@ -98,6 +99,8 @@ NIL_ID = "00000000-0000-0000-0000-000000000000"
 # list. The other JSON placeholder is an empty list.
 BOM_NODE = {"part": NIL_ID, "qty_per": 1, "lead_time_days": 0, "on_hand": 0, "children": []}
 BOM_KEYS = {"bom", "root"}
+# A tms geofence is `{"Circle": {"center": {"lat", "lng"}, "radius_m"}}` or a polygon ring.
+FENCE_CIRCLE = {"Circle": {"center": {"lat": 0.0, "lng": 0.0}, "radius_m": 100.0}}
 
 
 def placeholder(field):
@@ -114,6 +117,8 @@ def placeholder(field):
         return "2026-01-01T09:00:00"
     if kind == "text" and "YYYY-MM-DD" in label:
         return "2026-01-01"
+    if kind == "json" and field["key"] == "fence":
+        return FENCE_CIRCLE
     return {
         "text": f"contract-test-{RUN}",
         "number": 1,
@@ -144,9 +149,63 @@ def check_list(token, entry):
         failures.append(f"GET {api}: no list under {key or 'the top level'!r}")
 
 
+def create_body(entry):
+    body = {f["key"]: placeholder(f) for f in entry["fields"] if f["required"]}
+    # The server takes a created record's id from the body (the id is client-supplied). Send a fresh
+    # UUID so the body reaches the role check and the validation, not a missing-field 422.
+    body["id"] = str(uuid.uuid4())
+    return body
+
+
+# Creates a viewer is allowed to make, by design. The server's policy for these routes treats any
+# principal without a staff role as a customer: oms `CustomerAuth` (examples/oms/src/catalog.rs)
+# lets customers place orders on the storefront. Each entry names the server rule it follows.
+CUSTOMER_CREATES = {
+    "/oms/orders": "oms CustomerAuth: customers place orders",
+}
+
+
+def check_denied_create(viewer_token, entry):
+    """A viewer reads but does not write (docs/domains: viewers read). The create must be refused
+    with 403 before any record is written. Any other answer means the write is not gated by role."""
+    api = entry["api"]
+    if api in CUSTOMER_CREATES:
+        return
+    status, _, raw = call("POST", api, viewer_token, create_body(entry))
+    if status == 403:
+        return
+    failures.append(f"POST {api} as viewer: expected 403, got {status} {raw[:200]}")
+
+
+def check_write_roles(manifest, entry):
+    """The write roles the resource declares (manifest `write_roles`, from its module's RESOURCES):
+    a holder of one of them is not refused (401 or 403), and a holder of a role that writes only
+    other resources is refused with 403. Admin is left out of the second case, since it writes
+    everywhere."""
+    api = entry["api"]
+    write = entry["write_roles"]
+    if api in CUSTOMER_CREATES:
+        return
+    specific = [r for r in write if r != "admin"]
+    grant = specific[0] if specific else "admin"
+    status, _, raw = call("POST", api, mint([grant]), create_body(entry))
+    if status in (401, 403):
+        failures.append(f"POST {api} as {grant} (a write role): expected no refusal, got {status} {raw[:160]}")
+
+    # A role that writes elsewhere but not here, and is not a write role for this resource.
+    elsewhere = sorted({r for e in manifest if e["can_create"] for r in e["write_roles"]}
+                       - set(write) - {"admin", "viewer"})
+    if not elsewhere:
+        return
+    other = elsewhere[0]
+    status, _, raw = call("POST", api, mint([other]), create_body(entry))
+    if status != 403:
+        failures.append(f"POST {api} as {other} (a write role elsewhere): expected 403, got {status} {raw[:160]}")
+
+
 def check_create(token, entry):
     api = entry["api"]
-    body = {f["key"]: placeholder(f) for f in entry["fields"] if f["required"]}
+    body = create_body(entry)
     status, _, raw = call("POST", api, token, body)
     if status in (200, 201, 202):
         return
@@ -172,15 +231,22 @@ def main():
     with open(path, encoding="utf-8") as handle:
         manifest = json.load(handle)
     token = mint()
+    viewer_token = mint(["viewer"])
     checked = 0
+    denied = 0
     for entry in manifest:
         if entry["browsable"]:
             check_list(token, entry)
             checked += 1
         if entry["can_create"]:
             check_create(token, entry)
+            check_denied_create(viewer_token, entry)
+            check_write_roles(manifest, entry)
             checked += 1
-    print(f"checked {checked} collection call(s) across {len(manifest)} resource(s)")
+            if entry["api"] not in CUSTOMER_CREATES:
+                denied += 1
+    print(f"checked {checked} collection call(s) across {len(manifest)} resource(s); "
+          f"{denied} create(s) checked for a viewer refusal")
     for line in warnings:
         print(f"note: {line}")
     for line in failures:

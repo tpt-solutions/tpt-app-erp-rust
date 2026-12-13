@@ -12,7 +12,8 @@ const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
 /// Foremen record daily costs.
 const FOREMAN: &[&str] = &["foreman", "project_manager", "admin"];
 /// Contracts admins write subcontracts.
-const CONTRACTS: &[&str] = &["contracts_admin", "admin"];
+/// The server's contracts role (construction `CONTRACTS_ROLES`).
+const CONTRACTS: &[&str] = &["contracts", "admin"];
 /// Accounts and project managers raise progress claims.
 const CLAIMS: &[&str] = &["project_manager", "accounts", "admin"];
 

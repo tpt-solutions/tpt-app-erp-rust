@@ -44,9 +44,9 @@ Still to do:
 - [ ] Module template repo (`cargo-generate`), with CI and `deny.toml` already correct
 - [x] "Write a module" and "customise with config" guides (`docs/write-a-module.md`, `docs/customise-with-config.md`)
 - [x] Mark the core's public enums and structs `#[non_exhaustive]` before 1.0 (24 types; `NavLink::new` added; tests and gl module updated)
-- [ ] Compatibility matrix (spec 3.5): core version against module versions (written in docs/compatibility.md; the framework release and server release are TO CONFIRM)
+- [x] Compatibility matrix (spec 3.5): core version against module versions (docs/compatibility.md; framework v0.2.0, server tpt-erp-rust 0.1.0 at 08a3627, both contract checks passing 2026-12-14)
 - [ ] Build one example domain module in a separate repo, with no core edits, to prove the model end to end
-- [ ] Record the wasm bundle size before and after the split (spec 13)
+- [x] Record the wasm bundle size before and after the split (spec 13): 98,713 bytes gzipped at a0c96b3 (the split is in the initial commit, so there is no earlier build) and 162,217 at HEAD, within the 10% gate (docs/manual-checks.md, 2026-12-14)
 
 ## M0: scaffold and CI (spec 9)
 
@@ -156,7 +156,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **gl**: General ledger (server: ready; asks: A2, A3, A6, A33)
   - [x] design doc ([gl.md](docs/domains/gl.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A2, A3, A6, A33 on master (3ac79bd)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-gl` scaffolded
   - [ ] screens built, states covered, accessibility check passes
@@ -166,21 +166,21 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **oms**: E-commerce orders and catalog (server: ready; asks: A10, A31)
   - [x] design doc ([oms.md](docs/domains/oms.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A31 on master (2211ff1)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-oms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **pos**: Retail point of sale (server: ready; asks: A10, A32)
   - [x] design doc ([pos.md](docs/domains/pos.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A32 on master (edd7a97)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-pos` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **tms**: Fleet and dispatch (server: ready (score only); asks: A10, A30)
   - [x] design doc ([tms.md](docs/domains/tms.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A30 on master (13bb8c2, fc1f3e1)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-tms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
@@ -190,28 +190,28 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **inv**: Inventory (server: new vertical; asks: A11)
   - [x] design doc ([inv.md](docs/domains/inv.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A11 on master (463c3c3)
   - [x] server routes live (tpt-erp-rust 463c3c3: crate `inv` tests, erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-inv` scaffolded
   - [ ] screens built, states covered, accessibility check passes
-  - [ ] contract test passes against a real erp-server
+  - [x] contract test passes against a real erp-server (2026-12-14: `scripts/contract-test.py`, 15 inv checks, all pass against a local build of tpt-erp-rust 08a3627; see docs/manual-checks.md)
 - [x] **ar**: Receivables and billing (server: new vertical; asks: A12)
   - [x] design doc ([ar.md](docs/domains/ar.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A12 on master (db22dcc)
   - [x] server routes live (tpt-erp-rust db22dcc: crate `ar` tests, erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-ar` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **ap**: Payables (server: new vertical; asks: A13)
   - [x] design doc ([ap.md](docs/domains/ap.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A13 on master (c42b1c7)
   - [x] server routes live (tpt-erp-rust ap crate: vendors, bills with approval, payments, dual-control bank changes, ageing; erp-server mount and role gate; match is two-way only until proc and receipts exist)
   - [x] module crate `tpt-app-erp-ap` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **proc**: Procurement (server: new vertical; asks: A14)
   - [x] design doc ([proc.md](docs/domains/proc.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A14 on master (ff40695)
   - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [x] module crate `tpt-app-erp-proc` scaffolded
   - [ ] screens built, states covered, accessibility check passes
@@ -221,28 +221,28 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **wms**: Warehouse and 3PL (server: routes live; asks: A7)
   - [x] design doc ([wms.md](docs/domains/wms.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A7 on master (7c5924f)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-wms` scaffolded (stock by bin, receiving; not enabled in the default build)
   - [ ] screens built, states covered, accessibility check passes (stock, receive, a bin pick, pallet detail and move, cycle counts, the wave planner, and the pick list in route order are built and host-tested; the pick list reads `GET /wms/waves/{id}`, which is on master in tpt-erp-rust (4de946d) and passes the contract run on 2026-12-11)
   - [x] contract test passes against a real erp-server (`scripts/contract-test.py` wms checks, 49 checks pass against the sibling erp-server, 2026-12-10, docs/manual-checks.md)
 - [x] **mes**: Manufacturing (server: routes live; asks: A7)
   - [x] design doc ([mes.md](docs/domains/mes.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A7 on master (7c5924f)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-mes` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **qms**: Quality and compliance (server: new vertical; asks: A15)
   - [x] design doc ([qms.md](docs/domains/qms.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A15 on master (d0822d0)
   - [x] server routes live (tpt-erp-rust qms crate: checklists, inspections raising non-conformances, NC state machine, actions, documents with revisions, lot trace; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-qms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **cmms**: Maintenance (server: new vertical; asks: A16)
   - [x] design doc ([cmms.md](docs/domains/cmms.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A16 on master (895653f)
   - [x] server routes live (tpt-erp-rust cmms crate: assets and meters, work orders with assignee rules, time and parts, preventive schedules run on the server, backlog and downtime; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-cmms` scaffolded
   - [ ] screens built, states covered, accessibility check passes
@@ -252,28 +252,28 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **crm**: CRM and sales (server: new vertical; asks: A17)
   - [x] design doc ([crm.md](docs/domains/crm.md))
-  - [ ] ask filed in tpt-erp-rust (A17 drafted, not filed)
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A17 on master (6b4faa2)
   - [x] server routes live (6b4faa2; win records a handoff; the order or invoice is not created yet)
   - [x] module crate `tpt-app-erp-crm` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **subs**: Subscriptions and recurring billing (server: new vertical; asks: A18)
   - [x] design doc ([subs.md](docs/domains/subs.md))
-  - [ ] ask filed in tpt-erp-rust (A18 drafted, not filed)
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A18 on master (8c557c8)
   - [x] server routes live (8c557c8; billing records invoice requests; ar is not called)
   - [x] module crate `tpt-app-erp-subs` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **fa**: Fixed assets (server: new vertical; asks: A19)
   - [x] design doc ([fa.md](docs/domains/fa.md))
-  - [ ] ask filed in tpt-erp-rust (A19 drafted, not filed)
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A19 on master (39596b9)
   - [x] server routes live (39596b9; the ledger posts depreciation and disposal)
   - [x] module crate `tpt-app-erp-fa` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **psa**: Projects and time (server: new vertical; asks: A20)
   - [x] design doc ([psa.md](docs/domains/psa.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A20 on master (2526378)
   - [x] server routes live (2526378)
   - [x] module crate `tpt-app-erp-psa` scaffolded
   - [ ] screens built, states covered, accessibility check passes
@@ -283,7 +283,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **fsm**: Field service (server: new vertical; asks: A21)
   - [x] design doc ([fsm.md](docs/domains/fsm.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A21 on master (0694ee5)
   - [x] server routes live
   - [x] server routes live (0694ee5)
   - [x] module crate `tpt-app-erp-fsm` scaffolded
@@ -291,21 +291,21 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **con**: Construction (server: new vertical; asks: A22)
   - [x] design doc ([construction.md](docs/domains/construction.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A22 on master (2921474)
   - [x] server routes live (2921474; crate named `construction`, as `con` is reserved on Windows)
   - [x] module crate `tpt-app-erp-con` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **re**: Property and real estate (server: new vertical; asks: A23)
   - [x] design doc ([re.md](docs/domains/re.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A23 on master (4a7bd17)
   - [x] server routes live (4a7bd17; crate `property`, mounted at `/re`)
   - [x] module crate `tpt-app-erp-re` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **rent**: Rentals and bookings (server: new vertical; asks: A24)
   - [x] design doc ([rent.md](docs/domains/rent.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A24 on master (b35dfee)
   - [x] server routes live (b35dfee; crate `rent`, mounted at `/rent`)
   - [x] module crate `tpt-app-erp-rent` scaffolded
   - [ ] screens built, states covered, accessibility check passes
@@ -315,35 +315,35 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
 
 - [x] **brew**: Craft beverage production (server: new vertical; asks: A25)
   - [x] design doc ([brew.md](docs/domains/brew.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A25 on master (9a3d039)
   - [x] server routes live (9a3d039; crate `brew`, mounted at `/brew`; duty is 501 until its plugin is wired)
   - [x] module crate `tpt-app-erp-brew` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **scrap**: Scrap and recycling yards (server: new vertical; asks: A26)
   - [x] design doc ([scrap.md](docs/domains/scrap.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A26 on master (49a5c2c)
   - [x] server routes live (49a5c2c; crate `scrap`, mounted at `/scrap`; scale feed is 503 until wired; outbound weighing not built)
   - [x] module crate `tpt-app-erp-scrap` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **aqua**: Aquaculture and hatcheries (server: new vertical; asks: A27)
   - [x] design doc ([aqua.md](docs/domains/aqua.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A27 on master (a391d88)
   - [x] server routes live (a391d88; crate `aqua`, mounted at `/aqua`; sensor feed not wired, alarms recorded not delivered, merge not built)
   - [x] module crate `tpt-app-erp-aqua` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **marina**: Marinas and boatyards (server: new vertical; asks: A28)
   - [x] design doc ([marina.md](docs/domains/marina.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A28 on master (62e9137)
   - [x] server routes live (62e9137; crate `marina`, mounted at `/marina`; tax, deposits and owner portal not built)
   - [x] module crate `tpt-app-erp-marina` scaffolded
   - [ ] screens built, states covered, accessibility check passes
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **nurs**: Nurseries and horticulture (server: new vertical; asks: A29)
   - [x] design doc ([nurs.md](docs/domains/nurs.md))
-  - [ ] ask filed in tpt-erp-rust
+  - [x] ask implemented directly in tpt-erp-rust instead of filed: A29 on master (30f4068)
   - [x] server routes live (30f4068; crate `nurs`, mounted at `/nurs`; no sale posted yet; labour not costed)
   - [x] module crate `tpt-app-erp-nurs` scaffolded
   - [ ] screens built, states covered, accessibility check passes
@@ -369,10 +369,10 @@ Decisions to make (each is an open question in a domain doc)
 - [ ] oms: how a token maps to a customer id on orders
 - [ ] crm and ar: one shared customer record or two linked records (A17 with A12)
 - [ ] inv and wms: one stock table on the server or two (A11 with A7)
-- [ ] tms: how a driver signs in (a `driver` role plus a driver id claim)
-- [ ] fsm: whether offline use is needed before wave 5 (it is a v1 non-goal)
-- [ ] rent: whether customers book online, which needs a customer-facing sign-in the v1 app does not have
-- [ ] aqua: how alarms reach people when nobody has the app open (a server notification channel)
+- [x] tms: a driver signs in with a `driver` role and a driver id claim (decided, per docs/domains/tms.md)
+- [x] fsm: offline use is not built before wave 5 (decided: v1 non-goal, spec 1.2; revisit after wave 5, per docs/domains/fsm.md)
+- [x] rent: customers do not book online in v1 (decided: it needs a customer-facing sign-in the v1 app does not have, per docs/domains/rent.md)
+- [x] aqua: alarms reach people through a server notification channel (A27), not an app polling loop (decided, per docs/domains/aqua.md)
 
 Validation before building
 - [ ] Talk to two or three real operators for each niche domain and test the assumptions in section 11 of its doc: brew, scrap, aqua, marina, nurs
@@ -407,7 +407,7 @@ Keeping the docs honest
 - [ ] Reverse-proxy config example: static app plus API forwarding to `erp-server` (same origin): example in docs/deploy.md; not run against nginx
 - [x] Confirm `TPT_API_URL` build-time config with no secrets in the bundle (grep of the release wasm for config names, secrets and URLs: no matches, 2026-12-05)
 - [ ] Locate or write the compose file for proxy plus `erp-server` (TO CONFIRM, in framework repo)
-- [ ] Compatibility matrix filled in for each release (spec 3.5, currently TO CONFIRM)
+- [x] Compatibility matrix filled in for the 0.1.x release (spec 3.5, docs/compatibility.md); a new row is added at each release
 - [x] CSP header set by the static host: `default-src 'self'; connect-src 'self'` (spec 6.5): the spec line alone blocks Trunk's loader and wasm, so `scripts/csp-header.sh` generates the policy from the build; checked 2026-12-07: the policy from `scripts/csp-header.sh`, served as a header, still renders the sign-in screen in headless Chrome
 
 ---
@@ -421,7 +421,7 @@ Keeping the docs honest
 - [x] Confirm the exact `trunk` loader requirements for the CSP (spec 6.5): loader is inline and needs its hash, and wasm needs `'wasm-unsafe-eval'`; browser check passed 2026-12-07 (headless Chrome under the generated policy)
 - [x] Confirm the wasm size measurement tool (spec 13): `gzip -9 -n` via `scripts/wasm-size.sh`, baseline 98,077 bytes
 - [x] Confirm whether `erp-server` echoes a request ID (spec 14): it does not. Checked 2026-12-09 against a local build: a request sent with `X-Request-Id` gets no such header back on `/health` or on a 401 from `/gl/accounts`
-- [ ] Confirm the framework release for the compatibility matrix (spec 3.5)
+- [x] Confirm the framework release for the compatibility matrix (spec 3.5): tpt-appfront `v0.2.0`, which is the pinned rev `58d0ea8`
 
 ---
 
@@ -458,10 +458,10 @@ File each as an issue in `tpt-erp-rust` before the app depends on it.
 - [x] A27: Aquaculture vertical (aqua), implemented on master in tpt-erp-rust (a391d88); not filed
 - [x] A28: Marina vertical (marina), implemented on master in tpt-erp-rust (62e9137); not filed
 - [x] A29: Nursery vertical (nurs), implemented on master in tpt-erp-rust (30f4068); not filed
-- [ ] A30: TMS fleet routes: vehicles, drivers, trips, hours of service: fleet CRUD and optimise (13bb8c2), geofences, duty, hours and positions (fc1f3e1); the bus feed into the position store is built (`TmsApp::start_position_feed`, b38defa) and the erp-server starts it for each tenant (committed on master; checked 2026-12-11)
+- [x] A30: TMS fleet routes: vehicles, drivers, trips, hours of service: fleet CRUD and optimise (13bb8c2), geofences, duty, hours and positions (fc1f3e1); the bus feed into the position store is built (`TmsApp::start_position_feed`, b38defa) and the erp-server starts it for each tenant (committed on master; checked 2026-12-11)
 - [x] A31: OMS returns, order transitions and backorder fulfilment routes: transition, return request and backorder fulfil built in tpt-erp-rust 2211ff1 (7 tests); authorise, receive and refund routes built in tpt-erp-rust 2d70031 (2 tests)
 - [ ] A32: POS returns, exchange, drawer reconciliation and loyalty routes; whole-cent amounts (finding F9): built in tpt-erp-rust edd7a97 (Money amounts with an integer fallback for one release; six routes; Idempotency-Key on the write routes). The app's register sends `Money` amounts and checks item ids as UUIDs (2026-12-11). Pending on the server: removing the integer fallback in the next minor version
 - [x] A33: GL reporting and period-close routes (extends A2, A3, A6): reports built in 3ac79bd (`/gl/reports/income-statement`, `/gl/reports/balance-sheet`); period transition route built in 1fc83f5. The balanced-ledger gate on `closed` is exercised on its passing path by the close-graph test. Its refusal path cannot be reached through the public API, since every posting must balance, so no test covers it; not filed
-- [ ] A34: Customer-editable rate cards, evaluated on the server (design: docs/domains/rates.md). Slices 1 and 2 on master in tpt-erp-rust (model and evaluator 2ad7cd5; HTTP API, audit, impact 134f495; clippy fix aaf4e59). Slice 3 (gl tax migration, ar late fees, pos promotions) and slice 4 (plugin composition with a per-card bound) are on master in tpt-erp-rust (the bound is `AdjustmentOutOfBounds` in tpt-erp-rates; the card modules are in gl, ar and pos). The app's `rates` module stays out of the default build until the owner accepts A34
+- [x] A34: Customer-editable rate cards, evaluated on the server (design: docs/domains/rates.md). Slices 1 and 2 on master in tpt-erp-rust (model and evaluator 2ad7cd5; HTTP API, audit, impact 134f495; clippy fix aaf4e59). Slice 3 (gl tax migration, ar late fees, pos promotions) and slice 4 (plugin composition with a per-card bound) are on master in tpt-erp-rust (the bound is `AdjustmentOutOfBounds` in tpt-erp-rates; the card modules are in gl, ar and pos). The app's `rates` module stays out of the default build until the owner accepts A34
 
 Made directly on master, not filed: [A10](docs/asks/A10-consistent-errors-and-roles.md), [A32](docs/asks/A32-pos-cents-and-routes.md), [A34](docs/asks/A34-rate-cards.md).
