@@ -103,7 +103,9 @@ impl Module for BoardModule {
             BoardMsg::Open => {
                 let id = board_of(state).typed.get().trim().to_string();
                 if id.is_empty() {
-                    board_of(state).post.set(Post::Failed("Enter a unit id to open.".into()));
+                    board_of(state)
+                        .post
+                        .set(Post::Failed("Enter a unit id to open.".into()));
                 } else {
                     read_unit(state, &id);
                 }
@@ -127,16 +129,20 @@ fn create(state: &AppState) {
     st.post.set(Post::InFlight);
     let board = Rc::clone(&st);
     let post = st.post.clone();
-    call_server(state, Method::Post, "/mes/wip".to_string(), None, move |result| {
-        match result.and_then(|text| decode(&text)) {
+    call_server(
+        state,
+        Method::Post,
+        "/mes/wip".to_string(),
+        None,
+        move |result| match result.and_then(|text| decode(&text)) {
             Ok(unit) => {
                 let id = plain(&unit.id);
                 put(&board, &id, unit);
                 post.set(Post::Done(format!("Made unit {id}.")));
             }
             Err(error) => post.set(Post::Failed(error.user_message())),
-        }
-    });
+        },
+    );
 }
 
 /// Load every unit from the server and replace the board with them, in the order the server gives.
@@ -145,16 +151,20 @@ fn refresh(state: &AppState) {
     st.post.set(Post::InFlight);
     let board = Rc::clone(&st);
     let post = st.post.clone();
-    call_server(state, Method::Get, "/mes/wip".to_string(), None, move |result| {
-        match result.and_then(|text| decode_list(&text)) {
+    call_server(
+        state,
+        Method::Get,
+        "/mes/wip".to_string(),
+        None,
+        move |result| match result.and_then(|text| decode_list(&text)) {
             Ok(units) => {
                 let count = units.len();
                 replace(&board, units);
                 post.set(Post::Done(format!("Loaded {count} units.")));
             }
             Err(error) => post.set(Post::Failed(error.user_message())),
-        }
-    });
+        },
+    );
 }
 
 /// Read one unit and put it on the board.
@@ -164,15 +174,19 @@ fn read_unit(state: &AppState, id: &str) {
     let board = Rc::clone(&st);
     let post = st.post.clone();
     let asked = id.to_string();
-    call_server(state, Method::Get, unit_path(id, ""), None, move |result| {
-        match result.and_then(|text| decode(&text)) {
+    call_server(
+        state,
+        Method::Get,
+        unit_path(id, ""),
+        None,
+        move |result| match result.and_then(|text| decode(&text)) {
             Ok(unit) => {
                 put(&board, &asked, unit);
                 post.set(Post::Done(format!("Opened unit {asked}.")));
             }
             Err(error) => post.set(Post::Failed(error.user_message())),
-        }
-    });
+        },
+    );
 }
 
 fn decode_list(text: &str) -> Result<Vec<Unit>, ApiError> {
@@ -238,7 +252,10 @@ pub fn screen(st: &BoardState, can_operate: bool) -> UITree<Msg> {
     let in_flight = matches!(post, Post::InFlight);
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "WIP board".to_string());
-        c.text("Units by state, as the server lists them. Load units to read every unit again.".to_string());
+        c.text(
+            "Units by state, as the server lists them. Load units to read every unit again."
+                .to_string(),
+        );
         let load = c.button("Load units").on_click(msg(BoardMsg::Refresh));
         if in_flight {
             load.attr("disabled", "disabled");
@@ -255,7 +272,10 @@ pub fn screen(st: &BoardState, can_operate: bool) -> UITree<Msg> {
             .on_input(|text| msg(BoardMsg::Typed(text)));
         c.button("Open unit by id").on_click(msg(BoardMsg::Open));
         if ids.is_empty() {
-            c.text("No units on the board yet. Load units, make one, or open one by its id.".to_string());
+            c.text(
+                "No units on the board yet. Load units, make one, or open one by its id."
+                    .to_string(),
+            );
         }
         for state in BOARD_STATES {
             let in_state: Vec<(&String, &Unit)> = ids
@@ -276,10 +296,9 @@ pub fn screen(st: &BoardState, can_operate: bool) -> UITree<Msg> {
                     continue;
                 }
                 for to in advance_options(unit) {
-                    let advance = c.button(format!("Advance unit {id} to {to}")).on_click(msg(BoardMsg::Advance {
-                        id: id.clone(),
-                        to,
-                    }));
+                    let advance = c
+                        .button(format!("Advance unit {id} to {to}"))
+                        .on_click(msg(BoardMsg::Advance { id: id.clone(), to }));
                     if in_flight {
                         advance.attr("disabled", "disabled");
                     }

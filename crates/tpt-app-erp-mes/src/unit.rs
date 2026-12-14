@@ -118,7 +118,6 @@ pub struct Roles {
     pub inspect: bool,
 }
 
-
 /// The unit detail module at `/mes/wip/:id`. Reached from the WIP board, so it has no nav link of its own.
 pub struct UnitModule;
 
@@ -151,7 +150,13 @@ impl Module for UnitModule {
             }
             UnitMsg::Advance { id, to } => {
                 let body = json!({ "to": to }).to_string();
-                act(state, id, "advance", Some(body), format!("Advanced the unit to {to}."));
+                act(
+                    state,
+                    id,
+                    "advance",
+                    Some(body),
+                    format!("Advanced the unit to {to}."),
+                );
             }
             UnitMsg::Defect { id } => {
                 let st = unit_of(state);
@@ -167,7 +172,13 @@ impl Module for UnitModule {
                 if !draft.note.trim().is_empty() {
                     body["note"] = json!(draft.note.trim());
                 }
-                act(state, id, "defects", Some(body.to_string()), "Recorded the defect.".into());
+                act(
+                    state,
+                    id,
+                    "defects",
+                    Some(body.to_string()),
+                    "Recorded the defect.".into(),
+                );
                 st.defect.set(DefectDraft::default());
             }
             UnitMsg::Typed { field, text } => {
@@ -183,7 +194,11 @@ impl Module for UnitModule {
             UnitMsg::Rework { id, enter } => {
                 let action = if *enter { "enter" } else { "complete" };
                 let body = json!({ "action": action }).to_string();
-                let done = if *enter { "Entered rework." } else { "Completed rework." };
+                let done = if *enter {
+                    "Entered rework."
+                } else {
+                    "Completed rework."
+                };
                 act(state, id, "rework", Some(body), done.into());
             }
             UnitMsg::Disposition { id, verb } => {
@@ -267,7 +282,8 @@ pub fn screen(state: &UnitState, id: &str, roles: Roles) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Unit detail".to_string());
-        c.button("Load unit").on_click(msg(UnitMsg::Load(id.clone())));
+        c.button("Load unit")
+            .on_click(msg(UnitMsg::Load(id.clone())));
         match &slot {
             // A unit other than the one in the route is not shown here.
             Slot::Ready(unit) if plain(&unit.id) == id => {
@@ -327,32 +343,52 @@ fn actions(
     };
     if roles.operate {
         for to in advance_options(unit) {
-            let button = c.button(format!("Advance to {to}")).on_click(msg(UnitMsg::Advance {
-                id: id.to_string(),
-                to,
-            }));
+            let button = c
+                .button(format!("Advance to {to}"))
+                .on_click(msg(UnitMsg::Advance {
+                    id: id.to_string(),
+                    to,
+                }));
             disable(button);
         }
         c.heading(3, "Record a defect".to_string());
-        let code = c.input(draft.code.clone()).aria("label", "Defect code").on_input(|text| {
-            msg(UnitMsg::Typed { field: "code", text })
-        });
+        let code = c
+            .input(draft.code.clone())
+            .aria("label", "Defect code")
+            .on_input(|text| {
+                msg(UnitMsg::Typed {
+                    field: "code",
+                    text,
+                })
+            });
         disable(code);
         let severity = c
             .select(
-                std::iter::once(("".to_string(), "No severity".to_string())).chain(
-                    SEVERITIES.iter().map(|s| (s.to_string(), s.to_string())),
-                ),
+                std::iter::once(("".to_string(), "No severity".to_string()))
+                    .chain(SEVERITIES.iter().map(|s| (s.to_string(), s.to_string()))),
                 draft.severity.clone(),
             )
             .aria("label", "Severity")
-            .on_input(|text| msg(UnitMsg::Typed { field: "severity", text }));
+            .on_input(|text| {
+                msg(UnitMsg::Typed {
+                    field: "severity",
+                    text,
+                })
+            });
         disable(severity);
-        let note = c.input(draft.note.clone()).aria("label", "Note").on_input(|text| {
-            msg(UnitMsg::Typed { field: "note", text })
-        });
+        let note = c
+            .input(draft.note.clone())
+            .aria("label", "Note")
+            .on_input(|text| {
+                msg(UnitMsg::Typed {
+                    field: "note",
+                    text,
+                })
+            });
         disable(note);
-        let record = c.button("Record defect").on_click(msg(UnitMsg::Defect { id: id.to_string() }));
+        let record = c
+            .button("Record defect")
+            .on_click(msg(UnitMsg::Defect { id: id.to_string() }));
         disable(record);
     }
     if roles.inspect {
@@ -367,11 +403,17 @@ fn actions(
             enter: false,
         }));
         disable(complete);
-        for (verb, label) in [("finish", "Finish"), ("scrap", "Scrap"), ("quarantine", "Quarantine")] {
-            let button = c.button(format!("{label} unit")).on_click(msg(UnitMsg::Disposition {
-                id: id.to_string(),
-                verb,
-            }));
+        for (verb, label) in [
+            ("finish", "Finish"),
+            ("scrap", "Scrap"),
+            ("quarantine", "Quarantine"),
+        ] {
+            let button = c
+                .button(format!("{label} unit"))
+                .on_click(msg(UnitMsg::Disposition {
+                    id: id.to_string(),
+                    verb,
+                }));
             disable(button);
         }
     }
@@ -423,20 +465,27 @@ mod tests {
 
     #[test]
     fn advance_offers_only_the_states_without_their_own_route() {
-        let inspected: Unit = decode(r#"{"id":"u","state":"Inspected","rework_count":0,"terminal":false}"#).unwrap();
+        let inspected: Unit =
+            decode(r#"{"id":"u","state":"Inspected","rework_count":0,"terminal":false}"#).unwrap();
         // Inspected can go to Finished, Scrapped, Quarantined or Reworking, and each of those has its own route.
         assert!(advance_options(&inspected).is_empty());
 
-        let assembled: Unit = decode(r#"{"id":"u","state":"Assembled","rework_count":0,"terminal":false}"#).unwrap();
+        let assembled: Unit =
+            decode(r#"{"id":"u","state":"Assembled","rework_count":0,"terminal":false}"#).unwrap();
         assert_eq!(advance_options(&assembled), vec!["Inspected".to_string()]);
 
-        let raw: Unit = decode(r#"{"id":"u","state":"Raw","rework_count":0,"terminal":false}"#).unwrap();
-        assert_eq!(advance_options(&raw), vec!["Machined".to_string(), "Welded".to_string()]);
+        let raw: Unit =
+            decode(r#"{"id":"u","state":"Raw","rework_count":0,"terminal":false}"#).unwrap();
+        assert_eq!(
+            advance_options(&raw),
+            vec!["Machined".to_string(), "Welded".to_string()]
+        );
     }
 
     #[test]
     fn a_terminal_unit_offers_no_advance() {
-        let done: Unit = decode(r#"{"id":"u","state":"Scrapped","rework_count":0,"terminal":true}"#).unwrap();
+        let done: Unit =
+            decode(r#"{"id":"u","state":"Scrapped","rework_count":0,"terminal":true}"#).unwrap();
         assert!(advance_options(&done).is_empty());
     }
 
