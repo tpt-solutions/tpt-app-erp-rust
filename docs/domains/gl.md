@@ -27,7 +27,7 @@ Role names VERIFIED: `examples/gl/src/http.rs:41` (`POSTING_ROLES`), `:44` (`REA
 | GET | /gl/accounts | accountant, viewer, admin | 200 `{"accounts":[{id,code,name,type}]}` | 401, 403 | VERIFIED `http.rs:187` (route), `:266` (role check) |
 | GET | /gl/accounts/{id}/balance | accountant, viewer, admin | 200 `{id,code,debits,credits,balance,version}` | 401, 403, 404 | VERIFIED `http.rs:188` (route), `:288` (role check) |
 | POST | /gl/journal | accountant, admin | 201 `{"transaction_id"}` | 400, 401, 403, 409, 422 | VERIFIED `http.rs:189` (route), `:336` (role check) |
-| GET | /gl/periods | read roles | 200 `{"periods":[{id,name,status}]}` | 401, 403 | PROPOSED A6, A33 |
+| GET | /gl/periods | read roles | 200 `{"periods":[{name,status}]}` (the name is the route id; no `id` is sent) | 401, 403 | VERIFIED `http.rs:190` route, `:489` list (A6, A33) |
 | POST | /gl/periods/{id}/transition | accountant, admin | 200 `{name,status}` | 401, 403, 404, 409, 422 | VERIFIED A33 (tpt-erp-rust 1fc83f5, `http.rs:191` route, `:531` role check) |
 | GET | /gl/trial-balance | read roles | 200 `{balanced, total_debits, total_credits, rows}` | 401, 403 | VERIFIED A3, A33 (3ac79bd), `http.rs:195`; the app calls this path (the table row used to say `/gl/reports/trial-balance`) |
 | GET | /gl/reports/income-statement | read roles | 200 | 401, 403 | VERIFIED A33 (3ac79bd), `http.rs:196` |

@@ -159,7 +159,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A2, A3, A6, A33 on master (3ac79bd)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-gl` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the trial balance, the income statement and the balance sheet are built, 2026-12-14, at `/gl/reports/...`, each with the server's totals and balanced answer; still open: the periods screen)
+  - [ ] screens built, states covered, accessibility check passes (all seven gl screens are built, 2026-12-14: the chart, the balance, the journal, the periods with their close moves, the trial balance, the income statement and the balance sheet; the states are tested per screen; still open: a manual accessibility pass on the built screens)
   - [x] contract test passes against a real erp-server (2026-12-11: all checks in scripts/contract-test.py pass; docs/manual-checks.md)
 
 ### Wave 1: mounted verticals

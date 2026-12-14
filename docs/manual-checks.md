@@ -702,3 +702,25 @@ fixed message on both. `cargo test --all-features --test gl_screens` passes (44 
 `cargo clippy -p tpt-app-erp-gl -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
 
 Not built: the periods screen.
+
+## 2026-12-14, gl periods screen (close status and moves)
+
+The periods screen reads `GET /gl/periods` and shows each period's name and status. The server's list
+has `name` and `status` only; the name is the route id, so the doc row now says so (it used to list an `id`
+the server never sends). Each period offers the close moves its status allows, from an advisory table in
+`tpt-app-erp-core` (`next_period_statuses`), which follows the close graph in `examples/gl/src/close.rs`.
+A move posts `{"to": status}` to `POST /gl/periods/{name}/transition`. On success the list reloads; a
+refused move (for example closing an unbalanced ledger) shows the server's reason beside the list.
+The move buttons show only for the posting roles (`accountant`, `admin`); the screen is readable for
+the report roles. The server checks every move.
+
+Tests: the core tests (`the_advisory_steps_match_the_server_close_graph` checks the eight edges of the
+close graph; the list envelope and move body decode) and five screen tests in `tests/gl_screens.rs`: the
+accountant sees only the moves each status allows; a viewer sees no move; a move posts the body and reloads
+the list; a refused move shows the server's reason; a role outside the report roles is refused without a
+request. `cargo test --all-features --test gl_screens` passes (49 tests).
+`cargo clippy -p tpt-app-erp-gl -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
+
+Not built: a guard against a second move while one is in flight (a double click sends two moves; the
+server answers the second with 409). Period names go into the route as they are; a name with a character
+that needs escaping would need encoding first.
