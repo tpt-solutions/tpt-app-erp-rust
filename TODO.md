@@ -255,7 +255,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A17 on master (6b4faa2)
   - [x] server routes live (6b4faa2; win records a handoff; the order or invoice is not created yet)
   - [x] module crate `tpt-app-erp-crm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the pipeline by stage and the forecast are built, 2026-12-15, at `/crm/pipeline` and `/crm/forecast`; still open: the pipeline board (K6) and the deal detail screen)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **subs**: Subscriptions and recurring billing (server: new vertical; asks: A18)
   - [x] design doc ([subs.md](docs/domains/subs.md))

@@ -742,3 +742,27 @@ the MRR, the count, the churn line, accessibility, one request). `cargo clippy -
 --all-targets -- -D warnings` is clean.
 
 Not built: the billing-run results (`GET /subs/billing-runs/{id}`).
+
+## 2026-12-15, crm pipeline and forecast, and role alignment (crm, rent)
+
+The pipeline screen (`/crm/pipeline`) reads `GET /crm/pipeline` and shows each stage's name, deal count and
+amount, in pipeline order. The forecast screen (`/crm/forecast`) reads `GET /crm/forecast` and shows the
+weighted forecast, the open amount and the open deal count. Both are read only; the server computes every
+figure. The screens are for `sales_manager` and `admin`, the server's `MANAGER_ROLES`, with nav links for
+both. The board (K6) is not built.
+
+Role alignment found while building this. The app's CRM role lists named `manager`, which the server never
+grants, and left out `sales_manager`, so a sales manager who was not an admin was refused writes the server
+allows. They now match the server: reps and sales managers write accounts, leads and deals; only sales
+managers and admins move and win deals. The rent app had the same mismatch: its agent lists named `manager`
+and left out `rental_manager`. They now match the server's `AGENT_ROLES`, and the rent doc rows follow.
+The nurs app's roles already match its server.
+
+Tests: unit tests in `pipeline.rs` (the stage list, the forecast, money that is not money, malformed bodies);
+in `tests/domain_modules.rs`: `a_sales_manager_reads_the_pipeline_by_stage_and_the_forecast` (reads the grid
+rows, the forecast text, accessibility), `a_pipeline_with_no_deals_says_so`,
+`a_rep_is_refused_the_pipeline_and_the_forecast_and_sends_nothing`, `the_crm_write_roles_match_the_server_roles`
+and `the_rent_write_roles_match_the_server_roles`. `cargo clippy -p tpt-app-erp-crm --all-targets -- -D warnings`
+is clean.
+
+Not built: the pipeline board (K6). The deal detail screen is also still open.
