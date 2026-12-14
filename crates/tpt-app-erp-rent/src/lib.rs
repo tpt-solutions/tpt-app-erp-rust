@@ -7,6 +7,7 @@
 //! views and are not built here.
 
 pub mod availability;
+pub mod returns;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
@@ -117,6 +118,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("rent", RESOURCES)) as Box<dyn Module>,
             Box::new(availability::AvailabilityModule),
+            Box::new(returns::ReturnsModule),
         ],
     )
 }
