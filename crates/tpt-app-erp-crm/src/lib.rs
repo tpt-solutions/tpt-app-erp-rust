@@ -2,13 +2,16 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the deal stages and the conversion of a lead
 //! into an account, contact and deal. The pipeline by stage and the forecast are read-only screens,
-//! built in [`pipeline`]; the deal list and its stage action cover the deals themselves.
+//! built in [`pipeline`]; the deal list and its stage action cover the deals themselves. The account
+//! detail is in [`account`], and the lead screen with its moves and conversion is in [`lead`].
 
+pub mod account;
 pub mod board;
+pub mod lead;
 pub mod pipeline;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served};
 
 /// Reps work accounts, leads and deals; sales managers also move deals and win them. Mirrors the
 /// server's `REP_ROLES` and `MANAGER_ROLES` in tpt-erp-rust (`examples/crm/src/lib.rs`).
@@ -25,8 +28,13 @@ const STAGES: &[&str] = &[
     "Lost",
 ];
 
+/// The account detail is the bespoke screen in [`account`], so the account's edit form moves to `/crm/accounts/:id/edit`.
 const ACCOUNTS: Resource = Resource {
-    routes: routes!("/crm/accounts"),
+    routes: Routes {
+        list: "/crm/accounts",
+        new: "/crm/accounts/new",
+        detail: "/crm/accounts/:id/edit",
+    },
     served: Served::ALL,
     api: "/crm/accounts",
     title: "Accounts",
@@ -70,12 +78,18 @@ const CONTACTS: Resource = Resource {
     actions: &[],
 };
 
+/// The lead list and its moves and conversion are the bespoke screen in [`lead`]. The generic screens keep the create
+/// form and the lead's detail, which has no move of its own.
 const LEADS: Resource = Resource {
     routes: routes!("/crm/leads"),
-    served: Served::ALL,
+    served: Served {
+        list: false,
+        detail: true,
+        save: true,
+    },
     api: "/crm/leads",
     title: "Leads",
-    nav: Some("Leads"),
+    nav: None,
     list_key: "leads",
     read: &[],
     write: REP,
@@ -90,7 +104,7 @@ const LEADS: Resource = Resource {
         Field::new("source", "Source", Kind::Text),
     ],
     create: true,
-    actions: &[Action::new("Convert", "convert", REP)],
+    actions: &[],
 };
 
 const DEALS: Resource = Resource {
@@ -162,6 +176,8 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("crm", RESOURCES)) as Box<dyn Module>,
             Box::new(pipeline::PipelineModule),
             Box::new(board::BoardModule),
+            Box::new(account::AccountModule),
+            Box::new(lead::LeadModule),
         ],
     )
 }
