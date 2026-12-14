@@ -683,3 +683,22 @@ no request; a server failure shows the fixed message. `cargo test --all-features
 (38 tests). `cargo clippy -p tpt-app-erp-gl -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
 
 Not built: the income statement, the balance sheet and the periods screen.
+
+## 2026-12-14, gl income statement and balance sheet (read-only screens)
+
+The income statement reads `GET /gl/reports/income-statement` and shows the server's rows (account, type,
+amount) and totals (revenue, expense, net income). The balance sheet reads `GET /gl/reports/balance-sheet`
+and shows the server's `balanced` answer, its totals, and three sections (assets, liabilities, equity) with
+each account's code, name, type and balance. Neither screen sums anything. Both are at
+`/gl/reports/income-statement` and `/gl/reports/balance-sheet`, each with a nav link and a Refresh button,
+for the roles the server's `READ_ROLES` names (`accountant`, `viewer`, `admin`). The three report loaders
+now share one helper, `load_report`, in `state.rs`.
+
+Tests: the core decoders (3 unit tests) and six screen tests in `tests/gl_screens.rs`: the income statement
+shows its totals and rows; an empty one says there are no postings; a balanced sheet shows the balanced
+line and each section, with "No liabilities accounts." for an empty section; an unbalanced sheet says so;
+a role outside the report roles is refused both reports and sends no request; a server failure shows the
+fixed message on both. `cargo test --all-features --test gl_screens` passes (44 tests).
+`cargo clippy -p tpt-app-erp-gl -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
+
+Not built: the periods screen.
