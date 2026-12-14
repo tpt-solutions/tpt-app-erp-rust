@@ -557,10 +557,12 @@ dependencies = [
 name = "tpt-app-erp-aqua"
 version = "0.1.0"
 dependencies = [
+ "rust_decimal",
  "serde",
  "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
+ "tpt-app-erp-widgets",
  "tpt-appfront",
 ]
 

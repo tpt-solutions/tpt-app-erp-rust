@@ -2,23 +2,33 @@
 //! harvest and alarms.
 //!
 //! Built on [`tpt_app_erp_resource`]. Sensor readings reach the server over MQTT; the app reads
-//! series and alarms, it never talks to a sensor. The live unit board and the growth and feed charts
-//! are not built here. Alarms that must reach people when nobody has the app open are an open
-//! design question (TODO.md, data-protection and notification items).
+//! series and alarms, it never talks to a sensor. The unit board with its alarms and readings chart
+//! is in [`board`], and the batch detail with its performance ratios is in [`batch`]. The growth and
+//! feed charts per batch wait for a server series. Alarms that must reach people when nobody has the
+//! app open are an open design question (TODO.md, data-protection and notification items).
 
+pub mod batch;
+pub mod board;
 pub mod daily;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served,
+};
 
 /// The farm manager owns units, moves, harvests and alarm rules.
 const FARM_MANAGER: &[&str] = &["farm_manager", "admin"];
 /// Technicians record the daily round: feed, mortality and samples.
 const TECHNICIAN: &[&str] = &["technician", "farm_manager", "admin"];
 
+/// The unit list is the bespoke board in [`board`], so the generic list is off. The unit detail stays generic.
 const UNITS: Resource = Resource {
     routes: routes!("/aqua/units"),
-    served: Served::ALL,
+    served: Served {
+        list: false,
+        detail: true,
+        save: true,
+    },
     api: "/aqua/units",
     title: "Units",
     nav: Some("Units"),
@@ -37,8 +47,13 @@ const UNITS: Resource = Resource {
     actions: &[],
 };
 
+/// The batch detail is the bespoke screen in [`batch`], so the batch's edit form moves to `/aqua/batches/:id/edit`.
 const BATCHES: Resource = Resource {
-    routes: routes!("/aqua/batches"),
+    routes: Routes {
+        list: "/aqua/batches",
+        new: "/aqua/batches/new",
+        detail: "/aqua/batches/:id/edit",
+    },
     served: Served::ALL,
     api: "/aqua/batches",
     title: "Stocking batches",
@@ -146,6 +161,8 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("aqua", RESOURCES)) as Box<dyn Module>,
             Box::new(daily::DailyModule),
+            Box::new(board::BoardModule),
+            Box::new(batch::BatchModule),
         ],
     )
 }
