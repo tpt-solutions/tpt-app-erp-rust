@@ -728,3 +728,98 @@ fn a_trial_balance_failure_shows_the_fixed_message() {
     assert!(text.contains(&ApiError::Internal.user_message()), "{text}");
     assert!(!text.contains("ledger.rs"), "backend detail leaked: {text}");
 }
+
+const INCOME: &str = r#"{"rows":[{"id":"r1","name":"Sales","type":"revenue","amount":"120"},
+    {"id":"e1","name":"Rent","type":"expense","amount":"20"}],
+    "total_revenue":"120","total_expense":"20","net_income":"100"}"#;
+const SHEET_BALANCED: &str = r#"{"balanced":true,
+    "assets":[{"code":"1000","name":"Cash","type":"asset","balance":"100"}],
+    "liabilities":[],
+    "equity":[{"code":"3000","name":"Capital","type":"equity","balance":"100"}],
+    "total_assets":"100","total_liabilities":"0","total_equity":"100","net_income":"0"}"#;
+const SHEET_UNBALANCED: &str = r#"{"balanced":false,
+    "assets":[{"code":"1000","name":"Cash","type":"asset","balance":"100"}],
+    "liabilities":[],"equity":[],
+    "total_assets":"100","total_liabilities":"0","total_equity":"0","net_income":"0"}"#;
+const GET_INCOME: &str = "GET /api/gl/reports/income-statement";
+const GET_SHEET: &str = "GET /api/gl/reports/balance-sheet";
+const INCOME_PATH: &str = "/gl/reports/income-statement";
+const SHEET_PATH: &str = "/gl/reports/balance-sheet";
+
+#[test]
+fn accountant_reads_the_income_statement_with_the_servers_totals() {
+    let server = FakeServer::new();
+    server.answer(GET_INCOME, 200, INCOME);
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, INCOME_PATH);
+    let text = all_text(&screen);
+    assert!(
+        text.contains("Total revenue 120.00, total expense 20.00, net income 100.00."),
+        "{text}"
+    );
+    assert!(text.contains("Sales revenue 120.00"), "{text}");
+    assert!(text.contains("Rent expense 20.00"), "{text}");
+    assert_accessible(&screen);
+    assert_eq!(server.requests(GET_INCOME).len(), 1);
+}
+
+#[test]
+fn an_empty_income_statement_says_there_are_no_postings() {
+    let server = FakeServer::new();
+    server.answer(
+        GET_INCOME,
+        200,
+        r#"{"rows":[],"total_revenue":"0","total_expense":"0","net_income":"0"}"#,
+    );
+    let state = signed_in(&server, VIEWER);
+    assert!(all_text(&render(&state, INCOME_PATH)).contains("No revenue or expense postings."));
+}
+
+#[test]
+fn a_balanced_sheet_says_so_and_lists_each_section() {
+    let server = FakeServer::new();
+    server.answer(GET_SHEET, 200, SHEET_BALANCED);
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, SHEET_PATH);
+    let text = all_text(&screen);
+    assert!(text.contains("The balance sheet balances"), "{text}");
+    assert!(text.contains("1000 Cash asset 100.00"), "{text}");
+    assert!(text.contains("3000 Capital equity 100.00"), "{text}");
+    assert!(text.contains("No liabilities accounts."), "{text}");
+    assert_accessible(&screen);
+}
+
+#[test]
+fn an_unbalanced_sheet_says_so() {
+    let server = FakeServer::new();
+    server.answer(GET_SHEET, 200, SHEET_UNBALANCED);
+    let state = signed_in(&server, ACCOUNTANT);
+    assert!(all_text(&render(&state, SHEET_PATH)).contains("does not balance"));
+}
+
+#[test]
+fn a_role_outside_the_report_roles_is_refused_both_reports() {
+    let server = FakeServer::new();
+    server.answer(GET_INCOME, 200, INCOME);
+    server.answer(GET_SHEET, 200, SHEET_BALANCED);
+    let state = signed_in(&server, r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#);
+    for path in [INCOME_PATH, SHEET_PATH] {
+        let refused = all_text(&render(&state, path));
+        assert!(refused.contains("Not allowed"), "{path}: {refused}");
+    }
+    assert!(server.requests(GET_INCOME).is_empty());
+    assert!(server.requests(GET_SHEET).is_empty());
+}
+
+#[test]
+fn a_report_failure_shows_the_fixed_message_not_backend_text() {
+    let server = FakeServer::new();
+    server.answer(GET_INCOME, 500, r#"{"error":"panic at reporting.rs:3"}"#);
+    server.answer(GET_SHEET, 500, r#"{"error":"panic at reporting.rs:9"}"#);
+    let state = signed_in(&server, ACCOUNTANT);
+    for path in [INCOME_PATH, SHEET_PATH] {
+        let text = all_text(&render(&state, path));
+        assert!(text.contains(&ApiError::Internal.user_message()), "{path}: {text}");
+        assert!(!text.contains("reporting.rs"), "{path}: backend detail leaked: {text}");
+    }
+}

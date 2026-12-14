@@ -37,6 +37,8 @@ pub enum GlMsg {
     LegAmount(usize, String),
     Submit,
     LoadTrialBalance,
+    LoadIncomeStatement,
+    LoadBalanceSheet,
 }
 
 /// Wrap a GL message for the shell.
@@ -71,6 +73,16 @@ impl Module for GlModule {
                 "/gl/reports/trial-balance",
                 Access::Roles(REPORT_ROLES),
             ),
+            NavLink::new(
+                "Income statement",
+                "/gl/reports/income-statement",
+                Access::Roles(REPORT_ROLES),
+            ),
+            NavLink::new(
+                "Balance sheet",
+                "/gl/reports/balance-sheet",
+                Access::Roles(REPORT_ROLES),
+            ),
         ]
     }
 
@@ -79,6 +91,8 @@ impl Module for GlModule {
         let balance_state = state.clone();
         let journal_state = state.clone();
         let trial_state = state.clone();
+        let income_state = state.clone();
+        let sheet_state = state.clone();
         vec![
             Screen::new("/gl", Access::SignedIn, move |_: &Params| {
                 views::accounts(&accounts_state, &gl_state(&accounts_state))
@@ -100,6 +114,16 @@ impl Module for GlModule {
                 "/gl/reports/trial-balance",
                 Access::Roles(REPORT_ROLES),
                 move |_: &Params| views::trial_balance(&trial_state, &gl_state(&trial_state)),
+            ),
+            Screen::new(
+                "/gl/reports/income-statement",
+                Access::Roles(REPORT_ROLES),
+                move |_: &Params| views::income_statement(&income_state, &gl_state(&income_state)),
+            ),
+            Screen::new(
+                "/gl/reports/balance-sheet",
+                Access::Roles(REPORT_ROLES),
+                move |_: &Params| views::balance_sheet(&sheet_state, &gl_state(&sheet_state)),
             ),
         ]
     }
@@ -141,6 +165,8 @@ impl Module for GlModule {
             }),
             GlMsg::Submit => state::submit(state, &gl),
             GlMsg::LoadTrialBalance => state::load_trial_balance(state, &gl),
+            GlMsg::LoadIncomeStatement => state::load_income_statement(state, &gl),
+            GlMsg::LoadBalanceSheet => state::load_balance_sheet(state, &gl),
         }
         Update::Stay
     }

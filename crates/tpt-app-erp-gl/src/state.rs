@@ -10,7 +10,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use tpt_app_erp_core::api::diagnostics::record_failure;
-use tpt_app_erp_core::api::gl::{self, Account, Balance, Leg, PostRequest, Side, TrialBalance};
+use tpt_app_erp_core::api::gl::{
+    self, Account, Balance, BalanceSheet, IncomeStatement, Leg, PostRequest, Side, TrialBalance,
+};
 use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method};
 use tpt_app_erp_core::app::{now_unix, AppState};
 use tpt_app_erp_core::config;
@@ -96,6 +98,8 @@ pub struct GlState {
     pub accounts: Signal<Slot<Vec<Account>>>,
     pub balances: Signal<HashMap<String, Slot<Balance>>>,
     pub trial: Signal<Slot<TrialBalance>>,
+    pub income: Signal<Slot<IncomeStatement>>,
+    pub balance_sheet: Signal<Slot<BalanceSheet>>,
     pub sort: Signal<SortKey>,
     pub draft: Signal<Draft>,
     pub post: Signal<PostState>,
@@ -109,6 +113,8 @@ impl Default for GlState {
             accounts: Signal::new(Slot::Idle),
             balances: Signal::new(HashMap::new()),
             trial: Signal::new(Slot::Idle),
+            income: Signal::new(Slot::Idle),
+            balance_sheet: Signal::new(Slot::Idle),
             sort: Signal::new(SortKey::Code),
             draft: Signal::new(Draft::blank()),
             post: Signal::new(PostState::Idle),
@@ -125,6 +131,8 @@ impl GlState {
             self.accounts.set(Slot::Idle);
             self.balances.set(HashMap::new());
             self.trial.set(Slot::Idle);
+            self.income.set(Slot::Idle);
+            self.balance_sheet.set(Slot::Idle);
             self.draft.set(Draft::blank());
             self.post.set(PostState::Idle);
         }
@@ -193,27 +201,80 @@ pub fn load_accounts(state: &AppState, gl: &Rc<GlState>) {
     );
 }
 
-/// Load the trial balance (`GET /gl/trial-balance`).
-pub fn load_trial_balance(state: &AppState, gl: &Rc<GlState>) {
+/// Load one report from `path` into `slot`, as the signed-in session.
+fn load_report<T: Clone + 'static>(
+    state: &AppState,
+    gl: &Rc<GlState>,
+    slot: &Signal<Slot<T>>,
+    path: &str,
+    decode: fn(&str) -> Result<T, ApiError>,
+) {
     let generation = gl.next_generation();
-    gl.trial.set(Slot::Loading(generation));
-    let slot = gl.trial.clone();
+    slot.set(Slot::Loading(generation));
+    let slot = slot.clone();
     send(
         state,
         Method::Get,
-        "/gl/trial-balance".into(),
+        path.into(),
         None,
-        gl::decode_trial_balance,
+        decode,
         move |result| finish(&slot, generation, result),
     );
 }
 
+/// The report in `slot`, loaded with `load` the first time it is asked for.
+fn report_slot<T: Clone + 'static>(
+    state: &AppState,
+    gl: &Rc<GlState>,
+    slot: &Signal<Slot<T>>,
+    load: fn(&AppState, &Rc<GlState>),
+) -> Slot<T> {
+    if matches!(slot.get(), Slot::Idle) {
+        load(state, gl);
+    }
+    slot.get()
+}
+
+/// Load the trial balance (`GET /gl/trial-balance`).
+pub fn load_trial_balance(state: &AppState, gl: &Rc<GlState>) {
+    load_report(state, gl, &gl.trial, "/gl/trial-balance", gl::decode_trial_balance);
+}
+
 /// The trial balance when it has not been asked for yet, then what is there now.
 pub fn trial_slot(state: &AppState, gl: &Rc<GlState>) -> Slot<TrialBalance> {
-    if matches!(gl.trial.get(), Slot::Idle) {
-        load_trial_balance(state, gl);
-    }
-    gl.trial.get()
+    report_slot(state, gl, &gl.trial, load_trial_balance)
+}
+
+/// Load the income statement (`GET /gl/reports/income-statement`).
+pub fn load_income_statement(state: &AppState, gl: &Rc<GlState>) {
+    load_report(
+        state,
+        gl,
+        &gl.income,
+        "/gl/reports/income-statement",
+        gl::decode_income_statement,
+    );
+}
+
+/// The income statement when it has not been asked for yet, then what is there now.
+pub fn income_slot(state: &AppState, gl: &Rc<GlState>) -> Slot<IncomeStatement> {
+    report_slot(state, gl, &gl.income, load_income_statement)
+}
+
+/// Load the balance sheet (`GET /gl/reports/balance-sheet`).
+pub fn load_balance_sheet(state: &AppState, gl: &Rc<GlState>) {
+    load_report(
+        state,
+        gl,
+        &gl.balance_sheet,
+        "/gl/reports/balance-sheet",
+        gl::decode_balance_sheet,
+    );
+}
+
+/// The balance sheet when it has not been asked for yet, then what is there now.
+pub fn balance_sheet_slot(state: &AppState, gl: &Rc<GlState>) -> Slot<BalanceSheet> {
+    report_slot(state, gl, &gl.balance_sheet, load_balance_sheet)
 }
 
 /// Load one account's balance.

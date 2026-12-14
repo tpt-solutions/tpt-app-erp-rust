@@ -190,6 +190,64 @@ pub fn decode_trial_balance(body: &str) -> Result<TrialBalance, ApiError> {
     parse(body)
 }
 
+/// One revenue or expense line on the income statement.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct IncomeRow {
+    pub id: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub amount: String,
+}
+
+/// The income statement (`GET /gl/reports/income-statement`): revenue, expense and net income from the
+/// posted legs. Amounts are decimal strings, shown as received.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct IncomeStatement {
+    pub rows: Vec<IncomeRow>,
+    pub total_revenue: String,
+    pub total_expense: String,
+    pub net_income: String,
+}
+
+/// One account on the balance sheet.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct BalanceRow {
+    pub code: String,
+    pub name: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub balance: String,
+}
+
+/// The balance sheet (`GET /gl/reports/balance-sheet`). `balanced` is the server's answer: assets equal
+/// liabilities plus equity.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct BalanceSheet {
+    pub balanced: bool,
+    pub assets: Vec<BalanceRow>,
+    pub liabilities: Vec<BalanceRow>,
+    pub equity: Vec<BalanceRow>,
+    pub total_assets: String,
+    pub total_liabilities: String,
+    pub total_equity: String,
+    pub net_income: String,
+}
+
+/// Read the body of `GET /gl/reports/income-statement`.
+pub fn decode_income_statement(body: &str) -> Result<IncomeStatement, ApiError> {
+    parse(body)
+}
+
+/// Read the body of `GET /gl/reports/balance-sheet`.
+pub fn decode_balance_sheet(body: &str) -> Result<BalanceSheet, ApiError> {
+    parse(body)
+}
+
 /// Read the body of a successful `POST /gl/journal`.
 pub fn decode_posted(body: &str) -> Result<Posted, ApiError> {
     parse(body)
@@ -447,5 +505,36 @@ mod trial_balance_tests {
     #[test]
     fn a_malformed_trial_balance_is_an_error_not_a_panic() {
         assert!(decode_trial_balance("not json").is_err());
+    }
+}
+
+#[cfg(test)]
+mod report_tests {
+    use super::*;
+
+    #[test]
+    fn an_income_statement_decodes_the_server_shape() {
+        let body = r#"{"rows":[{"id":"r1","name":"Sales","type":"revenue","amount":"120"}],
+            "total_revenue":"120","total_expense":"20","net_income":"100"}"#;
+        let statement = decode_income_statement(body).expect("the server shape decodes");
+        assert_eq!(statement.rows[0].kind, "revenue");
+        assert_eq!(statement.net_income, "100");
+    }
+
+    #[test]
+    fn a_balance_sheet_decodes_the_server_shape() {
+        let body = r#"{"balanced":true,"assets":[{"code":"1000","name":"Cash","type":"asset","balance":"100"}],
+            "liabilities":[],"equity":[],"total_assets":"100","total_liabilities":"0",
+            "total_equity":"0","net_income":"100"}"#;
+        let sheet = decode_balance_sheet(body).expect("the server shape decodes");
+        assert!(sheet.balanced);
+        assert_eq!(sheet.assets[0].balance, "100");
+        assert!(sheet.liabilities.is_empty());
+    }
+
+    #[test]
+    fn malformed_reports_are_errors_not_panics() {
+        assert!(decode_income_statement("not json").is_err());
+        assert!(decode_balance_sheet("not json").is_err());
     }
 }

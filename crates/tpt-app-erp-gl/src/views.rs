@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use tpt_app_erp_core::api::gl::{Account, Balance, Side};
+use tpt_app_erp_core::api::gl::{Account, Balance, BalanceRow, Side};
 use tpt_app_erp_core::app::{AppState, Msg};
 use tpt_app_erp_core::lines::SubmitBlock;
 use tpt_app_erp_core::money::{format_amount, format_server_amount};
@@ -12,8 +12,8 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    accounts_slot, balance_slot_loaded, blocking_reason, is_debit, trial_slot, Draft, GlState,
-    PostState, Slot, SortKey,
+    accounts_slot, balance_sheet_slot, balance_slot_loaded, blocking_reason, income_slot, is_debit,
+    trial_slot, Draft, GlState, PostState, Slot, SortKey,
 };
 use crate::{msg, GlMsg};
 
@@ -68,6 +68,109 @@ pub fn trial_balance(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
             }
         }
     })
+}
+
+/// The income statement (`GET /gl/reports/income-statement`): revenue and expense from the posted
+/// legs, with the server's totals. The screen shows the figures and sums nothing.
+pub fn income_statement(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
+    let slot = income_slot(state, gl);
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Income statement".to_string());
+        c.button("Refresh").on_click(msg(GlMsg::LoadIncomeStatement));
+        match slot {
+            Slot::Idle | Slot::Loading(_) => {
+                c.text("Loading income statement…");
+            }
+            Slot::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+            Slot::Ready(statement) => {
+                c.text(format!(
+                    "Total revenue {}, total expense {}, net income {}.",
+                    format_server_amount(&statement.total_revenue),
+                    format_server_amount(&statement.total_expense),
+                    format_server_amount(&statement.net_income)
+                ));
+                if statement.rows.is_empty() {
+                    c.text("No revenue or expense postings.");
+                } else {
+                    c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                        t.data_grid(
+                            ["Account", "Type", "Amount"],
+                            statement.rows.iter().map(|r| {
+                                [
+                                    r.name.clone(),
+                                    r.kind.clone(),
+                                    format_server_amount(&r.amount),
+                                ]
+                            }),
+                        );
+                    }))
+                    .class("table-scroll");
+                }
+            }
+        }
+    })
+}
+
+/// The balance sheet (`GET /gl/reports/balance-sheet`): assets, liabilities and equity, with the
+/// server's totals and its answer on whether assets equal liabilities plus equity.
+pub fn balance_sheet(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
+    let slot = balance_sheet_slot(state, gl);
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Balance sheet".to_string());
+        c.button("Refresh").on_click(msg(GlMsg::LoadBalanceSheet));
+        match slot {
+            Slot::Idle | Slot::Loading(_) => {
+                c.text("Loading balance sheet…");
+            }
+            Slot::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+            Slot::Ready(sheet) => {
+                if sheet.balanced {
+                    c.text("The balance sheet balances: assets equal liabilities plus equity.");
+                } else {
+                    c.with(ui::alert(
+                        "The balance sheet does not balance: assets differ from liabilities plus equity.",
+                    ));
+                }
+                c.text(format!(
+                    "Total assets {}, total liabilities {}, total equity {}, net income {}.",
+                    format_server_amount(&sheet.total_assets),
+                    format_server_amount(&sheet.total_liabilities),
+                    format_server_amount(&sheet.total_equity),
+                    format_server_amount(&sheet.net_income)
+                ));
+                balance_section(c, "Assets", &sheet.assets);
+                balance_section(c, "Liabilities", &sheet.liabilities);
+                balance_section(c, "Equity", &sheet.equity);
+            }
+        }
+    })
+}
+
+/// One section of the balance sheet: a heading, then its accounts or a line saying there are none.
+fn balance_section(c: &mut ContainerBuilder<Msg>, title: &str, rows: &[BalanceRow]) {
+    c.heading(3, title.to_string());
+    if rows.is_empty() {
+        c.text(format!("No {} accounts.", title.to_lowercase()));
+        return;
+    }
+    c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+        t.data_grid(
+            ["Code", "Name", "Type", "Balance"],
+            rows.iter().map(|r| {
+                [
+                    r.code.clone(),
+                    r.name.clone(),
+                    r.kind.clone(),
+                    format_server_amount(&r.balance),
+                ]
+            }),
+        );
+    }))
+    .class("table-scroll");
 }
 
 /// Chart of accounts (spec UC2): a sortable table, with a link from each row to its balance.
