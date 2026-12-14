@@ -8,7 +8,9 @@ use std::rc::Rc;
 use serde::Deserialize;
 use serde_json::Value;
 use tpt_app_erp_core::api::ApiError;
-use tpt_app_erp_core::app::{now_unix, Access, AppState, Module, Msg, NavLink, Params, Screen, Update};
+use tpt_app_erp_core::app::{
+    now_unix, Access, AppState, Module, Msg, NavLink, Params, Screen, Update,
+};
 use tpt_app_erp_core::kit::report::{Report, Slot};
 use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
@@ -51,7 +53,11 @@ impl Module for ReturnsModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Returns", "/rent/returns", Access::Roles(RETURNS_ROLES))]
+        vec![NavLink::new(
+            "Returns",
+            "/rent/returns",
+            Access::Roles(RETURNS_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -84,7 +90,10 @@ pub fn returns_of(state: &AppState) -> Rc<ReturnsState> {
 /// Whether a booking is out and its hire ends on `day`. The server's status name is the variant's name; a
 /// snake-case form is accepted too.
 pub fn due_back_on(booking: &Booking, day: &str) -> bool {
-    let out = matches!(booking.status.as_str(), Some("CheckedOut") | Some("checked_out"));
+    let out = matches!(
+        booking.status.as_str(),
+        Some("CheckedOut") | Some("checked_out")
+    );
     let ends_today = booking.end.as_str().is_some_and(|end| end.starts_with(day));
     out && ends_today
 }
@@ -98,7 +107,11 @@ pub fn screen(report: &ReturnsState, day: &str) -> UITree<Msg> {
         c.button("Load returns").on_click(msg(ReturnsMsg::Load));
         match &slot {
             Slot::Ready(list) => {
-                let due: Vec<&Booking> = list.bookings.iter().filter(|b| due_back_on(b, day)).collect();
+                let due: Vec<&Booking> = list
+                    .bookings
+                    .iter()
+                    .filter(|b| due_back_on(b, day))
+                    .collect();
                 if due.is_empty() {
                     c.text("Nothing is due back today.".to_string());
                 }
@@ -176,14 +189,26 @@ mod tests {
 
     #[test]
     fn a_checked_out_booking_ending_today_is_due_back() {
-        assert!(due_back_on(&booking("CheckedOut", "2026-12-15T17:00:00Z"), "2026-12-15"));
-        assert!(due_back_on(&booking("checked_out", "2026-12-15T09:00:00Z"), "2026-12-15"));
+        assert!(due_back_on(
+            &booking("CheckedOut", "2026-12-15T17:00:00Z"),
+            "2026-12-15"
+        ));
+        assert!(due_back_on(
+            &booking("checked_out", "2026-12-15T09:00:00Z"),
+            "2026-12-15"
+        ));
     }
 
     #[test]
     fn a_booking_not_out_or_ending_another_day_is_not_due_back() {
-        assert!(!due_back_on(&booking("Confirmed", "2026-12-15T17:00:00Z"), "2026-12-15"));
-        assert!(!due_back_on(&booking("CheckedOut", "2026-12-16T09:00:00Z"), "2026-12-15"));
+        assert!(!due_back_on(
+            &booking("Confirmed", "2026-12-15T17:00:00Z"),
+            "2026-12-15"
+        ));
+        assert!(!due_back_on(
+            &booking("CheckedOut", "2026-12-16T09:00:00Z"),
+            "2026-12-15"
+        ));
     }
 
     #[test]

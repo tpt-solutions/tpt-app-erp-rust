@@ -148,7 +148,8 @@ pub fn screen(state: &AvailabilityState) -> UITree<Msg> {
         c.input(to)
             .aria("label", "To (date and time, UTC)")
             .on_input(|v| msg(AvailabilityMsg::To(v)));
-        c.button("Check availability").on_click(msg(AvailabilityMsg::Check));
+        c.button("Check availability")
+            .on_click(msg(AvailabilityMsg::Check));
         match &slot {
             Slot::Ready(answer) if answer.free => {
                 c.text("The resource is free in that window.".to_string());
@@ -162,7 +163,13 @@ pub fn screen(state: &AvailabilityState) -> UITree<Msg> {
                     t.data_grid(
                         ["Booking", "Customer", "Start", "End", "Status"],
                         answer.conflicts.iter().map(|b| {
-                            [plain(&b.id), plain(&b.customer), plain(&b.start), plain(&b.end), plain(&b.status)]
+                            [
+                                plain(&b.id),
+                                plain(&b.customer),
+                                plain(&b.start),
+                                plain(&b.end),
+                                plain(&b.status),
+                            ]
                         }),
                     );
                 }))

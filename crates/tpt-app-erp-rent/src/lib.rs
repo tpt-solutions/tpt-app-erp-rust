@@ -7,10 +7,13 @@
 //! are bespoke views and are not built here.
 
 pub mod availability;
+pub mod calendar;
 pub mod returns;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Rental managers write resources and their rates.
 const RENTAL_MANAGER: &[&str] = &["rental_manager", "admin"];
@@ -118,6 +121,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("rent", RESOURCES)) as Box<dyn Module>,
             Box::new(availability::AvailabilityModule),
+            Box::new(calendar::CalendarModule),
             Box::new(returns::ReturnsModule),
         ],
     )
