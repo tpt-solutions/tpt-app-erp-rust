@@ -45,7 +45,7 @@ are produced in `ar`; `subs` owns the schedule.
 | /subs/subscriptions | Table with status filter (K1, K2, K6) | SignedIn |
 | /subs/subscriptions/:id | Detail, change plan, history | SignedIn; actions support, admin |
 | /subs/plans | Plans | billing_admin, admin |
-| /subs/billing | Billing runs and results | billing_admin, admin |
+| /subs/billing | Billing runs: start one, load a run by id, and see the invoices it raised and the subscriptions it could not bill | billing_admin, admin |
 | /subs/metrics | MRR and churn (K14) | SignedIn |
 
 ## 6. Flows and validation

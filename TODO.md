@@ -207,14 +207,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A13 on master (c42b1c7)
   - [x] server routes live (tpt-erp-rust ap crate: vendors, bills with approval, payments, dual-control bank changes, ageing; erp-server mount and role gate; match is two-way only until proc and receipts exist)
   - [x] module crate `tpt-app-erp-ap` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the payables ageing report is built, 2026-12-14, at `/ap/ageing`; still open: the approval queue and the match panel, which the crate doc names as bespoke screens)
+  - [ ] screens built, states covered, accessibility check passes (the payables ageing report is built, 2026-12-14, at `/ap/ageing`; still open: the approval queue and the match panel, which the crate doc names as bespoke screens) (the bill approval queue at `/ap/approvals` is built in `crates/tpt-app-erp-ap/src/approvals.rs`; the bill editor and match panel, the payment screen, and bank-change approval are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **proc**: Procurement (server: new vertical; asks: A14)
   - [x] design doc ([proc.md](docs/domains/proc.md))
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A14 on master (ff40695)
   - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [x] module crate `tpt-app-erp-proc` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` is built in `crates/tpt-app-erp-proc/src/approvals.rs`; the receiving screen and the purchase-order approval are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 3: warehouse, factory, quality, maintenance (wms and mes: server routes live, A7 7c5924f)
@@ -231,7 +231,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A7 on master (7c5924f)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-mes` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the unit detail at `/mes/wip/:id` is built in `crates/tpt-app-erp-mes/src/unit.rs`; the unit actions (advance, defects, rework, finish, scrap, quarantine), the WIP board, the OEE view and the defect form are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **qms**: Quality and compliance (server: new vertical; asks: A15)
   - [x] design doc ([qms.md](docs/domains/qms.md))
@@ -255,14 +255,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A17 on master (6b4faa2)
   - [x] server routes live (6b4faa2; win records a handoff; the order or invoice is not created yet)
   - [x] module crate `tpt-app-erp-crm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the pipeline by stage and the forecast are built, 2026-12-15, at `/crm/pipeline` and `/crm/forecast`; still open: the pipeline board (K6) and the deal detail screen)
+  - [ ] screens built, states covered, accessibility check passes (the pipeline by stage and the forecast are built, 2026-12-15, at `/crm/pipeline` and `/crm/forecast`; still open: the pipeline board (K6) and the deal detail screen) (the pipeline and forecast, and the deal board at `/crm/board` with moves, are built in `crates/tpt-app-erp-crm/src/pipeline.rs` and `board.rs`; the deal detail, the account screens and the lead screens are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **subs**: Subscriptions and recurring billing (server: new vertical; asks: A18)
   - [x] design doc ([subs.md](docs/domains/subs.md))
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A18 on master (8c557c8)
   - [x] server routes live (8c557c8; billing records invoice requests; ar is not called)
   - [x] module crate `tpt-app-erp-subs` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the metrics summary is built, 2026-12-14, at `/subs/metrics`; still open: the billing-run results, which the crate doc names as not built)
+  - [ ] screens built, states covered, accessibility check passes (the metrics summary is built, 2026-12-14, at `/subs/metrics`; still open: the billing-run results, which the crate doc names as not built) (the MRR and churn metrics and the billing screen at `/subs/billing` are built in `crates/tpt-app-erp-subs/src/metrics.rs` and `billing.rs`; the subscription table with its status filter, the subscription detail with its actions, and the plan screens are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **fa**: Fixed assets (server: new vertical; asks: A19)
   - [x] design doc ([fa.md](docs/domains/fa.md))
@@ -318,7 +318,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A25 on master (9a3d039)
   - [x] server routes live (9a3d039; crate `brew`, mounted at `/brew`; duty is 501 until its plugin is wired)
   - [x] module crate `tpt-app-erp-brew` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the lot trace at `/brew/lots/:lot` is built in `crates/tpt-app-erp-brew/src/trace.rs`; the batch detail chart, the vessel board, the packaging and transfer forms, and the duty figures are not: duty answers 501 until its plugin is wired)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **scrap**: Scrap and recycling yards (server: new vertical; asks: A26)
   - [x] design doc ([scrap.md](docs/domains/scrap.md))
@@ -332,7 +332,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A27 on master (a391d88)
   - [x] server routes live (a391d88; crate `aqua`, mounted at `/aqua`; sensor feed not wired, alarms recorded not delivered, merge not built)
   - [x] module crate `tpt-app-erp-aqua` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the daily round at `/aqua/daily` is built in `crates/tpt-app-erp-aqua/src/daily.rs`, and the alarm rules and harvest are built; the batch detail charts, the unit board and the handheld layout are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **marina**: Marinas and boatyards (server: new vertical; asks: A28)
   - [x] design doc ([marina.md](docs/domains/marina.md))

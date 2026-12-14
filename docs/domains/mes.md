@@ -58,7 +58,7 @@ Reworking => Assembled   Reworking => Quarantined
 |------|--------|--------|
 | /mes/mrp | BOM tree and plan (K1, K6) | planner, admin |
 | /mes/wip | WIP board by state (K6) | SignedIn |
-| /mes/wip/:id | Unit detail: history, defects, actions | SignedIn |
+| /mes/wip/:id | Unit detail: state, rework cycles, defects (the actions are not built yet) | viewer, planner, operator, inspector, admin |
 | /mes/defects/new | Record defect | operator, inspector, admin |
 | /mes/oee | OEE per machine (K14) | SignedIn |
 

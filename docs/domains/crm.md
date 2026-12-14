@@ -39,7 +39,8 @@ invoices. It is a sales tool, not a marketing automation suite.
 ## 5. Screens
 | Path | Screen | Access |
 |------|--------|--------|
-| /crm/pipeline | Pipeline by stage, as a table (the board, K6, is not built) | sales_manager, admin |
+| /crm/pipeline | Pipeline by stage, as a table | sales_manager, admin |
+| /crm/board | Deal board: one column per stage, with a move per deal (K6) | viewer, rep, sales_manager, admin; moves need rep, sales_manager, admin |
 | /crm/deals/:id | Deal detail and activity log | SignedIn |
 | /crm/accounts, /crm/accounts/:id | Accounts with contacts, orders and invoices (K10) | SignedIn |
 | /crm/leads | Lead table and convert | rep, manager |

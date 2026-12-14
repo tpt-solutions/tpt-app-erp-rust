@@ -49,7 +49,7 @@ history and the duty working in one place.
 | /brew/vessels | Vessel board: fill level and status | SignedIn |
 | /brew/transfers/new | Transfer | cellar, brewmaster, admin |
 | /brew/packaging | Packaging runs | cellar, brewmaster, admin |
-| /brew/lots/:lot | Lot trace (K12) | SignedIn |
+| /brew/lots/:lot | Lot trace: batch, recipe, vessels and readings (K12) | viewer, cellar, brewmaster, admin |
 | /brew/duty | Duty figures | brewmaster, admin |
 
 ## 6. Flows and validation

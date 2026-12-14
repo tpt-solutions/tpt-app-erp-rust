@@ -863,3 +863,52 @@ jobs, which the server limits to their own. The shared job list is in `jobs.rs`.
 `tests/domain_modules.rs`, the approver's list, approve and reload, a consultant refused; the office invoice, the
 technician's list, and a technician refused the invoicing screen.
 `cargo clippy -p tpt-app-erp-psa -p tpt-app-erp-fsm --all-targets -- -D warnings` is clean.
+
+Proc approval queue (2026-12-15): `/proc/approvals` (`crates/tpt-app-erp-proc/src/approvals.rs`) lists the submitted
+requisitions (the server sends every requester's to an approver) with approve and reject per row. A successful action
+reloads the queue; a failed one shows the server's text where it has some, or the core's text. Purchase orders awaiting
+approval are not in the queue yet. Tests: the decode and a malformed list in the crate; in `tests/domain_modules.rs`, the
+approver sees the submitted requisition and not the draft, approve posts and reloads, and a requester is refused.
+`cargo clippy -p tpt-app-erp-proc --all-targets -- -D warnings` is clean.
+
+AP bill approval queue (2026-12-15): `/ap/approvals` (`crates/tpt-app-erp-ap/src/approvals.rs`) lists the bills whose status
+is pending approval, each with approve and reject; a successful action reloads the list, and a failed one shows the
+server's text where it has some. Bank-change approval is not in the queue. Tests: the decode and a malformed list in the
+crate; in `tests/domain_modules.rs`, the approver sees the pending bill and not the draft, approve posts and reloads, and an
+AP clerk is refused. `cargo clippy -p tpt-app-erp-ap --all-targets -- -D warnings` is clean.
+
+CRM deal board (2026-12-15): `/crm/board` (`crates/tpt-app-erp-crm/src/board.rs`) lists the deals in one column per stage,
+in pipeline order, with the owner and probability. A rep, sales manager or admin sees a move button per other stage for
+each deal; a viewer sees the board without them. A move posts `{"to": stage}` and reloads the board on success; a refused
+move shows the server's text where it has some. Tests: the decode and a malformed list in the crate; in
+`tests/domain_modules.rs`, a rep sees the stage columns and moves a deal (the body names the stage), and a viewer sees the
+board with no move buttons. `cargo clippy -p tpt-app-erp-crm --all-targets -- -D warnings` is clean.
+
+Aqua daily round (2026-12-15): `/aqua/daily` (`crates/tpt-app-erp-aqua/src/daily.rs`) lists each batch with its live count
+and mean weight, and three entries per batch: feed (kilograms), deaths, and a weighed sample (count and mean grams). Each
+posts to its own route; a box that is not a number is refused on screen and nothing is sent. The server's refusal (for
+example, deaths above the live count) is shown as sent. An accepted entry reloads the batch list. Tests: unit tests for
+the request each record builds and the refusals; in `tests/domain_modules.rs`, the technician sees the batch, records feed
+(the body carries kilograms), a bad death count sends nothing, and a viewer is refused.
+`cargo clippy -p tpt-app-erp-aqua --all-targets -- -D warnings` is clean.
+
+Brew lot trace (2026-12-15): `/brew/lots/:lot` (`crates/tpt-app-erp-brew/src/trace.rs`) loads the lot's trace from
+`/brew/lots/{lot}/trace` and shows its batch and status, its recipe (or that there is none on record), the vessels it
+passed through and the number of readings. A trace is shown only under the lot in the route. The server's 404 shows the
+core's not-found text. Tests: unit tests for the decode, including a null recipe; in `tests/domain_modules.rs`, the cellar
+user sees the trace under its own lot and not another's, a missing lot shows the not-found text, and a sales user is
+refused. `cargo clippy -p tpt-app-erp-brew --all-targets -- -D warnings` is clean.
+
+MES unit detail (2026-12-15): `/mes/wip/:id` (`crates/tpt-app-erp-mes/src/unit.rs`) loads one unit from `GET /mes/wip/{id}`
+and shows its state, its rework cycles, whether it has reached a terminal state, and its defects. A unit is shown only
+under its own route. The server's 404 shows the core's not-found text. The unit actions are not on the screen yet. Tests:
+unit tests for the decode, with and without defects; in `tests/domain_modules.rs`, the operator sees the unit under its own
+route and not another's, a missing unit shows the not-found text, and a sales user is refused.
+`cargo clippy -p tpt-app-erp-mes --all-targets -- -D warnings` is clean.
+
+Subs billing screen (2026-12-15): `/subs/billing` (`crates/tpt-app-erp-subs/src/billing.rs`) starts a billing run
+(`POST /subs/billing-runs`, which answers with the run id) and shows its result, or loads an earlier run by its id
+(`GET /subs/billing-runs/{id}`). The result shows the number of invoices raised and the subscriptions that could not be
+billed with their reasons, and lists each invoice's amount and period. Billing admin and admin only. Tests: unit tests for
+the decode and the money text; in `tests/domain_modules.rs`, a billing admin starts a run and sees the invoice count, the
+failure reason and the grid rows, and a support user is refused. `cargo clippy -p tpt-app-erp-subs --all-targets -- -D warnings` is clean.
