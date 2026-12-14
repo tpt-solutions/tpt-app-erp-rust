@@ -845,3 +845,11 @@ overlapping bookings with a grid of them. The server's 422 message (for example,
 shown as sent. The live check on the new-booking form is still open. Tests: unit tests for the free and busy answers and
 the decode error; in `tests/domain_modules.rs`, the busy answer with its grid, the 422 message, and a refused role.
 `cargo clippy -p tpt-app-erp-rent --all-targets -- -D warnings` is clean.
+
+RE owner statement (2026-12-15): `/re/owners/:id/statement` (`crates/tpt-app-erp-re/src/owner.rs`) loads the owner's
+properties count, charged, received and balance owed, on the shared `kit::report::Report` helper. The screen shows a
+statement only when its owner is the one in the route. The server's 403 (an owner asking for someone else's) shows the
+core's refusal text, not the server's own words; the server's 404 (no property for that owner) shows the core's not-found
+text. Tests: unit tests for the decode and the money text; in `tests/domain_modules.rs`, an owner sees the statement, a
+different owner's is not shown under the route, and a refused owner or a tenant is refused.
+`cargo clippy -p tpt-app-erp-re --all-targets -- -D warnings` is clean.
