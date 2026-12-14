@@ -346,7 +346,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A29 on master (30f4068)
   - [x] server routes live (30f4068; crate `nurs`, mounted at `/nurs`; no sale posted yet; labour not costed)
   - [x] module crate `tpt-app-erp-nurs` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the availability view at `/nurs/availability` is built in `crates/tpt-app-erp-nurs/src/availability.rs`; the bench and bay map and the grower's handheld round are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ---

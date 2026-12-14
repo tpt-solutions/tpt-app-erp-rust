@@ -823,3 +823,10 @@ Tests: unit tests in `register.rs` (the server shape and a malformed body) and t
 The register also uses the new shared `kit::report::Report` helper (core `kit/report.rs`); the other report
 screens have not moved onto it yet.
 `cargo clippy -p tpt-app-erp-fa -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
+
+Nurseries availability (2026-12-15): the availability view `/nurs/availability` is built in `availability.rs`, on
+the shared `kit::report::Report` helper. A typed date (YYYY-MM-DD) is sent as `from`; a bad date is refused without a
+request. Tests: unit tests for the server shape, the date check and the plain-text cells; in `tests/domain_modules.rs`,
+a grower sees the batch rows for the typed date, a bad date sends nothing, and a role outside the list is refused.
+`cargo clippy -p tpt-app-erp-nurs -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
+Still open: the bench and bay map and the grower's handheld round.

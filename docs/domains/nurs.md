@@ -47,7 +47,7 @@ losses, availability for sale, orders, and plant-health records.
 | /nurs/batches | Batch table (K1, K2, K6) | SignedIn |
 | /nurs/batches/:id | Detail: stage history, moves, losses (K12) | SignedIn |
 | /nurs/map | Bench and bay map with batches | SignedIn |
-| /nurs/availability | Availability by ready date | SignedIn |
+| /nurs/availability | Availability by ready date (date input; batch, variety, ready on, available) | viewer, grower, sales, manager, admin |
 | /nurs/orders | Orders and picking | sales, manager, admin |
 | /nurs/round | Grower round entry (handheld layout) | grower, manager, admin |
 
