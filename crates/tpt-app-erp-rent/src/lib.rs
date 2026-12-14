@@ -3,10 +3,11 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server checks availability, computes the deposit and fees
 //! and posts the charges. The availability check on its own is built in [`availability`], and the due-back
-//! list in [`returns`]. The booking calendar grid and the live availability check on the new-booking form
-//! are bespoke views and are not built here.
+//! list in [`returns`]. The booking calendar grid is in [`calendar`], and the new-booking form with its live
+//! availability check is in [`book`].
 
 pub mod availability;
+pub mod book;
 pub mod calendar;
 pub mod returns;
 
@@ -121,6 +122,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("rent", RESOURCES)) as Box<dyn Module>,
             Box::new(availability::AvailabilityModule),
+            Box::new(book::BookModule),
             Box::new(calendar::CalendarModule),
             Box::new(returns::ReturnsModule),
         ],

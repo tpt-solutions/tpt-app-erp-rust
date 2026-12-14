@@ -3766,3 +3766,70 @@ fn the_nursery_map_shows_each_locations_plants_and_the_unplaced_batches() {
     );
     assert!(all_text(&render(&outsider, "/nurs/map")).contains("Not allowed"));
 }
+
+#[test]
+fn a_rental_booking_is_sent_only_after_a_free_check_for_the_same_window() {
+    use tpt_app_erp_rent::book::BookMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/rent/availability?resource=van-1&from=2026-12-20T09%3A00%3A00Z&to=2026-12-21T09%3A00%3A00Z",
+        200,
+        r#"{"free":true,"conflicts":[]}"#,
+    );
+    server.answer(
+        "GET /api/rent/availability?resource=van-1&from=2026-12-20T09%3A00%3A00Z&to=2026-12-20T18%3A00%3A00Z",
+        200,
+        r#"{"free":false,"conflicts":[{"id":"b3","customer":"C2","start":"2026-12-20T10:00:00Z","end":"2026-12-20T12:00:00Z","status":"confirmed"}]}"#,
+    );
+    server.answer("POST /api/rent/bookings", 201, r#"{"id":"b9"}"#);
+    let agent = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["agent"]}"#);
+    let type_field = |field: &'static str, text: &str| {
+        apply(
+            &agent,
+            &modules(),
+            Msg::Module(Rc::new(BookMsg::Typed {
+                field,
+                text: text.into(),
+            })),
+        );
+    };
+    let send = |msg: BookMsg| apply(&agent, &modules(), Msg::Module(Rc::new(msg)));
+    type_field("resource", "van-1");
+    type_field("customer", "C1");
+    type_field("start", "2026-12-20T09:00:00Z");
+    type_field("end", "2026-12-21T09:00:00Z");
+
+    send(BookMsg::Book);
+    assert!(server.requests("POST /api/rent/bookings").is_empty());
+    assert!(all_text(&render(&agent, "/rent/book"))
+        .contains("Check that the resource is free for this window before booking."),);
+
+    send(BookMsg::Check);
+    assert!(
+        all_text(&render(&agent, "/rent/book")).contains("The resource is free in that window.")
+    );
+    assert_accessible(&render(&agent, "/rent/book"));
+    send(BookMsg::Book);
+    let sent = server.requests("POST /api/rent/bookings");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"resource\":\"van-1\"") && body.contains("\"customer\":\"C1\""),
+        "{body}"
+    );
+    assert!(all_text(&render(&agent, "/rent/book")).contains("Booked."));
+
+    type_field("end", "2026-12-20T18:00:00Z");
+    send(BookMsg::Check);
+    let text = all_text(&render(&agent, "/rent/book"));
+    assert!(text.contains("1 booking(s) overlap that window."), "{text}");
+    send(BookMsg::Book);
+    assert_eq!(
+        server.requests("POST /api/rent/bookings").len(),
+        1,
+        "a clash is not sent"
+    );
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/rent/book")).contains("Not allowed"));
+}

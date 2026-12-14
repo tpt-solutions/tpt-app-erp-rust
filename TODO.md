@@ -308,7 +308,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A24 on master (b35dfee)
   - [x] server routes live (b35dfee; crate `rent`, mounted at `/rent`)
   - [x] module crate `tpt-app-erp-rent` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the availability check at `/rent/availability` (`availability.rs`) and the due-back list at `/rent/returns` (`returns.rs`); the booking calendar at `/rent/calendar` (`calendar.rs`) is built; the live check on the new-booking form is not)
+  - [ ] screens built, states covered, accessibility check passes (built: the availability check at `/rent/availability` (`availability.rs`) and the due-back list at `/rent/returns` (`returns.rs`); the booking calendar at `/rent/calendar` (`calendar.rs`) is built; the new-booking form at `/rent/book` (`book.rs`) runs the live availability check and sends the booking only after a free check for the same window)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 6: niche set (brew, scrap, aqua, marina, nurs)
