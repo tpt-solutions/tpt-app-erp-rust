@@ -3,8 +3,9 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the non-conformance states and the document
 //! revisions. The lot trace is built in [`trace`] for this vertical's records only (no cross-domain
-//! read). The inspection runner is not built here.
+//! read). The inspection runner is in [`runner`]: an inspector answers each item and completes the inspection.
 
+pub mod runner;
 pub mod trace;
 
 use tpt_app_erp_core::app::Module;
@@ -166,6 +167,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("qms", RESOURCES)) as Box<dyn Module>,
             Box::new(trace::TraceModule),
+            Box::new(runner::RunnerModule),
         ],
     )
 }
