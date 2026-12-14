@@ -724,3 +724,21 @@ request. `cargo test --all-features --test gl_screens` passes (49 tests).
 Not built: a guard against a second move while one is in flight (a double click sends two moves; the
 server answers the second with 409). Period names go into the route as they are; a name with a character
 that needs escaping would need encoding first.
+
+## 2026-12-14, subs metrics (read-only screen)
+
+`crates/tpt-app-erp-subs/src/metrics.rs`: the metrics screen reads `GET /subs/metrics` and shows the monthly
+recurring revenue (a money value), the active subscription count, and churn (the server's cancelled share
+of all subscriptions, as a fraction, shown here as a percentage with one decimal). Read only; the server
+computes every figure. The module is a `Composite` (`subs::module()`), so the nav gains "Metrics" for the
+roles the server's `VIEW_ROLES` names (`viewer`, `support`, `billing_admin`, `admin`).
+
+The screen is the third read-only report built the same way (AR ageing, AP ageing, this one). Each copies the
+request helper and state; extract a shared report helper when the next one needs it.
+
+Tests: unit tests in `metrics.rs` (churn as a percentage, churn that is not a number, the server shape, a
+malformed body) and `the_subscription_metrics_show_mrr_the_active_count_and_churn` (tests/domain_modules.rs:
+the MRR, the count, the churn line, accessibility, one request). `cargo clippy -p tpt-app-erp-subs
+--all-targets -- -D warnings` is clean.
+
+Not built: the billing-run results (`GET /subs/billing-runs/{id}`).

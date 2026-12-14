@@ -262,7 +262,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A18 on master (8c557c8)
   - [x] server routes live (8c557c8; billing records invoice requests; ar is not called)
   - [x] module crate `tpt-app-erp-subs` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the metrics summary is built, 2026-12-14, at `/subs/metrics`; still open: the billing-run results, which the crate doc names as not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **fa**: Fixed assets (server: new vertical; asks: A19)
   - [x] design doc ([fa.md](docs/domains/fa.md))
