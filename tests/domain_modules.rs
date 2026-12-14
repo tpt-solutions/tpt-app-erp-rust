@@ -2355,3 +2355,132 @@ fn the_fleet_overview_lists_each_vehicle_with_its_newest_position_and_refresh_re
     assert_eq!(server.requests("GET /api/tms/positions").len(), 2, "refresh reads the feed again");
     assert_eq!(server.requests("GET /api/tms/vehicles").len(), 1, "refresh does not reload the vehicles");
 }
+
+#[test]
+fn a_project_draws_its_burn_chart_from_the_series_under_its_own_route() {
+    use tpt_app_erp_psa::project::ProjectMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/psa/projects/p1",
+        200,
+        r#"{"id":"p1","name":"Refit","client":"acme","owner":"ana","billing":"TimeAndMaterials","budget":{"amount":"10000","currency":"USD"},"rates":[],"members":[],"active":true}"#,
+    );
+    server.answer(
+        "GET /api/psa/projects/p1/budget",
+        200,
+        r#"{"budget":{"amount":"10000","currency":"USD"},"actual":{"amount":"1000.00","currency":"USD"},"remaining":{"amount":"9000.00","currency":"USD"}}"#,
+    );
+    server.answer(
+        "GET /api/psa/projects/p1/budget/series",
+        200,
+        r#"{"budget":{"amount":"10000","currency":"USD"},"points":[{"date":"2026-12-01","actual":{"amount":"400.00","currency":"USD"}},{"date":"2026-12-02","actual":{"amount":"1000.00","currency":"USD"}}]}"#,
+    );
+    server.answer("GET /api/psa/tasks", 200, r#"{"tasks":[]}"#);
+    let consultant = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["consultant"]}"#);
+    apply(&consultant, &modules(), Msg::Module(Rc::new(ProjectMsg::Load("p1".into()))));
+    let text = all_text(&render(&consultant, "/psa/projects/p1"));
+    assert!(text.contains("Cumulative cost"), "{text}");
+    assert!(text.contains("1000.00"), "the last cumulative cost is in the chart's table: {text}");
+    assert!(text.contains("10.0 percent used"), "{text}");
+    assert_accessible(&render(&consultant, "/psa/projects/p1"));
+
+    // A project with no cost yet says so instead of drawing an empty chart.
+    server.answer(
+        "GET /api/psa/projects/p2",
+        200,
+        r#"{"id":"p2","name":"Dock","client":"acme","owner":"ana","billing":"Fixed","budget":{"amount":"5","currency":"USD"},"rates":[],"members":[],"active":true}"#,
+    );
+    server.answer(
+        "GET /api/psa/projects/p2/budget",
+        200,
+        r#"{"budget":{"amount":"5","currency":"USD"},"actual":{"amount":"0","currency":"USD"},"remaining":{"amount":"5","currency":"USD"}}"#,
+    );
+    server.answer(
+        "GET /api/psa/projects/p2/budget/series",
+        200,
+        r#"{"budget":{"amount":"5","currency":"USD"},"points":[]}"#,
+    );
+    apply(&consultant, &modules(), Msg::Module(Rc::new(ProjectMsg::Load("p2".into()))));
+    assert!(all_text(&render(&consultant, "/psa/projects/p2")).contains("No cost has been recorded"));
+}
+
+#[test]
+fn a_finance_user_sees_the_ready_projects_and_bills_one_then_the_list_reloads() {
+    use tpt_app_erp_psa::billing::BillingMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/psa/billing/ready",
+        200,
+        r#"{"ready":[{"project":"p1","name":"Refit","billing":"TimeAndMaterials","amount":{"amount":"480.00","currency":"USD"},"entries":3,"expenses":1}],"blocked":[{"project":"p3","name":"Dock","reason":"ben has no rate on this project"}]}"#,
+    );
+    server.answer("POST /api/psa/projects/p1/bill", 201, r#"{"id":"i1"}"#);
+    let finance = signed_in(&server, r#"{"sub":"f","tenant":"acme","roles":["finance"]}"#);
+    apply(&finance, &modules(), Msg::Module(Rc::new(BillingMsg::Load)));
+    let text = all_text(&render(&finance, "/psa/billing"));
+    assert!(text.contains("Refit: 480.00 USD for 3 time entries and 1 expenses."), "{text}");
+    assert!(text.contains("Dock: ben has no rate on this project"), "{text}");
+    assert_accessible(&render(&finance, "/psa/billing"));
+
+    apply(
+        &finance,
+        &modules(),
+        Msg::Module(Rc::new(BillingMsg::Bill { id: "p1".into(), name: "Refit".into() })),
+    );
+    assert_eq!(server.requests("POST /api/psa/projects/p1/bill").len(), 1);
+    assert_eq!(server.requests("GET /api/psa/billing/ready").len(), 2, "the list is read again after the bill");
+    assert!(all_text(&render(&finance, "/psa/billing")).contains("Raised the bill for Refit."));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/psa/billing")).contains("Not allowed"));
+}
+
+#[test]
+fn the_wip_board_loads_every_unit_from_the_server_and_a_unit_opens_by_id() {
+    use tpt_app_erp_mes::board::BoardMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/mes/wip",
+        200,
+        r#"{"units":[{"id":"u1","state":"Raw","rework_count":0,"terminal":false},{"id":"u2","state":"Welded","rework_count":1,"terminal":false}]}"#,
+    );
+    let operator = signed_in(&server, r#"{"sub":"o","tenant":"acme","roles":["operator"]}"#);
+    apply(&operator, &modules(), Msg::Module(Rc::new(BoardMsg::Refresh)));
+    assert_eq!(server.requests("GET /api/mes/wip").len(), 1);
+    let text = all_text(&render(&operator, "/mes/wip"));
+    assert!(text.contains("Loaded 2 units."), "{text}");
+    assert!(text.contains("Raw (1)"), "{text}");
+    assert!(text.contains("Welded (1)"), "{text}");
+    assert!(text.contains("Unit u2, rework cycles 1."), "{text}");
+    assert_accessible(&render(&operator, "/mes/wip"));
+}
+
+#[test]
+fn a_batch_draws_its_growth_and_feed_charts_from_its_series_and_a_day_without_weight_is_left_out() {
+    use tpt_app_erp_aqua::batch::BatchMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/aqua/batches/b1",
+        200,
+        r#"{"id":"b1","species":"Atlantic salmon","stocked_on":"2026-12-01","unit":"tank1","initial_count":5000,"count":4800,"mean_weight_g":"8.25","status":"growing"}"#,
+    );
+    server.answer(
+        "GET /api/aqua/batches/b1/series",
+        200,
+        r#"{"batch":"b1","points":[{"date":"2026-12-01","mean_weight_g":"5.00","feed_kg":"0","deaths":0},{"date":"2026-12-03","mean_weight_g":null,"feed_kg":"12.5","deaths":2},{"date":"2026-12-05","mean_weight_g":"8.25","feed_kg":"20","deaths":3}]}"#,
+    );
+    server.answer(
+        "GET /api/aqua/batches/b1/performance",
+        200,
+        r#"{"survival":"0.96","biomass_kg":"39.6","feed_kg":"20","feed_conversion":null,"specific_growth_pct_per_day":null}"#,
+    );
+    let technician = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#);
+    apply(&technician, &modules(), Msg::Module(Rc::new(BatchMsg::Load("b1".into()))));
+    let text = all_text(&render(&technician, "/aqua/batches/b1"));
+    assert!(text.contains("Growth and feed"), "{text}");
+    assert!(text.contains("Mean weight (g)"), "{text}");
+    assert!(text.contains("Feed given (kg, cumulative)"), "{text}");
+    assert!(text.contains("Deaths (cumulative)"), "{text}");
+    assert!(text.contains("8.25"), "the last weight is in the growth table: {text}");
+    assert!(!text.contains("No mean weight readings yet."), "{text}");
+    assert_accessible(&render(&technician, "/aqua/batches/b1"));
+}
