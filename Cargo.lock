@@ -681,8 +681,11 @@ dependencies = [
 name = "tpt-app-erp-marina"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
+ "tpt-app-erp-widgets",
  "tpt-appfront",
 ]
 

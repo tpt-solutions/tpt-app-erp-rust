@@ -2,11 +2,19 @@
 //! meter readings and billing runs.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server checks berth fit and availability, computes the
-//! quote and runs the seasonal billing. The berth grid by dock, the haul-out calendar and the
-//! booking form's live fit check are bespoke views and are not built here. Liens are a regulated
-//! area: a legal and accounting review is still open (TODO.md).
+//! quote and runs the seasonal billing. The berth map by dock is in [`map`] and the yard calendar
+//! of haul-outs in [`yard`]; both place records with the K13 booking grid over the shared [`calendar`].
+//! The booking form's live fit check is not built here. Liens are a regulated area: a legal and
+//! accounting review is still open (TODO.md).
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod calendar;
+pub mod map;
+pub mod yard;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Dockmasters run berths, vessels, owners and bookings.
 const DOCKMASTER: &[&str] = &["dockmaster", "admin"];
@@ -236,7 +244,14 @@ pub const RESOURCES: &[Resource] = &[
     BILLING_RUNS,
 ];
 
-/// The marina module. Its id is `marina`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("marina", RESOURCES)
+/// The marina module. Its id is `marina`: the generic resource screens plus the berth map and the yard calendar.
+pub fn module() -> Composite {
+    Composite::new(
+        "marina",
+        vec![
+            Box::new(ResourceModule::new("marina", RESOURCES)) as Box<dyn Module>,
+            Box::new(map::MapModule),
+            Box::new(yard::YardModule),
+        ],
+    )
 }
