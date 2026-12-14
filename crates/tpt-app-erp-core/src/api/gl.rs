@@ -248,6 +248,55 @@ pub fn decode_balance_sheet(body: &str) -> Result<BalanceSheet, ApiError> {
     parse(body)
 }
 
+/// One accounting period and its close status, as the server names them (`name` is also the period's
+/// route id). `status` is the server's status name: `open`, `soft_close`, `reconciling`, `closed` or
+/// `locked`.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct Period {
+    pub name: String,
+    pub status: String,
+}
+
+#[derive(Deserialize)]
+struct PeriodsEnvelope {
+    periods: Vec<Period>,
+}
+
+#[derive(Serialize)]
+struct PeriodMove<'a> {
+    to: &'a str,
+}
+
+/// Read the body of `GET /gl/periods`.
+pub fn decode_periods(body: &str) -> Result<Vec<Period>, ApiError> {
+    parse::<PeriodsEnvelope>(body).map(|e| e.periods)
+}
+
+/// Read the body of a successful `POST /gl/periods/{name}/transition`.
+pub fn decode_period(body: &str) -> Result<Period, ApiError> {
+    parse(body)
+}
+
+/// The body of `POST /gl/periods/{name}/transition`: the status to move to, by its name.
+pub fn period_move_body(to: &str) -> String {
+    serde_json::to_string(&PeriodMove { to }).unwrap_or_default()
+}
+
+/// The steps the close allows from `status`, as the advisory copy the screen offers. The server
+/// checks every move again and answers 409 for one it does not allow; this table only decides which
+/// buttons to show. It follows the close graph in `examples/gl/src/close.rs` in tpt-erp-rust.
+pub fn next_period_statuses(status: &str) -> &'static [&'static str] {
+    match status {
+        "open" => &["soft_close"],
+        "soft_close" => &["reconciling", "open"],
+        "reconciling" => &["closed", "soft_close"],
+        "closed" => &["locked", "reconciling"],
+        "locked" => &["closed"],
+        _ => &[],
+    }
+}
+
 /// Read the body of a successful `POST /gl/journal`.
 pub fn decode_posted(body: &str) -> Result<Posted, ApiError> {
     parse(body)
@@ -536,5 +585,49 @@ mod report_tests {
     fn malformed_reports_are_errors_not_panics() {
         assert!(decode_income_statement("not json").is_err());
         assert!(decode_balance_sheet("not json").is_err());
+    }
+}
+
+#[cfg(test)]
+mod period_tests {
+    use super::*;
+
+    #[test]
+    fn the_period_list_decodes_the_server_envelope() {
+        let body = r#"{"periods":[{"name":"2026-12","status":"open"},{"name":"2026-11","status":"closed"}]}"#;
+        let periods = decode_periods(body).expect("the server shape decodes");
+        assert_eq!(periods[0].name, "2026-12");
+        assert_eq!(periods[1].status, "closed");
+    }
+
+    #[test]
+    fn a_move_is_sent_as_the_to_body_and_its_reply_decodes() {
+        assert_eq!(period_move_body("soft_close"), r#"{"to":"soft_close"}"#);
+        let period = decode_period(r#"{"name":"2026-12","status":"soft_close"}"#).expect("decodes");
+        assert_eq!(period.status, "soft_close");
+    }
+
+    #[test]
+    fn the_advisory_steps_match_the_server_close_graph() {
+        // The eight edges of `examples/gl/src/close.rs`, by status name.
+        let edges = [
+            ("open", "soft_close"),
+            ("soft_close", "reconciling"),
+            ("reconciling", "closed"),
+            ("closed", "locked"),
+            ("closed", "reconciling"),
+            ("reconciling", "soft_close"),
+            ("soft_close", "open"),
+            ("locked", "closed"),
+        ];
+        let offered: usize = ["open", "soft_close", "reconciling", "closed", "locked"]
+            .iter()
+            .map(|s| next_period_statuses(s).len())
+            .sum();
+        assert_eq!(offered, edges.len());
+        for (from, to) in edges {
+            assert!(next_period_statuses(from).contains(&to), "{from} -> {to}");
+        }
+        assert!(next_period_statuses("unknown").is_empty());
     }
 }

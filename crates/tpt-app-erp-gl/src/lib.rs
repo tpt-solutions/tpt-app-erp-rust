@@ -39,6 +39,8 @@ pub enum GlMsg {
     LoadTrialBalance,
     LoadIncomeStatement,
     LoadBalanceSheet,
+    LoadPeriods,
+    MovePeriod { name: String, to: String },
 }
 
 /// Wrap a GL message for the shell.
@@ -83,6 +85,7 @@ impl Module for GlModule {
                 "/gl/reports/balance-sheet",
                 Access::Roles(REPORT_ROLES),
             ),
+            NavLink::new("Periods", "/gl/periods", Access::Roles(REPORT_ROLES)),
         ]
     }
 
@@ -93,6 +96,7 @@ impl Module for GlModule {
         let trial_state = state.clone();
         let income_state = state.clone();
         let sheet_state = state.clone();
+        let periods_state = state.clone();
         vec![
             Screen::new("/gl", Access::SignedIn, move |_: &Params| {
                 views::accounts(&accounts_state, &gl_state(&accounts_state))
@@ -124,6 +128,11 @@ impl Module for GlModule {
                 "/gl/reports/balance-sheet",
                 Access::Roles(REPORT_ROLES),
                 move |_: &Params| views::balance_sheet(&sheet_state, &gl_state(&sheet_state)),
+            ),
+            Screen::new(
+                "/gl/periods",
+                Access::Roles(REPORT_ROLES),
+                move |_: &Params| views::periods(&periods_state, &gl_state(&periods_state)),
             ),
         ]
     }
@@ -167,6 +176,8 @@ impl Module for GlModule {
             GlMsg::LoadTrialBalance => state::load_trial_balance(state, &gl),
             GlMsg::LoadIncomeStatement => state::load_income_statement(state, &gl),
             GlMsg::LoadBalanceSheet => state::load_balance_sheet(state, &gl),
+            GlMsg::LoadPeriods => state::load_periods(state, &gl),
+            GlMsg::MovePeriod { name, to } => state::move_period(state, &gl, &name, &to),
         }
         Update::Stay
     }

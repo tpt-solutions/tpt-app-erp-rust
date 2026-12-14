@@ -4,7 +4,8 @@
 
 use std::rc::Rc;
 
-use tpt_app_erp_core::api::gl::{Account, Balance, BalanceRow, Side};
+use tpt_app_erp_core::api::gl::{next_period_statuses, Account, Balance, BalanceRow, Side};
+use tpt_app_erp_core::auth::POSTING_ROLES;
 use tpt_app_erp_core::app::{AppState, Msg};
 use tpt_app_erp_core::lines::SubmitBlock;
 use tpt_app_erp_core::money::{format_amount, format_server_amount};
@@ -13,7 +14,7 @@ use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
     accounts_slot, balance_sheet_slot, balance_slot_loaded, blocking_reason, income_slot, is_debit,
-    trial_slot, Draft, GlState, PostState, Slot, SortKey,
+    periods_slot, trial_slot, Draft, GlState, PostState, Slot, SortKey,
 };
 use crate::{msg, GlMsg};
 
@@ -171,6 +172,56 @@ fn balance_section(c: &mut ContainerBuilder<Msg>, title: &str, rows: &[BalanceRo
         );
     }))
     .class("table-scroll");
+}
+
+/// The periods and their close status (`GET /gl/periods`). A period's move buttons show only for the
+/// posting roles, and only the steps the close allows from its status. The server checks each move;
+/// a refused one is shown beside the list.
+pub fn periods(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
+    let slot = periods_slot(state, gl);
+    let refused = gl.period_error.get();
+    let can_move = state
+        .session
+        .current()
+        .is_some_and(|session| session.has_any_role(POSTING_ROLES));
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Periods".to_string());
+        c.button("Refresh").on_click(msg(GlMsg::LoadPeriods));
+        if let Some(error) = &refused {
+            c.with(ui::alert(&error.user_message()));
+        }
+        match slot {
+            Slot::Idle | Slot::Loading(_) => {
+                c.text("Loading periods…");
+            }
+            Slot::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+            Slot::Ready(periods) if periods.is_empty() => {
+                c.text("No periods for this tenant.");
+            }
+            Slot::Ready(periods) => {
+                c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                    t.data_grid(
+                        ["Period", "Status"],
+                        periods.iter().map(|p| [p.name.clone(), p.status.clone()]),
+                    );
+                }))
+                .class("table-scroll");
+                if can_move {
+                    for period in &periods {
+                        for to in next_period_statuses(&period.status) {
+                            c.button(format!("Move {} to {}", period.name, to))
+                                .on_click(msg(GlMsg::MovePeriod {
+                                    name: period.name.clone(),
+                                    to: (*to).to_string(),
+                                }));
+                        }
+                    }
+                }
+            }
+        }
+    })
 }
 
 /// Chart of accounts (spec UC2): a sortable table, with a link from each row to its balance.

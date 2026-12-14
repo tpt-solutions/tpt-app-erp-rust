@@ -823,3 +823,95 @@ fn a_report_failure_shows_the_fixed_message_not_backend_text() {
         assert!(!text.contains("reporting.rs"), "{path}: backend detail leaked: {text}");
     }
 }
+
+const PERIODS: &str = r#"{"periods":[{"name":"2026-11","status":"closed"},{"name":"2026-12","status":"open"}]}"#;
+const GET_PERIODS: &str = "GET /api/gl/periods";
+const PERIODS_PATH: &str = "/gl/periods";
+
+#[test]
+fn an_accountant_sees_each_period_and_only_the_moves_its_status_allows() {
+    let server = FakeServer::new();
+    server.answer(GET_PERIODS, 200, PERIODS);
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, PERIODS_PATH);
+    let text = all_text(&screen);
+    assert!(text.contains("2026-12 open"), "{text}");
+    assert!(text.contains("Move 2026-12 to soft_close"), "{text}");
+    assert!(text.contains("Move 2026-11 to locked"), "{text}");
+    assert!(text.contains("Move 2026-11 to reconciling"), "{text}");
+    assert!(!text.contains("Move 2026-12 to closed"), "an open period cannot skip to closed: {text}");
+    assert_accessible(&screen);
+}
+
+#[test]
+fn a_viewer_reads_the_periods_but_is_offered_no_move() {
+    let server = FakeServer::new();
+    server.answer(GET_PERIODS, 200, PERIODS);
+    let state = signed_in(&server, VIEWER);
+    let text = all_text(&render(&state, PERIODS_PATH));
+    assert!(text.contains("2026-12 open"), "{text}");
+    assert!(!text.contains("Move "), "{text}");
+}
+
+#[test]
+fn a_move_is_posted_and_the_list_is_loaded_again() {
+    let server = FakeServer::new();
+    server.answer(GET_PERIODS, 200, PERIODS);
+    server.answer(
+        "POST /api/gl/periods/2026-12/transition",
+        200,
+        r#"{"name":"2026-12","status":"soft_close"}"#,
+    );
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, PERIODS_PATH);
+    server.answer(
+        GET_PERIODS,
+        200,
+        r#"{"periods":[{"name":"2026-11","status":"closed"},{"name":"2026-12","status":"soft_close"}]}"#,
+    );
+    gl(
+        &state,
+        GlMsg::MovePeriod {
+            name: "2026-12".into(),
+            to: "soft_close".into(),
+        },
+    );
+    let posted = server.requests("POST /api/gl/periods/2026-12/transition");
+    assert_eq!(posted.len(), 1);
+    assert_eq!(posted[0].body.as_deref(), Some(r#"{"to":"soft_close"}"#));
+    let text = all_text(&render(&state, PERIODS_PATH));
+    assert!(text.contains("2026-12 soft_close"), "{text}");
+    assert!(!text.contains("does not"), "no error after a move that worked: {text}");
+}
+
+#[test]
+fn a_refused_move_is_shown_with_the_servers_reason() {
+    let server = FakeServer::new();
+    server.answer(GET_PERIODS, 200, PERIODS);
+    server.answer(
+        "POST /api/gl/periods/2026-11/transition",
+        422,
+        r#"{"error":"the trial balance does not balance, so the period cannot close"}"#,
+    );
+    let state = signed_in(&server, ACCOUNTANT);
+    render(&state, PERIODS_PATH);
+    gl(
+        &state,
+        GlMsg::MovePeriod {
+            name: "2026-11".into(),
+            to: "locked".into(),
+        },
+    );
+    let text = all_text(&render(&state, PERIODS_PATH));
+    assert!(text.contains("the trial balance does not balance"), "{text}");
+}
+
+#[test]
+fn a_role_outside_the_report_roles_is_refused_the_periods() {
+    let server = FakeServer::new();
+    server.answer(GET_PERIODS, 200, PERIODS);
+    let state = signed_in(&server, r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#);
+    let refused = all_text(&render(&state, PERIODS_PATH));
+    assert!(refused.contains("Not allowed"), "{refused}");
+    assert!(server.requests(GET_PERIODS).is_empty());
+}

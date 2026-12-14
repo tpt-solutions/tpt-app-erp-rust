@@ -11,7 +11,8 @@ use std::rc::Rc;
 
 use tpt_app_erp_core::api::diagnostics::record_failure;
 use tpt_app_erp_core::api::gl::{
-    self, Account, Balance, BalanceSheet, IncomeStatement, Leg, PostRequest, Side, TrialBalance,
+    self, Account, Balance, BalanceSheet, IncomeStatement, Leg, Period, PostRequest, Side,
+    TrialBalance,
 };
 use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method};
 use tpt_app_erp_core::app::{now_unix, AppState};
@@ -100,6 +101,9 @@ pub struct GlState {
     pub trial: Signal<Slot<TrialBalance>>,
     pub income: Signal<Slot<IncomeStatement>>,
     pub balance_sheet: Signal<Slot<BalanceSheet>>,
+    pub periods: Signal<Slot<Vec<Period>>>,
+    /// The last refused period move, shown beside the list until the next move.
+    pub period_error: Signal<Option<ApiError>>,
     pub sort: Signal<SortKey>,
     pub draft: Signal<Draft>,
     pub post: Signal<PostState>,
@@ -115,6 +119,8 @@ impl Default for GlState {
             trial: Signal::new(Slot::Idle),
             income: Signal::new(Slot::Idle),
             balance_sheet: Signal::new(Slot::Idle),
+            periods: Signal::new(Slot::Idle),
+            period_error: Signal::new(None),
             sort: Signal::new(SortKey::Code),
             draft: Signal::new(Draft::blank()),
             post: Signal::new(PostState::Idle),
@@ -133,6 +139,8 @@ impl GlState {
             self.trial.set(Slot::Idle);
             self.income.set(Slot::Idle);
             self.balance_sheet.set(Slot::Idle);
+            self.periods.set(Slot::Idle);
+            self.period_error.set(None);
             self.draft.set(Draft::blank());
             self.post.set(PostState::Idle);
         }
@@ -275,6 +283,35 @@ pub fn load_balance_sheet(state: &AppState, gl: &Rc<GlState>) {
 /// The balance sheet when it has not been asked for yet, then what is there now.
 pub fn balance_sheet_slot(state: &AppState, gl: &Rc<GlState>) -> Slot<BalanceSheet> {
     report_slot(state, gl, &gl.balance_sheet, load_balance_sheet)
+}
+
+/// Load the periods and their close status (`GET /gl/periods`).
+pub fn load_periods(state: &AppState, gl: &Rc<GlState>) {
+    load_report(state, gl, &gl.periods, "/gl/periods", gl::decode_periods);
+}
+
+/// The periods when they have not been asked for yet, then what is there now.
+pub fn periods_slot(state: &AppState, gl: &Rc<GlState>) -> Slot<Vec<Period>> {
+    report_slot(state, gl, &gl.periods, load_periods)
+}
+
+/// Move a period to `to` (`POST /gl/periods/{name}/transition`). On success the list is loaded again;
+/// a refused move is kept for the screen to show.
+pub fn move_period(state: &AppState, gl: &Rc<GlState>, name: &str, to: &str) {
+    gl.period_error.set(None);
+    let app = state.clone();
+    let gl_done = gl.clone();
+    send(
+        state,
+        Method::Post,
+        format!("/gl/periods/{name}/transition"),
+        Some(gl::period_move_body(to)),
+        gl::decode_period,
+        move |result| match result {
+            Ok(_) => load_periods(&app, &gl_done),
+            Err(error) => gl_done.period_error.set(Some(error)),
+        },
+    );
 }
 
 /// Load one account's balance.
