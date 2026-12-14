@@ -666,3 +666,20 @@ the total, the empty case, and accessibility). `cargo clippy -p tpt-app-erp-ap -
 is clean.
 
 Not built: the approval queue and the match panel.
+
+## 2026-12-14, gl trial balance (read-only screen)
+
+The trial balance reads `GET /gl/trial-balance` (the server's path, from `examples/gl/src/http.rs`; the
+GL doc row used to say `/gl/reports/trial-balance`, now corrected) and shows the server's `balanced`
+answer, its total debits and credits, and each account's code, name, type, debits, credits and balance.
+The screen sums nothing; it shows what the server computed. The screen is at `/gl/reports/trial-balance`,
+reached from a new nav link "Trial balance" for the roles the server's `READ_ROLES` names (`accountant`,
+`viewer`, `admin`). "Refresh" reloads it.
+
+Tests: the core decoder (2 unit tests) and five screen tests in `tests/gl_screens.rs`: a balanced ledger
+shows the balanced line, the totals and a row, and loads once on first view; an unbalanced ledger says so
+and shows the server's totals; Refresh loads again; a role outside the report roles is refused and sends
+no request; a server failure shows the fixed message. `cargo test --all-features --test gl_screens` passes
+(38 tests). `cargo clippy -p tpt-app-erp-gl -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
+
+Not built: the income statement, the balance sheet and the periods screen.
