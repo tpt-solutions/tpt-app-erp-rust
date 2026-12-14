@@ -245,7 +245,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A16 on master (895653f)
   - [x] server routes live (tpt-erp-rust cmms crate: assets and meters, work orders with assignee rules, time and parts, preventive schedules run on the server, backlog and downtime; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-cmms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the backlog is built, 2026-12-15, at `/cmms/backlog`; still open: the technician's list, and downtime, which the server's backlog reply does not carry)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 4: sales, subscriptions, assets, projects

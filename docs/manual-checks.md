@@ -804,3 +804,16 @@ lease is in arrears, and a tenant is refused without a request. `cargo clippy -p
 --all-targets -- -D warnings` is clean.
 
 Not built: the occupancy calendar and the owner statement.
+
+## 2026-12-15, cmms backlog (read-only screen)
+
+The backlog at `/cmms/backlog` reads `GET /cmms/backlog`: the count of open work orders (not closed or
+rejected), the count by priority, and the open order ids. The screen shows the total and two tables. The
+server computes the counts. The roles are the server's `PLANNER_ROLES` (`planner`, `admin`), as the doc says.
+
+The doc's downtime part is not built: the server's backlog reply has no downtime field, so there is nothing
+to show. The technician's handheld list is also not built.
+
+Tests: unit tests in `backlog.rs` (the server shape and a malformed body) and two integration tests: a planner
+sees the total, the priority counts and the order ids; an empty backlog says so, and a viewer is refused.
+`cargo clippy -p tpt-app-erp-cmms --all-targets -- -D warnings` is clean.
