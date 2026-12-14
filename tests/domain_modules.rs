@@ -1690,6 +1690,141 @@ fn a_billing_admin_starts_a_run_and_sees_its_invoices_and_failures() {
 }
 
 #[test]
+fn a_dispatcher_sees_a_drivers_hours_only_under_that_driver_and_a_refused_driver_sees_the_refusal() {
+    use tpt_app_erp_tms::hours::HoursMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/tms/drivers/d1/hours",
+        200,
+        r#"{"driver":"d1","driving_used_s":11100,"driving_left_s":3600,"on_duty_used_s":36000,"on_duty_left_s":14400,"break_required":true,"compliant":false}"#,
+    );
+    server.answer("GET /api/tms/drivers/d2/hours", 403, r#"{"error":"forbidden"}"#);
+    let dispatcher = signed_in(&server, r#"{"sub":"disp","tenant":"acme","roles":["dispatcher"]}"#);
+    apply(&dispatcher, &modules(), Msg::Module(Rc::new(HoursMsg::Load("d1".into()))));
+    let text = all_text(&render(&dispatcher, "/tms/drivers/d1"));
+    assert!(text.contains("Driving: 3h 05m used, 1h 00m left in the window."), "{text}");
+    assert!(text.contains("A rest break is due before more driving."), "{text}");
+    assert!(text.contains("Not compliant with the hours-of-service rules."), "{text}");
+    assert!(!all_text(&render(&dispatcher, "/tms/drivers/d9")).contains("Driving:"));
+    assert_accessible(&render(&dispatcher, "/tms/drivers/d1"));
+
+    apply(&dispatcher, &modules(), Msg::Module(Rc::new(HoursMsg::Load("d2".into()))));
+    assert!(all_text(&render(&dispatcher, "/tms/drivers/d2")).contains("Your role does not allow this action."));
+}
+
+#[test]
+fn the_returns_list_shows_only_checked_out_bookings_due_today() {
+    use tpt_app_erp_rent::returns::{today, ReturnsMsg};
+    let day = today();
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/rent/bookings",
+        200,
+        &format!(
+            r#"{{"bookings":[{{"id":"b1","resource":"van-1","customer":"c1","end":"{day}T17:00:00Z","status":"CheckedOut"}},{{"id":"b2","resource":"van-2","customer":"c2","end":"2099-01-01T09:00:00Z","status":"CheckedOut"}},{{"id":"b3","resource":"van-3","customer":"c3","end":"{day}T10:00:00Z","status":"Confirmed"}}]}}"#
+        ),
+    );
+    let agent = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["agent"]}"#);
+    apply(&agent, &modules(), Msg::Module(Rc::new(ReturnsMsg::Load)));
+    let text = all_text(&render(&agent, "/rent/returns"));
+    assert!(text.contains(&format!("Booking b1: resource van-1, customer c1, due back {day}T17:00:00Z.")), "{text}");
+    assert!(!text.contains("Booking b2"), "a return due on another day is not listed: {text}");
+    assert!(!text.contains("Booking b3"), "a booking not out is not listed: {text}");
+    assert_accessible(&render(&agent, "/rent/returns"));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/rent/returns")).contains("Not allowed"));
+}
+
+#[test]
+fn a_project_budget_shows_its_figures_only_under_its_own_route() {
+    use tpt_app_erp_psa::budget::BudgetMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/psa/projects/p1/budget",
+        200,
+        r#"{"budget":{"amount":"10000","currency":"USD"},"actual":{"amount":"2500","currency":"USD"},"remaining":{"amount":"7500","currency":"USD"}}"#,
+    );
+    let finance = signed_in(&server, r#"{"sub":"f","tenant":"acme","roles":["finance"]}"#);
+    apply(&finance, &modules(), Msg::Module(Rc::new(BudgetMsg::Load("p1".into()))));
+    let text = all_text(&render(&finance, "/psa/projects/p1/budget"));
+    assert!(text.contains("Budget 10,000.00 USD."), "{text}");
+    assert!(text.contains("Used so far 2,500.00 USD."), "{text}");
+    assert!(text.contains("Remaining 7,500.00 USD."), "{text}");
+    assert!(!all_text(&render(&finance, "/psa/projects/p2/budget")).contains("Budget 10,000.00"));
+    assert_accessible(&render(&finance, "/psa/projects/p1/budget"));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/psa/projects/p1/budget")).contains("Not allowed"));
+}
+
+#[test]
+fn a_receiver_receives_a_line_of_an_open_order_and_a_bad_line_sends_nothing() {
+    use tpt_app_erp_proc::receive::ReceiveMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/proc/orders",
+        200,
+        r#"{"orders":[{"id":"o1","status":"Approved","supplier":"Acme Parts","expected":"2026-12-20","lines":[{"line":1,"item":"Bolt M8","qty":"100","received":"0"},{"line":2,"item":"Washer","qty":"50","received":"0"}]},{"id":"o2","status":"Closed","supplier":"Other","expected":"2026-12-01","lines":[]}]}"#,
+    );
+    server.answer("POST /api/proc/orders/o1/receipts", 201, r#"{"receipt":"r1"}"#);
+    let receiver = signed_in(&server, r#"{"sub":"w","tenant":"acme","roles":["receiver"]}"#);
+    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Load)));
+    let text = all_text(&render(&receiver, "/proc/receive"));
+    assert!(text.contains("Order o1 from Acme Parts, expected 2026-12-20"), "{text}");
+    assert!(text.contains("Line 2: Washer ordered 50, received 0."), "{text}");
+    assert!(!text.contains("Order o2"), "a closed order is not open for receipt: {text}");
+
+    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Typed { order: "o1".into(), field: "line".into(), text: "two".into() })));
+    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Typed { order: "o1".into(), field: "qty".into(), text: "5".into() })));
+    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Receive("o1".into()))));
+    assert!(server.requests("POST /api/proc/orders/o1/receipts").is_empty());
+    assert!(all_text(&render(&receiver, "/proc/receive")).contains("Enter the order line number as a whole number."));
+
+    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Typed { order: "o1".into(), field: "line".into(), text: "2".into() })));
+    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Receive("o1".into()))));
+    let sent = server.requests("POST /api/proc/orders/o1/receipts");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(body.contains("\"line\":2") && body.contains("\"qty\":\"5\""), "{body}");
+    assert!(all_text(&render(&receiver, "/proc/receive")).contains("Received the goods."));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/proc/receive")).contains("Not allowed"));
+}
+
+#[test]
+fn a_deal_detail_shows_its_activities_only_under_its_own_route() {
+    use tpt_app_erp_crm::deal::DealMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/crm/deals/d1",
+        200,
+        r#"{"id":"d1","account":"a1","name":"Pump order","stage":"Proposal","amount":{"amount":"5000","currency":"USD"},"probability":"0.4","close_date":"2026-12-31","owner":"ana"}"#,
+    );
+    server.answer("GET /api/crm/deals/d9", 404, r#"{"error":"deal not found"}"#);
+    server.answer(
+        "GET /api/crm/activities",
+        200,
+        r#"{"activities":[{"id":"x1","kind":"call","subject":"Chase quote","deal":"d1","due":"2026-12-20","done":false,"owner":"ana"},{"id":"x2","kind":"note","subject":"Other deal note","deal":"d2","due":null,"done":true,"owner":"ben"}]}"#,
+    );
+    let rep = signed_in(&server, r#"{"sub":"ana","tenant":"acme","roles":["rep"]}"#);
+    apply(&rep, &modules(), Msg::Module(Rc::new(DealMsg::Load("d1".into()))));
+    let text = all_text(&render(&rep, "/crm/deals/d1"));
+    assert!(text.contains("Stage Proposal, amount 5,000.00 USD, probability 0.4, owner ana."), "{text}");
+    assert!(text.contains("Close date 2026-12-31."), "{text}");
+    assert!(text.contains("call 2026-12-20: Chase quote (open), owner ana."), "{text}");
+    assert!(!text.contains("Other deal note"), "another deal's activity is not shown: {text}");
+    assert_accessible(&render(&rep, "/crm/deals/d1"));
+
+    apply(&rep, &modules(), Msg::Module(Rc::new(DealMsg::Load("d9".into()))));
+    assert!(all_text(&render(&rep, "/crm/deals/d9")).contains("That item was not found."));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["finance"]}"#);
+    assert!(all_text(&render(&viewer, "/crm/deals/d1")).contains("Not allowed"));
+}
+
+#[test]
 fn the_asset_register_shows_each_category_and_the_totals() {
     use tpt_app_erp_fa::register::RegisterMsg;
     let server = FakeServer::new();
