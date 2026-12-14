@@ -1386,6 +1386,36 @@ fn the_rent_availability_check_says_free_or_lists_the_overlapping_bookings() {
 }
 
 #[test]
+fn an_owner_sees_their_statement_and_another_owners_is_not_shown_under_the_route() {
+    use tpt_app_erp_re::owner::OwnerMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/re/owners/o1/statement",
+        200,
+        r#"{"owner":"o1","properties":2,"charged":{"amount":"1200","currency":"USD"},"received":{"amount":"1000","currency":"USD"},"balance":{"amount":"200","currency":"USD"}}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"o1","tenant":"acme","roles":["owner"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(OwnerMsg::Load("o1".into()))));
+    let text = all_text(&render(&state, "/re/owners/o1/statement"));
+    assert!(
+        text.contains("2 properties: charged 1,200.00 USD, received 1,000.00 USD, balance owed 200.00 USD."),
+        "{text}"
+    );
+    assert!(!all_text(&render(&state, "/re/owners/o2/statement")).contains("balance owed"));
+
+    server.answer(
+        "GET /api/re/owners/o3/statement",
+        403,
+        r#"{"error":"an owner reads only their own statement"}"#,
+    );
+    apply(&state, &modules(), Msg::Module(Rc::new(OwnerMsg::Load("o3".into()))));
+    assert!(all_text(&render(&state, "/re/owners/o3/statement")).contains("Your role does not allow this action."));
+
+    let outsider = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["tenant"]}"#);
+    assert!(all_text(&render(&outsider, "/re/owners/o1/statement")).contains("Not allowed"));
+}
+
+#[test]
 fn the_asset_register_shows_each_category_and_the_totals() {
     use tpt_app_erp_fa::register::RegisterMsg;
     let server = FakeServer::new();
