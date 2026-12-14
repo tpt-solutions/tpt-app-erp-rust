@@ -3471,3 +3471,154 @@ fn the_rent_calendar_draws_each_booking_on_its_resource_and_a_cancelled_one_is_l
     let outsider = signed_in(&server, r#"{"sub":"x","tenant":"acme","roles":["sales"]}"#);
     assert!(all_text(&render(&outsider, "/rent/calendar")).contains("Not allowed"));
 }
+
+#[test]
+fn an_inspector_marks_each_item_saves_the_answers_and_completes_the_inspection() {
+    use tpt_app_erp_qms::runner::RunnerMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/qms/inspections/i1",
+        200,
+        r#"{"id":"i1","subject":"Hull 7","status":"Open","outcome":null,"items":[{"index":0,"text":"Seal intact","kind":"pass_fail","result":null},{"index":1,"text":"Torque","kind":"number","min":"10","max":"12","result":null}]}"#,
+    );
+    server.answer("PUT /api/qms/inspections/i1", 200, r#"{"id":"i1"}"#);
+    server.answer(
+        "POST /api/qms/inspections/i1/complete",
+        200,
+        r#"{"id":"i1","status":"Completed"}"#,
+    );
+    let inspector = signed_in(
+        &server,
+        r#"{"sub":"i","tenant":"acme","roles":["inspector"]}"#,
+    );
+    apply(
+        &inspector,
+        &modules(),
+        Msg::Module(Rc::new(RunnerMsg::Load("i1".into()))),
+    );
+    let page = render(&inspector, "/qms/inspections/i1/run");
+    let text = all_text(&page);
+    assert!(text.contains("Subject: Hull 7. Status: Open."), "{text}");
+    assert!(
+        text.contains("Pass item 1") && text.contains("Fail item 1"),
+        "{text}"
+    );
+    assert_accessible(&page);
+
+    apply(
+        &inspector,
+        &modules(),
+        Msg::Module(Rc::new(RunnerMsg::Mark {
+            item: 0,
+            pass: true,
+        })),
+    );
+    apply(
+        &inspector,
+        &modules(),
+        Msg::Module(Rc::new(RunnerMsg::Typed {
+            item: 1,
+            text: "eleven".into(),
+        })),
+    );
+    apply(
+        &inspector,
+        &modules(),
+        Msg::Module(Rc::new(RunnerMsg::Save { id: "i1".into() })),
+    );
+    assert!(
+        server.requests("PUT /api/qms/inspections/i1").is_empty(),
+        "a number that is not a number is not sent"
+    );
+
+    apply(
+        &inspector,
+        &modules(),
+        Msg::Module(Rc::new(RunnerMsg::Typed {
+            item: 1,
+            text: "11.5".into(),
+        })),
+    );
+    apply(
+        &inspector,
+        &modules(),
+        Msg::Module(Rc::new(RunnerMsg::Save { id: "i1".into() })),
+    );
+    let saved = server.requests("PUT /api/qms/inspections/i1");
+    assert_eq!(saved.len(), 1);
+    let body = saved[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"item\":0,\"pass\":true") && body.contains("\"value\":\"11.5\""),
+        "{body}"
+    );
+    assert_eq!(
+        server.requests("GET /api/qms/inspections/i1").len(),
+        2,
+        "the inspection is read again after saving"
+    );
+
+    apply(
+        &inspector,
+        &modules(),
+        Msg::Module(Rc::new(RunnerMsg::Complete { id: "i1".into() })),
+    );
+    assert_eq!(
+        server
+            .requests("POST /api/qms/inspections/i1/complete")
+            .len(),
+        1
+    );
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/qms/inspections/i1/run")).contains("Not allowed"));
+}
+
+#[test]
+fn an_asset_shows_its_breakdown_downtime_and_its_depreciation_schedule_only_under_its_own_route() {
+    use tpt_app_erp_cmms::downtime::DowntimeMsg;
+    use tpt_app_erp_fa::schedule::ScheduleMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/cmms/assets/a1/downtime",
+        200,
+        r#"{"events":[{"work_order":"wo1","started_at":"2026-12-01T08:00:00Z","completed_at":"2026-12-01T10:30:00Z","hours":"2.50"}],"total_hours":"2.50"}"#,
+    );
+    server.answer(
+        "GET /api/fa/assets/f1/schedule",
+        200,
+        r#"{"periods":[{"period":"2026-12","depreciation":{"amount":"250.00","currency":"USD"},"accumulated":{"amount":"250.00","currency":"USD"},"net":{"amount":"9750.00","currency":"USD"}}]}"#,
+    );
+    let planner = signed_in(
+        &server,
+        r#"{"sub":"p","tenant":"acme","roles":["planner"]}"#,
+    );
+    apply(
+        &planner,
+        &modules(),
+        Msg::Module(Rc::new(DowntimeMsg::Load("a1".into()))),
+    );
+    let downtime = all_text(&render(&planner, "/cmms/assets/a1/downtime"));
+    assert!(
+        downtime.contains("Total downtime 2.50 hours."),
+        "{downtime}"
+    );
+    assert!(
+        downtime.contains("Work order wo1: from 2026-12-01T08:00:00Z"),
+        "{downtime}"
+    );
+    assert!(!all_text(&render(&planner, "/cmms/assets/a2/downtime")).contains("Total downtime"));
+    assert_accessible(&render(&planner, "/cmms/assets/a1/downtime"));
+
+    let accountant = signed_in(
+        &server,
+        r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#,
+    );
+    apply(
+        &accountant,
+        &modules(),
+        Msg::Module(Rc::new(ScheduleMsg::Load("f1".into()))),
+    );
+    let schedule = all_text(&render(&accountant, "/fa/assets/f1/schedule"));
+    assert!(schedule.contains("Period 2026-12: charge 250.00 USD, accumulated 250.00 USD, net book value 9,750.00 USD."), "{schedule}");
+    assert_accessible(&render(&accountant, "/fa/assets/f1/schedule"));
+}
