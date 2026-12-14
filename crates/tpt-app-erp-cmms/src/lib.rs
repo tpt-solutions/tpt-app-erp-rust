@@ -6,6 +6,7 @@
 //! list (a handheld layout) is not built here.
 
 pub mod backlog;
+pub mod downtime;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
@@ -159,6 +160,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("cmms", RESOURCES)) as Box<dyn Module>,
             Box::new(backlog::BacklogModule),
+            Box::new(downtime::DowntimeModule),
         ],
     )
 }
