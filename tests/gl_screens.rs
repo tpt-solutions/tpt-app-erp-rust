@@ -681,10 +681,20 @@ fn accountant_reads_the_trial_balance_and_it_says_whether_the_books_balance() {
     let screen = render(&state, TRIAL_PATH);
     let text = all_text(&screen);
     assert!(text.contains("The books balance"), "{text}");
-    assert!(text.contains("Total debits 100.00, total credits 100.00."), "{text}");
-    assert!(text.contains("1000 Zeta Bank asset 100.00 0.00 100.00"), "{text}");
+    assert!(
+        text.contains("Total debits 100.00, total credits 100.00."),
+        "{text}"
+    );
+    assert!(
+        text.contains("1000 Zeta Bank asset 100.00 0.00 100.00"),
+        "{text}"
+    );
     assert_accessible(&screen);
-    assert_eq!(server.requests(GET_TRIAL).len(), 1, "the first view loads once");
+    assert_eq!(
+        server.requests(GET_TRIAL).len(),
+        1,
+        "the first view loads once"
+    );
 }
 
 #[test]
@@ -694,7 +704,10 @@ fn an_unbalanced_trial_balance_says_so_and_shows_the_servers_totals() {
     let state = signed_in(&server, ACCOUNTANT);
     let text = all_text(&render(&state, TRIAL_PATH));
     assert!(text.contains("The books do not balance"), "{text}");
-    assert!(text.contains("Total debits 100.00, total credits 90.00."), "{text}");
+    assert!(
+        text.contains("Total debits 100.00, total credits 90.00."),
+        "{text}"
+    );
 }
 
 #[test]
@@ -713,10 +726,16 @@ fn refresh_loads_the_trial_balance_again() {
 fn a_role_outside_the_report_roles_is_refused_the_trial_balance() {
     let server = FakeServer::new();
     server.answer(GET_TRIAL, 200, TRIAL_BALANCED);
-    let state = signed_in(&server, r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#,
+    );
     let refused = all_text(&render(&state, TRIAL_PATH));
     assert!(refused.contains("Not allowed"), "{refused}");
-    assert!(server.requests(GET_TRIAL).is_empty(), "a refused screen sends no request");
+    assert!(
+        server.requests(GET_TRIAL).is_empty(),
+        "a refused screen sends no request"
+    );
 }
 
 #[test]
@@ -802,7 +821,10 @@ fn a_role_outside_the_report_roles_is_refused_both_reports() {
     let server = FakeServer::new();
     server.answer(GET_INCOME, 200, INCOME);
     server.answer(GET_SHEET, 200, SHEET_BALANCED);
-    let state = signed_in(&server, r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#,
+    );
     for path in [INCOME_PATH, SHEET_PATH] {
         let refused = all_text(&render(&state, path));
         assert!(refused.contains("Not allowed"), "{path}: {refused}");
@@ -819,12 +841,19 @@ fn a_report_failure_shows_the_fixed_message_not_backend_text() {
     let state = signed_in(&server, ACCOUNTANT);
     for path in [INCOME_PATH, SHEET_PATH] {
         let text = all_text(&render(&state, path));
-        assert!(text.contains(&ApiError::Internal.user_message()), "{path}: {text}");
-        assert!(!text.contains("reporting.rs"), "{path}: backend detail leaked: {text}");
+        assert!(
+            text.contains(&ApiError::Internal.user_message()),
+            "{path}: {text}"
+        );
+        assert!(
+            !text.contains("reporting.rs"),
+            "{path}: backend detail leaked: {text}"
+        );
     }
 }
 
-const PERIODS: &str = r#"{"periods":[{"name":"2026-11","status":"closed"},{"name":"2026-12","status":"open"}]}"#;
+const PERIODS: &str =
+    r#"{"periods":[{"name":"2026-11","status":"closed"},{"name":"2026-12","status":"open"}]}"#;
 const GET_PERIODS: &str = "GET /api/gl/periods";
 const PERIODS_PATH: &str = "/gl/periods";
 
@@ -839,7 +868,10 @@ fn an_accountant_sees_each_period_and_only_the_moves_its_status_allows() {
     assert!(text.contains("Move 2026-12 to soft_close"), "{text}");
     assert!(text.contains("Move 2026-11 to locked"), "{text}");
     assert!(text.contains("Move 2026-11 to reconciling"), "{text}");
-    assert!(!text.contains("Move 2026-12 to closed"), "an open period cannot skip to closed: {text}");
+    assert!(
+        !text.contains("Move 2026-12 to closed"),
+        "an open period cannot skip to closed: {text}"
+    );
     assert_accessible(&screen);
 }
 
@@ -881,7 +913,10 @@ fn a_move_is_posted_and_the_list_is_loaded_again() {
     assert_eq!(posted[0].body.as_deref(), Some(r#"{"to":"soft_close"}"#));
     let text = all_text(&render(&state, PERIODS_PATH));
     assert!(text.contains("2026-12 soft_close"), "{text}");
-    assert!(!text.contains("does not"), "no error after a move that worked: {text}");
+    assert!(
+        !text.contains("does not"),
+        "no error after a move that worked: {text}"
+    );
 }
 
 #[test]
@@ -903,14 +938,20 @@ fn a_refused_move_is_shown_with_the_servers_reason() {
         },
     );
     let text = all_text(&render(&state, PERIODS_PATH));
-    assert!(text.contains("the trial balance does not balance"), "{text}");
+    assert!(
+        text.contains("the trial balance does not balance"),
+        "{text}"
+    );
 }
 
 #[test]
 fn a_role_outside_the_report_roles_is_refused_the_periods() {
     let server = FakeServer::new();
     server.answer(GET_PERIODS, 200, PERIODS);
-    let state = signed_in(&server, r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#,
+    );
     let refused = all_text(&render(&state, PERIODS_PATH));
     assert!(refused.contains("Not allowed"), "{refused}");
     assert!(server.requests(GET_PERIODS).is_empty());

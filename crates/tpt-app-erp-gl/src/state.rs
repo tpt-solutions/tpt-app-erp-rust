@@ -245,7 +245,13 @@ fn report_slot<T: Clone + 'static>(
 
 /// Load the trial balance (`GET /gl/trial-balance`).
 pub fn load_trial_balance(state: &AppState, gl: &Rc<GlState>) {
-    load_report(state, gl, &gl.trial, "/gl/trial-balance", gl::decode_trial_balance);
+    load_report(
+        state,
+        gl,
+        &gl.trial,
+        "/gl/trial-balance",
+        gl::decode_trial_balance,
+    );
 }
 
 /// The trial balance when it has not been asked for yet, then what is there now.

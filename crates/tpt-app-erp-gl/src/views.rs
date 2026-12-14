@@ -5,8 +5,8 @@
 use std::rc::Rc;
 
 use tpt_app_erp_core::api::gl::{next_period_statuses, Account, Balance, BalanceRow, Side};
-use tpt_app_erp_core::auth::POSTING_ROLES;
 use tpt_app_erp_core::app::{AppState, Msg};
+use tpt_app_erp_core::auth::POSTING_ROLES;
 use tpt_app_erp_core::lines::SubmitBlock;
 use tpt_app_erp_core::money::{format_amount, format_server_amount};
 use tpt_app_erp_core::ui;
@@ -77,7 +77,8 @@ pub fn income_statement(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
     let slot = income_slot(state, gl);
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Income statement".to_string());
-        c.button("Refresh").on_click(msg(GlMsg::LoadIncomeStatement));
+        c.button("Refresh")
+            .on_click(msg(GlMsg::LoadIncomeStatement));
         match slot {
             Slot::Idle | Slot::Loading(_) => {
                 c.text("Loading income statement…");
