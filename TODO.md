@@ -207,7 +207,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A13 on master (c42b1c7)
   - [x] server routes live (tpt-erp-rust ap crate: vendors, bills with approval, payments, dual-control bank changes, ageing; erp-server mount and role gate; match is two-way only until proc and receipts exist)
   - [x] module crate `tpt-app-erp-ap` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the payables ageing report is built, 2026-12-14, at `/ap/ageing`; still open: the approval queue and the match panel, which the crate doc names as bespoke screens)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **proc**: Procurement (server: new vertical; asks: A14)
   - [x] design doc ([proc.md](docs/domains/proc.md))

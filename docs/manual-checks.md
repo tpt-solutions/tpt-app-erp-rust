@@ -649,3 +649,20 @@ Checks: `cargo test -p oms` in tpt-erp-rust passes (34 tests, 1 ignored); `cargo
 return` passes (the state test covers the Reject step per state).
 
 Not built: rejecting an authorised or received return.
+
+## 2026-12-14, ap ageing report (read-only screen)
+
+`crates/tpt-app-erp-ap/src/ageing.rs`: the payables ageing report reads `GET /ap/ageing` and shows the
+overall buckets, the total open, and each vendor with a balance by bucket. Read only; the server computes
+every figure. The module is now a `Composite` (`ap::module()`), so the nav gains "Ageing" for the roles the
+server's `READ_ROLES` names (`viewer`, `ap_clerk`, `approver`, `treasurer`, `admin`).
+
+The screen is a copy of the AR ageing module with the vendor names and AP roles. The two are not shared
+yet: extract one generic report when a third ageing report needs the same code.
+
+Tests: unit tests in `ageing.rs` (a vendor's row, the server shape, a malformed body) and
+`the_payables_ageing_shows_each_vendor_by_bucket_and_the_totals` (tests/domain_modules.rs: the as-of date,
+the total, the empty case, and accessibility). `cargo clippy -p tpt-app-erp-ap --all-targets -- -D warnings`
+is clean.
+
+Not built: the approval queue and the match panel.
