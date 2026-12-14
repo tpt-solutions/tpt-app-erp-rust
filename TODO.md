@@ -269,7 +269,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A19 on master (39596b9)
   - [x] server routes live (39596b9; the ledger posts depreciation and disposal)
   - [x] module crate `tpt-app-erp-fa` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the register at `/fa/register` is built in `crates/tpt-app-erp-fa/src/register.rs` on the shared `kit::report::Report` helper; the asset table, asset detail and depreciation runs screens are not)
+  - [ ] screens built, states covered, accessibility check passes (the register at `/fa/register` is built in `crates/tpt-app-erp-fa/src/register.rs` on the shared `kit::report::Report` helper; the depreciation run form at `/fa/depreciation` is built in `crates/tpt-app-erp-fa/src/depreciation.rs`; the asset table and asset detail screens are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **psa**: Projects and time (server: new vertical; asks: A20)
   - [x] design doc ([psa.md](docs/domains/psa.md))
@@ -287,7 +287,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live
   - [x] server routes live (0694ee5)
   - [x] module crate `tpt-app-erp-fsm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the invoicing list at `/fsm/invoicing` (`invoicing.rs`), and the handheld job cards with their step buttons at `/fsm/my-jobs` (`my_jobs.rs`); time, parts and sign-off are not built)
+  - [ ] screens built, states covered, accessibility check passes (built: the invoicing list at `/fsm/invoicing` (`invoicing.rs`), and the handheld job cards with their step buttons at `/fsm/my-jobs` (`my_jobs.rs`), and the job log for time on site and parts used at `/fsm/jobs/:id/log` (`log.rs`); sign-off is not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **con**: Construction (server: new vertical; asks: A22)
   - [x] design doc ([construction.md](docs/domains/construction.md))

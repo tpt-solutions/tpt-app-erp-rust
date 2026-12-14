@@ -42,6 +42,7 @@ depreciation and posts it to the ledger. The app shows registers, schedules and 
 | /fa/assets/:id | Detail with schedule | SignedIn |
 | /fa/runs | Depreciation runs | accountant, admin |
 | /fa/register | Register summary (totals and categories) | viewer, accountant, admin |
+| /fa/depreciation | Depreciation run for one month (`YYYY-MM`), posted once per period | accountant, admin |
 
 ## 6. Flows and validation
 Create asset, place in service, run monthly depreciation, dispose. A run for a closed period returns 409 and

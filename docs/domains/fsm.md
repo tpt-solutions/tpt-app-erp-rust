@@ -45,6 +45,7 @@ but the equipment belongs to the customer.
 | /fsm/jobs | Job table (K1, K2, K6) | SignedIn |
 | /fsm/my-jobs | Technician handheld list: each job as a card with its next steps (travel, arrived, complete, incomplete) | technician |
 | /fsm/jobs/:id | Job detail, time, parts, sign-off | SignedIn |
+| /fsm/jobs/:id/log | Job log: time on site and parts used, each posted on its own (`log.rs`); sign-off not built | technician, dispatcher, admin |
 | /fsm/invoicing | Completed, not invoiced | office, admin |
 
 ## 6. Flows and validation
