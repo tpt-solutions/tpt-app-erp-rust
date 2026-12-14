@@ -853,3 +853,13 @@ core's refusal text, not the server's own words; the server's 404 (no property f
 text. Tests: unit tests for the decode and the money text; in `tests/domain_modules.rs`, an owner sees the statement, a
 different owner's is not shown under the route, and a refused owner or a tenant is refused.
 `cargo clippy -p tpt-app-erp-re --all-targets -- -D warnings` is clean.
+
+PSA approvals, FSM invoicing and my jobs (2026-12-15): `/psa/approvals` (`crates/tpt-app-erp-psa/src/approvals.rs`) lists
+the submitted timesheets (the server sends every consultant's to an approver) with approve and reject per row; a
+successful action reloads the list, and a failed one shows the server's text where it has some. `/fsm/invoicing`
+(`crates/tpt-app-erp-fsm/src/invoicing.rs`) lists the completed jobs with an invoice action; the server answers 409 for a
+job that is not completed. `/fsm/my-jobs` (`crates/tpt-app-erp-fsm/src/my_jobs.rs`) lists the signed-in technician's
+jobs, which the server limits to their own. The shared job list is in `jobs.rs`. Tests: unit tests for the decodes; in
+`tests/domain_modules.rs`, the approver's list, approve and reload, a consultant refused; the office invoice, the
+technician's list, and a technician refused the invoicing screen.
+`cargo clippy -p tpt-app-erp-psa -p tpt-app-erp-fsm --all-targets -- -D warnings` is clean.

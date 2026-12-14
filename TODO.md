@@ -276,7 +276,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A20 on master (2526378)
   - [x] server routes live (2526378)
   - [x] module crate `tpt-app-erp-psa` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the timesheet approvals at `/psa/approvals` are built in `crates/tpt-app-erp-psa/src/approvals.rs`; the weekly timesheet grid, the budget burn view and the ready-to-bill list are not: the server has no list route for billing)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 5: field, construction, property, rentals
@@ -287,7 +287,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live
   - [x] server routes live (0694ee5)
   - [x] module crate `tpt-app-erp-fsm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the invoicing list at `/fsm/invoicing` and the technician's job list at `/fsm/my-jobs` are built in `crates/tpt-app-erp-fsm/src/invoicing.rs` and `my_jobs.rs`; the handheld job layout for time, parts and sign-off is not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **con**: Construction (server: new vertical; asks: A22)
   - [x] design doc ([construction.md](docs/domains/construction.md))
