@@ -3,8 +3,8 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. Sensor readings reach the server over MQTT; the app reads
 //! series and alarms, it never talks to a sensor. The unit board with its alarms and readings chart
-//! is in [`board`], and the batch detail with its performance ratios is in [`batch`]. The growth and
-//! feed charts per batch wait for a server series. Alarms that must reach people when nobody has the
+//! is in [`board`], and the batch detail with its growth and feed charts and performance ratios is in
+//! [`batch`]. Alarms that must reach people when nobody has the
 //! app open are an open design question (TODO.md, data-protection and notification items).
 
 pub mod batch;

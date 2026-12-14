@@ -1,19 +1,23 @@
-//! The batch detail (`/aqua/batches/:id`): the batch's stock and weight, and the server-computed performance ratios.
-//! The server reads `GET /aqua/batches/{id}` and `GET /aqua/batches/{id}/performance`. A ratio the server cannot yet
-//! compute comes back as `null` and is shown as "not yet", with the reason, never as zero. The batch's own edit form is
-//! at `/aqua/batches/:id/edit`. The server sends no growth or feed series for a batch, so no chart is drawn here;
-//! readings charts are on the unit board.
+//! The batch detail (`/aqua/batches/:id`): the batch's stock and weight, the growth and feed charts, and the
+//! server-computed performance ratios. The server reads `GET /aqua/batches/{id}`, `GET /aqua/batches/{id}/series` (one
+//! point per day with an event: the mean weight, and the feed and deaths so far) and `GET /aqua/batches/{id}/performance`.
+//! A day with no weight sample has no growth point; a ratio the server cannot yet compute comes back as `null` and is
+//! shown as "not yet", with the reason, never as zero. The batch's own edit form is at `/aqua/batches/:id/edit`.
+//! Readings charts are on the unit board.
 
 use std::any::Any;
 use std::rc::Rc;
 
+use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::Value;
 use tpt_app_erp_core::api::ApiError;
 use tpt_app_erp_core::app::{Access, AppState, Module, Msg, Params, Screen, Update};
 use tpt_app_erp_core::auth::pkce::percent_encode;
+use tpt_app_erp_core::kit::dates::parse_ymd;
 use tpt_app_erp_core::kit::report::{Report, Slot};
 use tpt_app_erp_core::ui;
+use tpt_app_erp_widgets::series::{self, Point, Series};
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
 /// One batch, as the server returns it.
@@ -45,17 +49,36 @@ pub struct Performance {
     pub specific_growth_pct_per_day: Value,
 }
 
+/// One day of the batch's series. A weight is `null` on a day with no sample; feed and deaths are cumulative.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct SeriesPoint {
+    pub date: String,
+    #[serde(default)]
+    pub mean_weight_g: Value,
+    #[serde(default)]
+    pub feed_kg: Value,
+    #[serde(default)]
+    pub deaths: Value,
+}
+
+/// The batch's series, as the server returns it.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct BatchSeries {
+    pub points: Vec<SeriesPoint>,
+}
+
 /// Messages this module handles.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BatchMsg {
-    /// Load the batch and its performance.
+    /// Load the batch, its series and its performance.
     Load(String),
 }
 
-/// The per-app state: the batch last asked for, its record and its performance.
+/// The per-app state: the batch last asked for, its record, its series and its performance.
 pub struct BatchState {
     pub asked: Signal<String>,
     pub batch: Rc<Report<Batch>>,
+    pub series: Rc<Report<BatchSeries>>,
     pub performance: Rc<Report<Performance>>,
 }
 
@@ -64,6 +87,7 @@ impl Default for BatchState {
         Self {
             asked: Signal::new(String::new()),
             batch: Rc::new(Report::default()),
+            series: Rc::new(Report::default()),
             performance: Rc::new(Report::default()),
         }
     }
@@ -99,6 +123,7 @@ impl Module for BatchModule {
                 st.asked.set(id.clone());
                 let base = format!("/aqua/batches/{}", percent_encode(id));
                 Report::load(&st.batch, state, &base, decode_batch);
+                Report::load(&st.series, state, &format!("{base}/series"), decode_series);
                 Report::load(&st.performance, state, &format!("{base}/performance"), decode_performance);
             }
         }
@@ -119,9 +144,83 @@ pub fn ratio_text(value: &Value, unit: &str, reason: &str) -> String {
     }
 }
 
+/// A server number as a decimal: a JSON string or number, or `None` when it is neither or does not parse.
+pub fn decimal_of(value: &Value) -> Option<Decimal> {
+    match value {
+        Value::String(text) => text.parse().ok(),
+        Value::Number(number) => number.to_string().parse().ok(),
+        _ => None,
+    }
+}
+
+/// One chart's series: the days that have a value, with the value as y. A day with no value is left out.
+pub fn series_of(
+    label: &str,
+    points: &[SeriesPoint],
+    value: impl Fn(&SeriesPoint) -> Option<Decimal>,
+) -> Result<Series, String> {
+    let mut out = Vec::new();
+    for point in points {
+        let Some(y) = value(point) else {
+            continue;
+        };
+        let x = parse_ymd(&point.date)
+            .ok_or_else(|| format!("A point has a date that is not a day: {}.", point.date))?;
+        out.push(Point { x, y });
+    }
+    Series::new(label, out)
+}
+
+/// One chart, or the reason it has none: a line with its table, or a plain line when no day has a value.
+fn chart_block(c: &mut ContainerBuilder<Msg>, label: &str, result: Result<Series, String>) {
+    match result {
+        Ok(series) if series.points().is_empty() => {
+            c.text(format!("No {} readings yet.", label.to_lowercase()));
+        }
+        Ok(series) => {
+            c.with(series::chart::<Msg>(&series, 480, 200));
+        }
+        Err(reason) => {
+            c.text(reason);
+        }
+    }
+}
+
+/// The growth and feed charts for a series answer.
+fn series_block(c: &mut ContainerBuilder<Msg>, slot: &Slot<BatchSeries>) {
+    match slot {
+        Slot::Ready(data) => {
+            c.heading(3, "Growth and feed".to_string());
+            chart_block(
+                c,
+                "Mean weight",
+                series_of("Mean weight (g)", &data.points, |p| decimal_of(&p.mean_weight_g)),
+            );
+            chart_block(
+                c,
+                "Feed given",
+                series_of("Feed given (kg, cumulative)", &data.points, |p| decimal_of(&p.feed_kg)),
+            );
+            chart_block(
+                c,
+                "Deaths",
+                series_of("Deaths (cumulative)", &data.points, |p| decimal_of(&p.deaths)),
+            );
+        }
+        Slot::Loading(_) => {
+            c.text("Loading growth and feed…".to_string());
+        }
+        Slot::Failed(error) => {
+            c.with(ui::alert(&error.user_message()));
+        }
+        Slot::Idle => {}
+    }
+}
+
 /// The batch detail screen for the batch in the route. Nothing is shown under a route for a different batch.
 pub fn screen(st: &BatchState, id: &str) -> UITree<Msg> {
     let batch = st.batch.slot.get();
+    let series = st.series.slot.get();
     let performance = st.performance.slot.get();
     let asked = st.asked.get();
     let id = id.to_string();
@@ -143,6 +242,7 @@ pub fn screen(st: &BatchState, id: &str) -> UITree<Msg> {
                     plain(&record.initial_count),
                     plain(&record.mean_weight_g)
                 ));
+                series_block(c, &series);
                 c.heading(3, "Performance".to_string());
                 match &performance {
                     Slot::Ready(p) => {
@@ -200,9 +300,53 @@ fn decode_performance(text: &str) -> Result<Performance, ApiError> {
     serde_json::from_str(text).map_err(|e| ApiError::Decode(e.to_string()))
 }
 
+fn decode_series(text: &str) -> Result<BatchSeries, ApiError> {
+    serde_json::from_str(text).map_err(|e| ApiError::Decode(e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SERIES: &str = r#"{"batch":"b1","points":[
+        {"date":"2026-12-01","mean_weight_g":"5.00","feed_kg":"0","deaths":0},
+        {"date":"2026-12-03","mean_weight_g":null,"feed_kg":"12.5","deaths":2},
+        {"date":"2026-12-05","mean_weight_g":"8.25","feed_kg":"20","deaths":3}]}"#;
+
+    #[test]
+    fn the_growth_chart_leaves_out_a_day_with_no_weight() {
+        let data = decode_series(SERIES).expect("the server shape decodes");
+        let growth = series_of("Mean weight (g)", &data.points, |p| decimal_of(&p.mean_weight_g)).unwrap();
+        assert_eq!(growth.points().len(), 2);
+        assert_eq!(growth.points()[1].y, "8.25".parse::<Decimal>().unwrap());
+    }
+
+    #[test]
+    fn the_feed_and_deaths_charts_have_a_point_for_each_day() {
+        let data = decode_series(SERIES).expect("the server shape decodes");
+        let feed = series_of("Feed", &data.points, |p| decimal_of(&p.feed_kg)).unwrap();
+        let deaths = series_of("Deaths", &data.points, |p| decimal_of(&p.deaths)).unwrap();
+        assert_eq!(feed.points().len(), 3);
+        assert_eq!(deaths.points()[1].y, Decimal::from(2));
+    }
+
+    #[test]
+    fn a_point_with_a_bad_date_is_refused() {
+        let points = vec![SeriesPoint {
+            date: "someday".into(),
+            mean_weight_g: serde_json::json!("5"),
+            feed_kg: Value::Null,
+            deaths: Value::Null,
+        }];
+        assert!(series_of("Mean weight", &points, |p| decimal_of(&p.mean_weight_g))
+            .unwrap_err()
+            .contains("not a day"));
+    }
+
+    #[test]
+    fn a_malformed_series_is_a_decode_error_not_a_panic() {
+        assert!(matches!(decode_series("not json"), Err(ApiError::Decode(_))));
+    }
 
     #[test]
     fn a_null_ratio_says_it_is_not_yet_with_the_reason() {
