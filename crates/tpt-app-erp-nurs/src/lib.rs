@@ -2,11 +2,14 @@
 //! and orders.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the stage changes, the live-count check on a
-//! loss and the order allocations. The bench and bay map and the availability view by ready date are
-//! bespoke and are not built here. The grower's round entry is a handheld layout, not built here.
-//! The containers resource was removed: the server has no `/nurs/containers` route.
+//! loss and the order allocations. The availability view by ready date is built in [`availability`]. The
+//! bench and bay map and the grower's round entry (a handheld layout) are not built here. The containers
+//! resource was removed: the server has no `/nurs/containers` route.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod availability;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Managers write the catalogue: varieties and locations.
 const MANAGER: &[&str] = &["manager", "admin"];
@@ -165,6 +168,12 @@ const ORDERS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[VARIETIES, LOCATIONS, BATCHES, ORDERS];
 
 /// The nursery module. Its id is `nurs`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("nurs", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "nurs",
+        vec![
+            Box::new(ResourceModule::new("nurs", RESOURCES)) as Box<dyn Module>,
+            Box::new(availability::AvailabilityModule),
+        ],
+    )
 }

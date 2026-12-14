@@ -1258,6 +1258,41 @@ fn an_empty_backlog_says_so_and_a_viewer_is_refused() {
 }
 
 #[test]
+fn the_availability_view_lists_each_batch_for_the_typed_date() {
+    use tpt_app_erp_nurs::availability::AvailabilityMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/nurs/availability?from=2026-12-15",
+        200,
+        r#"{"availability":[{"batch":"b1","variety":"Lavender","ready_on":"2026-12-10","available":40}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"g","tenant":"acme","roles":["grower"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::From("2026-12-15".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Load)));
+    let screen = render(&state, "/nurs/availability");
+    let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"b1 Lavender 2026-12-10 40".to_string()), "{rows:?}");
+    assert_accessible(&screen);
+    assert_eq!(server.requests("GET /api/nurs/availability?from=2026-12-15").len(), 1);
+}
+
+#[test]
+fn a_bad_availability_date_is_refused_without_a_request_and_a_role_outside_the_list_is_refused() {
+    use tpt_app_erp_nurs::availability::AvailabilityMsg;
+    let server = FakeServer::new();
+    server.answer("GET /api/nurs/availability?from=15/12/2026", 200, r#"{"availability":[]}"#);
+    let state = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::From("15/12/2026".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Load)));
+    assert!(all_text(&render(&state, "/nurs/availability")).contains("Enter the date as YYYY-MM-DD."));
+    assert!(server.requests("GET /api/nurs/availability?from=15/12/2026").is_empty());
+
+    let outsider = signed_in(&server, r#"{"sub":"x","tenant":"acme","roles":["buyer"]}"#);
+    let refused = all_text(&render(&outsider, "/nurs/availability"));
+    assert!(refused.contains("Not allowed"), "{refused}");
+}
+
+#[test]
 fn the_asset_register_shows_each_category_and_the_totals() {
     use tpt_app_erp_fa::register::RegisterMsg;
     let server = FakeServer::new();

@@ -57,6 +57,13 @@ impl<T: Clone + 'static> Report<T> {
         });
     }
 
+    /// Show a failure without a request, for a load that was refused before it was sent (a bad input).
+    /// Like a load, it overtakes any load still in flight.
+    pub fn fail(&self, error: ApiError) {
+        self.generation.set(self.generation.get() + 1);
+        self.slot.set(Slot::Failed(error));
+    }
+
     /// The value on screen, or `None` while loading, after a failure, or before any load.
     pub fn ready(&self) -> Option<T> {
         match self.slot.get() {
