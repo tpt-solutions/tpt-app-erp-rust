@@ -3729,3 +3729,40 @@ fn an_outbound_ticket_opens_for_a_vehicle_and_the_outbound_list_shows_it() {
     let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
     assert!(all_text(&render(&viewer, "/scrap/outbound")).contains("Not allowed"));
 }
+
+#[test]
+fn the_nursery_map_shows_each_locations_plants_and_the_unplaced_batches() {
+    use tpt_app_erp_nurs::map::MapMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/nurs/locations",
+        200,
+        r#"{"locations":[{"id":"L1","name":"Bench 1","kind":"bench","capacity":100},{"id":"L2","name":"Bay A","kind":"bay","capacity":0}]}"#,
+    );
+    server.answer(
+        "GET /api/nurs/batches",
+        200,
+        r#"{"batches":[{"id":"b1","variety":"Rosemary","count":40,"stage":"growing","location":"L1"},{"id":"b2","variety":"Thyme","count":10,"stage":"potted","location":null}]}"#,
+    );
+    let grower = signed_in(&server, r#"{"sub":"g","tenant":"acme","roles":["grower"]}"#);
+    apply(&grower, &modules(), Msg::Module(Rc::new(MapMsg::Load)));
+    let text = all_text(&render(&grower, "/nurs/map"));
+    assert!(text.contains("40 of 100 plants (40% full)."), "{text}");
+    assert!(
+        text.contains("Batch b1 (Rosemary), 40 plants, growing."),
+        "{text}"
+    );
+    assert!(text.contains("Bay A"), "{text}");
+    assert!(text.contains("No batches on this location."), "{text}");
+    assert!(
+        text.contains("Batch b2 (Thyme), 10 plants, potted."),
+        "{text}"
+    );
+    assert_accessible(&render(&grower, "/nurs/map"));
+
+    let outsider = signed_in(
+        &server,
+        r#"{"sub":"x","tenant":"acme","roles":["outsider"]}"#,
+    );
+    assert!(all_text(&render(&outsider, "/nurs/map")).contains("Not allowed"));
+}

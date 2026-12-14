@@ -3,10 +3,11 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the stage changes, the live-count check on a
 //! loss and the order allocations. The availability view by ready date is built in [`availability`]. The
-//! bench and bay map and the grower's round entry (a handheld layout) are not built here. The containers
+//! bench and bay map is built in [`map`]. The grower's round entry (a handheld layout) is not built here. The containers
 //! resource was removed: the server has no `/nurs/containers` route.
 
 pub mod availability;
+pub mod map;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
@@ -176,6 +177,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("nurs", RESOURCES)) as Box<dyn Module>,
             Box::new(availability::AvailabilityModule),
+            Box::new(map::MapModule),
         ],
     )
 }
