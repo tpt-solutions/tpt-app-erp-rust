@@ -301,7 +301,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A23 on master (4a7bd17)
   - [x] server routes live (4a7bd17; crate `property`, mounted at `/re`)
   - [x] module crate `tpt-app-erp-re` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the arrears report is built, 2026-12-15, at `/re/arrears`; still open: the occupancy calendar and the owner statement)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **rent**: Rentals and bookings (server: new vertical; asks: A24)
   - [x] design doc ([rent.md](docs/domains/rent.md))

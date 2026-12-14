@@ -789,3 +789,18 @@ Not built: the trip screens, the map view and the live position feed.
 Also found and not built: the MES OEE report. The doc gives `GET /mes/machines/{id}/oee`, but the server has
 only the pure `ProductionRun::oee` function (tpt-erp-rust `examples/mes/src/oee.rs`) and no route serves it, so
 there is no endpoint for a screen to read. That needs a server route first.
+
+## 2026-12-15, re arrears report (read-only screen)
+
+The arrears screen at `/re/arrears` reads `GET /re/arrears`, the server's list of leases whose charges exceed
+their payments, each with its balance owed. The screen shows the count and a table of lease and balance. The
+server computes every balance. The roles are the server's `PORTFOLIO_ROLES` (`viewer`, `property_manager`,
+`bookkeeper`, `admin`); the RE doc row said "SignedIn", which is now corrected. The lease id is shown as sent;
+there is no link to the lease yet.
+
+Tests: unit tests in `arrears.rs` (the server shape, an empty list, a malformed body) and three integration
+tests in `tests/domain_modules.rs`: the list shows the count and each lease's balance, an empty list says no
+lease is in arrears, and a tenant is refused without a request. `cargo clippy -p tpt-app-erp-re
+--all-targets -- -D warnings` is clean.
+
+Not built: the occupancy calendar and the owner statement.

@@ -50,7 +50,7 @@ Tenants raising requests themselves needs a customer-facing sign-in, which the v
 | /re/properties | Property and unit table (K1, K2) | SignedIn |
 | /re/leases | Lease table (K1, K6) | SignedIn |
 | /re/leases/:id | Lease ledger and actions (K10) | SignedIn |
-| /re/arrears | Arrears | SignedIn |
+| /re/arrears | Arrears: leases whose charges exceed payments, with the balance owed | viewer, property_manager, bookkeeper, admin |
 | /re/occupancy | Occupancy calendar (K13) | SignedIn |
 | /re/maintenance | Requests | SignedIn |
 
