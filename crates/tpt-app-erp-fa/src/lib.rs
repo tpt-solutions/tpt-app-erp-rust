@@ -2,10 +2,11 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server computes every depreciation period and posts the
 //! journal. The asset register is a read-only summary, built in [`register`]; the monthly run form is in
-//! [`depreciation`]. The asset schedule is not built here.
+//! [`depreciation`]. The asset schedule is in [`schedule`].
 
 pub mod depreciation;
 pub mod register;
+pub mod schedule;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
@@ -114,6 +115,7 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("fa", RESOURCES)) as Box<dyn Module>,
             Box::new(register::RegisterModule),
             Box::new(depreciation::DepreciationModule),
+            Box::new(schedule::ScheduleModule),
         ],
     )
 }
