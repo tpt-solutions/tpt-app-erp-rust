@@ -7,9 +7,12 @@
 //! [`stock`].
 
 pub mod stock;
+pub mod weigh;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Buyers manage sellers, materials, prices, lines and payouts.
 const BUYER: &[&str] = &["buyer", "admin"];
@@ -202,6 +205,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("scrap", RESOURCES)) as Box<dyn Module>,
             Box::new(stock::StockModule),
+            Box::new(weigh::WeighModule),
         ],
     )
 }

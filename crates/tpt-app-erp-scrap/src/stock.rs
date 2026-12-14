@@ -50,7 +50,11 @@ impl Module for StockModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Stock", "/scrap/stock", Access::Roles(STOCK_ROLES))]
+        vec![NavLink::new(
+            "Stock",
+            "/scrap/stock",
+            Access::Roles(STOCK_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -96,7 +100,11 @@ pub fn screen(stock: &StockState) -> UITree<Msg> {
                     t.data_grid(
                         ["Material", "Kilograms", "Cost"],
                         stock.stock.iter().map(|line| {
-                            [plain(&line.material), plain(&line.kilograms), money_text(&line.cost)]
+                            [
+                                plain(&line.material),
+                                plain(&line.kilograms),
+                                money_text(&line.cost),
+                            ]
                         }),
                     );
                 }))
