@@ -47,6 +47,7 @@ Sets the work-order pattern that `fsm` and `con` reuse.
 | /cmms/my-work | Technician list (handheld layout) | technician |
 | /cmms/assets | Asset tree and detail (K1, K14) | SignedIn |
 | /cmms/schedules | Preventive schedules | planner, admin |
+| /cmms/assets/:id/downtime | Breakdown downtime of one asset: each finished breakdown and the total hours | planner, admin |
 | /cmms/backlog | Backlog and downtime | planner, admin |
 
 ## 6. Flows and validation

@@ -238,14 +238,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A15 on master (d0822d0)
   - [x] server routes live (tpt-erp-rust qms crate: checklists, inspections raising non-conformances, NC state machine, actions, documents with revisions, lot trace; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-qms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the lot trace at `/qms/trace` is built in `crates/tpt-app-erp-qms/src/trace.rs`, for this vertical's records only; the inspection runner is not built, and the cross-domain trace is for the server to add)
+  - [ ] screens built, states covered, accessibility check passes (the lot trace at `/qms/trace` is built in `crates/tpt-app-erp-qms/src/trace.rs`, for this vertical's records only; the inspection runner at `/qms/inspections/:id/run` (`runner.rs`) is built, and the cross-domain trace is for the server to add)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **cmms**: Maintenance (server: new vertical; asks: A16)
   - [x] design doc ([cmms.md](docs/domains/cmms.md))
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A16 on master (895653f)
   - [x] server routes live (tpt-erp-rust cmms crate: assets and meters, work orders with assignee rules, time and parts, preventive schedules run on the server, backlog and downtime; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-cmms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the backlog is built, 2026-12-15, at `/cmms/backlog`; still open: the technician's list, and downtime, which the server's backlog reply does not carry)
+  - [ ] screens built, states covered, accessibility check passes (the backlog is built, 2026-12-15, at `/cmms/backlog`; downtime at `/cmms/assets/:id/downtime` (`downtime.rs`) is built; still open: the technician's list)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 4: sales, subscriptions, assets, projects
@@ -262,14 +262,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A18 on master (8c557c8)
   - [x] server routes live (8c557c8; billing records invoice requests; ar is not called)
   - [x] module crate `tpt-app-erp-subs` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the metrics summary is built, 2026-12-14, at `/subs/metrics`; still open: the billing-run results, which the crate doc names as not built) (the MRR and churn metrics and the billing screen at `/subs/billing` are built in `crates/tpt-app-erp-subs/src/metrics.rs` and `billing.rs`; the subscription table with its status filter, the subscription detail with its actions, and the plan screens are not)
+  - [ ] screens built, states covered, accessibility check passes (the metrics summary is built, 2026-12-14, at `/subs/metrics`; still open: none in subs billing; the billing-run results are built at `/subs/billing` (`billing.rs`)) (the MRR and churn metrics and the billing screen at `/subs/billing` are built in `crates/tpt-app-erp-subs/src/metrics.rs` and `billing.rs`; the subscription table with its status filter, the subscription detail with its actions, and the plan screens are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **fa**: Fixed assets (server: new vertical; asks: A19)
   - [x] design doc ([fa.md](docs/domains/fa.md))
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A19 on master (39596b9)
   - [x] server routes live (39596b9; the ledger posts depreciation and disposal)
   - [x] module crate `tpt-app-erp-fa` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the register at `/fa/register` is built in `crates/tpt-app-erp-fa/src/register.rs` on the shared `kit::report::Report` helper; the depreciation run form at `/fa/depreciation` is built in `crates/tpt-app-erp-fa/src/depreciation.rs`; the asset table and asset detail screens are not)
+  - [ ] screens built, states covered, accessibility check passes (the register at `/fa/register` is built in `crates/tpt-app-erp-fa/src/register.rs` on the shared `kit::report::Report` helper; the depreciation run form at `/fa/depreciation` is built in `crates/tpt-app-erp-fa/src/depreciation.rs`; the depreciation schedule of one asset at `/fa/assets/:id/schedule` (`schedule.rs`) is built; the asset table and asset detail screens are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **psa**: Projects and time (server: new vertical; asks: A20)
   - [x] design doc ([psa.md](docs/domains/psa.md))

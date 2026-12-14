@@ -41,6 +41,7 @@ depreciation and posts it to the ledger. The app shows registers, schedules and 
 | /fa/assets | Register table (K1, K2, K8) | SignedIn |
 | /fa/assets/:id | Detail with schedule | SignedIn |
 | /fa/runs | Depreciation runs | accountant, admin |
+| /fa/assets/:id/schedule | Depreciation schedule of one asset: each period's charge, accumulated and net book value | viewer, accountant, admin |
 | /fa/register | Register summary (totals and categories) | viewer, accountant, admin |
 | /fa/depreciation | Depreciation run for one month (`YYYY-MM`), posted once per period | accountant, admin |
 

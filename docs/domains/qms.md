@@ -46,6 +46,7 @@ approvals. Other domains raise records into `qms` (a defect from `mes`, a failed
 | /qms/nonconformances | NC table (K1, K2, K6) | SignedIn |
 | /qms/nonconformances/:id | NC detail, actions, history | SignedIn |
 | /qms/documents | Controlled documents | SignedIn |
+| /qms/inspections/:id/run | Inspection runner: answers per item (pass or fail, number, text), then complete (`runner.rs`) | inspector, admin |
 | /qms/trace | Lot trace (inspections and non-conformances for one subject) | auditor, inspector, quality_manager, admin |
 
 ## 6. Flows and validation
