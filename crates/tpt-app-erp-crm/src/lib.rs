@@ -2,11 +2,12 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the deal stages and the conversion of a lead
 //! into an account, contact and deal. The pipeline by stage and the forecast are read-only screens,
-//! built in [`pipeline`]; the deal list and its stage action cover the deals themselves. The account
+//! built in [`pipeline`]; the deal board is in [`board`] and the deal detail in [`deal`]. The account
 //! detail is in [`account`], and the lead screen with its moves and conversion is in [`lead`].
 
 pub mod account;
 pub mod board;
+pub mod deal;
 pub mod lead;
 pub mod pipeline;
 
@@ -107,8 +108,13 @@ const LEADS: Resource = Resource {
     actions: &[],
 };
 
+/// The deal edit form lives at `/crm/deals/:id/edit`, so `/crm/deals/:id` is the deal detail (`deal`).
 const DEALS: Resource = Resource {
-    routes: routes!("/crm/deals"),
+    routes: Routes {
+        list: "/crm/deals",
+        new: "/crm/deals/new",
+        detail: "/crm/deals/:id/edit",
+    },
     served: Served::ALL,
     api: "/crm/deals",
     title: "Deals",
@@ -176,6 +182,7 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("crm", RESOURCES)) as Box<dyn Module>,
             Box::new(pipeline::PipelineModule),
             Box::new(board::BoardModule),
+            Box::new(deal::DealModule),
             Box::new(account::AccountModule),
             Box::new(lead::LeadModule),
         ],
