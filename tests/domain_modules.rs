@@ -1184,6 +1184,46 @@ fn a_viewer_is_refused_the_stop_scorer() {
 }
 
 #[test]
+fn the_arrears_list_the_leases_and_what_each_owes() {
+    use tpt_app_erp_re::arrears::ArrearsMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/re/arrears",
+        200,
+        r#"{"arrears":[{"lease":"l1","balance":{"amount":"120","currency":"USD"}},
+            {"lease":"l2","balance":{"amount":"5.5","currency":"USD"}}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"p","tenant":"acme","roles":["property_manager"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(ArrearsMsg::Load)));
+    let screen = render(&state, "/re/arrears");
+    let text = all_text(&screen);
+    assert!(text.contains("2 leases are in arrears."), "{text}");
+    let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"l1 120.00 USD".to_string()), "{rows:?}");
+    assert!(rows.contains(&"l2 5.50 USD".to_string()), "{rows:?}");
+    assert_accessible(&screen);
+}
+
+#[test]
+fn an_empty_arrears_list_says_no_lease_is_in_arrears() {
+    use tpt_app_erp_re::arrears::ArrearsMsg;
+    let server = FakeServer::new();
+    server.answer("GET /api/re/arrears", 200, r#"{"arrears":[]}"#);
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["bookkeeper"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(ArrearsMsg::Load)));
+    assert!(all_text(&render(&state, "/re/arrears")).contains("No leases are in arrears."));
+}
+
+#[test]
+fn a_tenant_is_refused_the_arrears_and_sends_nothing() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["tenant"]}"#);
+    let refused = all_text(&render(&state, "/re/arrears"));
+    assert!(refused.contains("Not allowed"), "{refused}");
+    assert!(server.requests("GET /api/re/arrears").is_empty());
+}
+
+#[test]
 fn the_rent_write_roles_match_the_server_roles() {
     // The server's AGENT_ROLES (tpt-erp-rust examples/rent/src/lib.rs). The app once named "manager",
     // which the server never grants, and left out "rental_manager".

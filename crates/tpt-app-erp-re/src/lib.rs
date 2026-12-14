@@ -2,10 +2,14 @@
 //! maintenance requests.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the lease states, the charge runs and the
-//! trust accounting. The occupancy calendar, the arrears view and the owner statement are not built
-//! here. Trust accounting is a regulated area: a legal and accounting review is still open (TODO.md).
+//! trust accounting. The arrears report is a read-only summary, built in [`arrears`]. The occupancy
+//! calendar and the owner statement are not built here. Trust accounting is a regulated area: a legal
+//! and accounting review is still open (TODO.md).
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod arrears;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Property managers run the portfolio, leases and charges.
 const MANAGER: &[&str] = &["property_manager", "admin"];
@@ -176,6 +180,12 @@ const MAINTENANCE: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[PROPERTIES, UNITS, TENANTS, LEASES, CHARGE_RUNS, MAINTENANCE];
 
 /// The real estate module. Its id is `re`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("re", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "re",
+        vec![
+            Box::new(ResourceModule::new("re", RESOURCES)) as Box<dyn Module>,
+            Box::new(arrears::ArrearsModule),
+        ],
+    )
 }
