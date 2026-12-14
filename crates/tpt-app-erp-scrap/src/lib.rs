@@ -6,6 +6,7 @@
 //! the scale feed reaches the server over MQTT, never the app. The stock view by material is built in
 //! [`stock`].
 
+pub mod outbound;
 pub mod stock;
 pub mod weigh;
 
@@ -206,6 +207,7 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("scrap", RESOURCES)) as Box<dyn Module>,
             Box::new(stock::StockModule),
             Box::new(weigh::WeighModule),
+            Box::new(outbound::OutboundModule),
         ],
     )
 }

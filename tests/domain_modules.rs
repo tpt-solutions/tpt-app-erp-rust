@@ -3663,3 +3663,69 @@ fn billing_admin_sees_the_subscriptions_counted_by_status_and_filters_them_on_th
     );
     assert!(all_text(&render(&support, "/subs/status")).contains("Not allowed"));
 }
+
+#[test]
+fn a_brew_vessel_board_shows_each_vessel_with_its_fill_and_batch() {
+    use tpt_app_erp_brew::board::BoardMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/brew/vessels",
+        200,
+        r#"{"vessels":[{"id":"v1","name":"FV-1","kind":"tank","capacity_litres":"1000","content_litres":"250","batch":"b7"},{"id":"v2","name":"BT-3","kind":"barrel","capacity_litres":"225","content_litres":"0","batch":null}]}"#,
+    );
+    let cellar = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["cellar"]}"#);
+    apply(&cellar, &modules(), Msg::Module(Rc::new(BoardMsg::Load)));
+    let text = all_text(&render(&cellar, "/brew/board"));
+    assert!(text.contains("2 vessels, 1 empty."), "{text}");
+    assert!(text.contains("250 of 1000 litres (25% full)."), "{text}");
+    assert!(text.contains("Holds batch b7."), "{text}");
+    assert!(text.contains("Empty."), "{text}");
+    assert_accessible(&render(&cellar, "/brew/board"));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/brew/board")).contains("Not allowed"));
+}
+
+#[test]
+fn an_outbound_ticket_opens_for_a_vehicle_and_the_outbound_list_shows_it() {
+    use tpt_app_erp_scrap::outbound::OutboundMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/scrap/tickets",
+        200,
+        r#"{"tickets":[{"id":"t1","status":"open","direction":"in","vehicle":"X","gross":null,"tare":null,"net":null},{"id":"t9","status":"open","direction":"out","vehicle":"AB-123","gross":null,"tare":null,"net":null}]}"#,
+    );
+    server.answer("POST /api/scrap/tickets", 201, r#"{"id":"t9"}"#);
+    let operator = signed_in(
+        &server,
+        r#"{"sub":"o","tenant":"acme","roles":["scale_operator"]}"#,
+    );
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(OutboundMsg::Typed("AB-123".into()))),
+    );
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(OutboundMsg::Open)),
+    );
+    let sent = server.requests("POST /api/scrap/tickets");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"direction\":\"out\"") && body.contains("\"vehicle\":\"AB-123\""),
+        "{body}"
+    );
+    let text = all_text(&render(&operator, "/scrap/outbound"));
+    assert!(text.contains("Opened outbound ticket t9."), "{text}");
+    assert!(text.contains("Ticket t9, open, vehicle AB-123"), "{text}");
+    assert!(
+        !text.contains("Ticket t1"),
+        "inbound tickets are not listed: {text}"
+    );
+    assert_accessible(&render(&operator, "/scrap/outbound"));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/scrap/outbound")).contains("Not allowed"));
+}

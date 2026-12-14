@@ -318,14 +318,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A25 on master (9a3d039)
   - [x] server routes live (9a3d039; crate `brew`, mounted at `/brew`; duty is 501 until its plugin is wired)
   - [x] module crate `tpt-app-erp-brew` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the lot trace at `/brew/lots/:lot` (`trace.rs`), the transfer form at `/brew/transfers/new` (`transfers.rs`) and the packaging run form at `/brew/packaging` (`packaging.rs`); the batch detail chart and the vessel board are not built, and duty answers 501 until its plugin is wired)
+  - [ ] screens built, states covered, accessibility check passes (built: the lot trace at `/brew/lots/:lot` (`trace.rs`), the transfer form at `/brew/transfers/new` (`transfers.rs`) and the packaging run form at `/brew/packaging` (`packaging.rs`); the vessel board at `/brew/board` (`board.rs`, read only) is built; the batch detail chart is not built, and duty answers 501 until its plugin is wired)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **scrap**: Scrap and recycling yards (server: new vertical; asks: A26)
   - [x] design doc ([scrap.md](docs/domains/scrap.md))
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A26 on master (49a5c2c)
   - [x] server routes live (49a5c2c; crate `scrap`, mounted at `/scrap`; scale feed is 503 until wired; outbound weighing not built)
   - [x] module crate `tpt-app-erp-scrap` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the stock view at `/scrap/stock` is built in `crates/tpt-app-erp-scrap/src/stock.rs`; the weigh station at `/scrap/weigh` (`weigh.rs`, manual weights with a reason, since the scale feed is not wired) is built; outbound weighing is not)
+  - [ ] screens built, states covered, accessibility check passes (the stock view at `/scrap/stock` is built in `crates/tpt-app-erp-scrap/src/stock.rs`; the weigh station at `/scrap/weigh` (`weigh.rs`, manual weights with a reason, since the scale feed is not wired) is built; outbound tickets are built at `/scrap/outbound` (`outbound.rs`), and their weights go on the weigh station; the outbound load is the generic `/scrap/loads` screen)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **aqua**: Aquaculture and hatcheries (server: new vertical; asks: A27)
   - [x] design doc ([aqua.md](docs/domains/aqua.md))

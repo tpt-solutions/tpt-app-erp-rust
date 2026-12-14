@@ -57,6 +57,7 @@ latest reading; it never talks to the scale.
 | /scrap/prices | Price board | SignedIn; edit buyer, admin |
 | /scrap/stock | Stock by material (kilograms and cost; the server row has no bay) | viewer, scale_operator, buyer, dispatcher, admin |
 | /scrap/loads | Outbound loads | dispatcher, admin |
+| /scrap/outbound | Outbound tickets: open one for a vehicle, list them (`outbound.rs`) | scale_operator, buyer, admin |
 
 ## 6. Flows and validation
 Inbound: weigh in (gross), grade, weigh out (tare), close, pay. Outbound: pick stock, weigh out, sell.

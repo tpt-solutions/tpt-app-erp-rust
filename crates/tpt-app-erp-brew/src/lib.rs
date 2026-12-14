@@ -4,8 +4,9 @@
 //! Built on [`tpt_app_erp_resource`]. The server owns the batch states, the volume checks, the lot
 //! trace and the duty figures (a plugin). Excise is a regulated area: a legal and accounting review
 //! is still open (TODO.md). The transfer form is in [`transfers`] and the packaging run form in
-//! [`packaging`]. The vessel board and the batch readings chart are not built here.
+//! [`packaging`]. The vessel board is in [`board`] (read only). The batch readings chart is not built here.
 
+pub mod board;
 pub mod packaging;
 pub mod trace;
 pub mod transfers;
@@ -179,6 +180,7 @@ pub fn module() -> Composite {
         "brew",
         vec![
             Box::new(ResourceModule::new("brew", RESOURCES)) as Box<dyn Module>,
+            Box::new(board::BoardModule),
             Box::new(trace::TraceModule),
             Box::new(transfers::TransferModule),
             Box::new(packaging::PackagingModule),

@@ -581,6 +581,7 @@ dependencies = [
 name = "tpt-app-erp-brew"
 version = "0.1.0"
 dependencies = [
+ "rust_decimal",
  "serde",
  "serde_json",
  "tpt-app-erp-core",
