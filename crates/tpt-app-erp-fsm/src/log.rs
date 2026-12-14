@@ -29,6 +29,7 @@ pub struct LogDraft {
     pub quantity: String,
     pub unit_price: String,
     pub unit_cost: String,
+    pub signature: String,
 }
 
 /// What the last log action said.
@@ -49,6 +50,8 @@ pub enum LogMsg {
     Time { id: String },
     /// Record the part in the form against this job.
     Part { id: String },
+    /// Store the sign-off reference in the form against this job.
+    Signoff { id: String },
 }
 
 /// The per-app state of the job log.
@@ -102,6 +105,7 @@ impl Module for LogModule {
                     "sku" => &mut draft.sku,
                     "quantity" => &mut draft.quantity,
                     "unit_price" => &mut draft.unit_price,
+                    "signature" => &mut draft.signature,
                     _ => &mut draft.unit_cost,
                 };
                 *slot = text.clone();
@@ -113,6 +117,10 @@ impl Module for LogModule {
             },
             LogMsg::Part { id } => match part_request(&st.draft.get()) {
                 Ok(body) => send(state, id, "parts", body, "Recorded the part."),
+                Err(message) => st.post.set(LogPost::Failed(message)),
+            },
+            LogMsg::Signoff { id } => match signoff_request(&st.draft.get()) {
+                Ok(body) => send(state, id, "signoff", body, "Recorded the sign-off."),
                 Err(message) => st.post.set(LogPost::Failed(message)),
             },
         }
@@ -132,20 +140,26 @@ fn send(state: &AppState, id: &str, what: &'static str, body: String, done: &'st
     let post = st.post.clone();
     let draft = st.draft.clone();
     let path = format!("/fsm/jobs/{}/{what}", percent_encode(id));
-    call_server(state, Method::Post, path, Some(body), move |result| match result {
-        Ok(_) => {
-            if what == "parts" {
-                let mut current = draft.get();
-                current.sku.clear();
-                current.quantity.clear();
-                current.unit_price.clear();
-                current.unit_cost.clear();
-                draft.set(current);
+    call_server(
+        state,
+        Method::Post,
+        path,
+        Some(body),
+        move |result| match result {
+            Ok(_) => {
+                if what == "parts" {
+                    let mut current = draft.get();
+                    current.sku.clear();
+                    current.quantity.clear();
+                    current.unit_price.clear();
+                    current.unit_cost.clear();
+                    draft.set(current);
+                }
+                post.set(LogPost::Done(done.into()));
             }
-            post.set(LogPost::Done(done.into()));
-        }
-        Err(error) => post.set(LogPost::Failed(error.user_message())),
-    });
+            Err(error) => post.set(LogPost::Failed(error.user_message())),
+        },
+    );
 }
 
 /// A date and time as the server reads it, `YYYY-MM-DDTHH:MM:SS`, or `None` when it is not one. The date is written
@@ -154,10 +168,18 @@ pub fn stamp(text: &str) -> Option<String> {
     let (day, time) = text.trim().split_once('T')?;
     let day = format_ymd(parse_ymd(day)?);
     let fields: Vec<&str> = time.split(':').collect();
-    if fields.len() != 3 || fields.iter().any(|f| f.len() != 2 || !f.bytes().all(|b| b.is_ascii_digit())) {
+    if fields.len() != 3
+        || fields
+            .iter()
+            .any(|f| f.len() != 2 || !f.bytes().all(|b| b.is_ascii_digit()))
+    {
         return None;
     }
-    let (h, m, s): (u32, u32, u32) = (fields[0].parse().ok()?, fields[1].parse().ok()?, fields[2].parse().ok()?);
+    let (h, m, s): (u32, u32, u32) = (
+        fields[0].parse().ok()?,
+        fields[1].parse().ok()?,
+        fields[2].parse().ok()?,
+    );
     if h > 23 || m > 59 || s > 59 {
         return None;
     }
@@ -166,10 +188,12 @@ pub fn stamp(text: &str) -> Option<String> {
 
 /// Check the time on site and build the body: `{start, end}`. The end must be after the start.
 pub fn time_request(draft: &LogDraft) -> Result<String, String> {
-    let start = stamp(&draft.start)
-        .ok_or_else(|| "Enter the start as YYYY-MM-DDTHH:MM:SS, for example 2026-12-15T09:00:00.".to_string())?;
-    let end = stamp(&draft.end)
-        .ok_or_else(|| "Enter the end as YYYY-MM-DDTHH:MM:SS, for example 2026-12-15T11:30:00.".to_string())?;
+    let start = stamp(&draft.start).ok_or_else(|| {
+        "Enter the start as YYYY-MM-DDTHH:MM:SS, for example 2026-12-15T09:00:00.".to_string()
+    })?;
+    let end = stamp(&draft.end).ok_or_else(|| {
+        "Enter the end as YYYY-MM-DDTHH:MM:SS, for example 2026-12-15T11:30:00.".to_string()
+    })?;
     if end <= start {
         return Err("The end must be after the start.".into());
     }
@@ -199,6 +223,19 @@ pub fn part_request(draft: &LogDraft) -> Result<String, String> {
     .to_string())
 }
 
+/// Check the sign-off reference and build the body `{signature}`. The server takes a reference of up to 200
+/// characters to the customer's signature or photo; the app keeps no media.
+pub fn signoff_request(draft: &LogDraft) -> Result<String, String> {
+    let reference = draft.signature.trim();
+    if reference.is_empty() {
+        return Err("Enter the reference to the customer's signature or photo.".into());
+    }
+    if reference.chars().count() > 200 {
+        return Err("The sign-off reference is at most 200 characters.".into());
+    }
+    Ok(json!({ "signature": reference }).to_string())
+}
+
 fn money_field(text: &str, label: &str) -> Result<String, String> {
     let text = text.trim();
     match text.parse::<f64>() {
@@ -219,7 +256,9 @@ pub fn screen(st: &LogState, id: &str) -> UITree<Msg> {
         c.heading(3, "Time on site".to_string());
         typed_box(c, "start", "Start", &draft.start);
         typed_box(c, "end", "End", &draft.end);
-        let time = c.button("Record time").on_click(msg(LogMsg::Time { id: id.clone() }));
+        let time = c
+            .button("Record time")
+            .on_click(msg(LogMsg::Time { id: id.clone() }));
         if in_flight {
             time.attr("disabled", "disabled");
         }
@@ -228,9 +267,24 @@ pub fn screen(st: &LogState, id: &str) -> UITree<Msg> {
         typed_box(c, "quantity", "Quantity", &draft.quantity);
         typed_box(c, "unit_price", "Unit price (USD)", &draft.unit_price);
         typed_box(c, "unit_cost", "Unit cost (USD)", &draft.unit_cost);
-        let part = c.button("Record part").on_click(msg(LogMsg::Part { id: id.clone() }));
+        let part = c
+            .button("Record part")
+            .on_click(msg(LogMsg::Part { id: id.clone() }));
         if in_flight {
             part.attr("disabled", "disabled");
+        }
+        c.heading(3, "Customer sign-off".to_string());
+        typed_box(
+            c,
+            "signature",
+            "Signature or photo reference",
+            &draft.signature,
+        );
+        let signoff = c
+            .button("Record sign-off")
+            .on_click(msg(LogMsg::Signoff { id: id.clone() }));
+        if in_flight {
+            signoff.attr("disabled", "disabled");
         }
         match post {
             LogPost::Idle | LogPost::InFlight => {}
@@ -268,8 +322,14 @@ mod tests {
 
     #[test]
     fn a_stamp_is_checked_and_written_back_in_full() {
-        assert_eq!(stamp("2026-12-15T09:00:00").as_deref(), Some("2026-12-15T09:00:00"));
-        assert_eq!(stamp(" 2026-12-15T09:05:07 ").as_deref(), Some("2026-12-15T09:05:07"));
+        assert_eq!(
+            stamp("2026-12-15T09:00:00").as_deref(),
+            Some("2026-12-15T09:00:00")
+        );
+        assert_eq!(
+            stamp(" 2026-12-15T09:05:07 ").as_deref(),
+            Some("2026-12-15T09:05:07")
+        );
         assert_eq!(stamp("2026-12-15 09:00:00"), None, "the separator is T");
         assert_eq!(stamp("2026-12-15T9:00:00"), None, "hours have two digits");
         assert_eq!(stamp("2026-12-15T24:00:00"), None);
@@ -279,12 +339,30 @@ mod tests {
     #[test]
     fn the_end_must_be_after_the_start() {
         let body = time_request(&draft("2026-12-15T09:00:00", "2026-12-15T11:30:00")).unwrap();
-        assert_eq!(body, r#"{"end":"2026-12-15T11:30:00","start":"2026-12-15T09:00:00"}"#);
+        assert_eq!(
+            body,
+            r#"{"end":"2026-12-15T11:30:00","start":"2026-12-15T09:00:00"}"#
+        );
         assert_eq!(
             time_request(&draft("2026-12-15T11:00:00", "2026-12-15T09:00:00")).unwrap_err(),
             "The end must be after the start."
         );
-        assert!(time_request(&draft("", "2026-12-15T09:00:00")).unwrap_err().contains("start"));
+        assert!(time_request(&draft("", "2026-12-15T09:00:00"))
+            .unwrap_err()
+            .contains("start"));
+    }
+
+    #[test]
+    fn a_sign_off_needs_a_reference_of_at_most_200_characters() {
+        let mut form = LogDraft::default();
+        assert!(signoff_request(&form).unwrap_err().contains("reference"));
+        form.signature = "photo-8841".into();
+        assert_eq!(
+            signoff_request(&form).unwrap(),
+            r#"{"signature":"photo-8841"}"#
+        );
+        form.signature = "x".repeat(201);
+        assert!(signoff_request(&form).unwrap_err().contains("200"));
     }
 
     #[test]

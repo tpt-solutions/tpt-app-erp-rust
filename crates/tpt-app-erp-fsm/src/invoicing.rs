@@ -60,7 +60,11 @@ impl Module for InvoicingModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Invoicing", "/fsm/invoicing", Access::Roles(INVOICING_ROLES))]
+        vec![NavLink::new(
+            "Invoicing",
+            "/fsm/invoicing",
+            Access::Roles(INVOICING_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -100,13 +104,19 @@ fn invoice(state: &AppState, id: &str) {
     let path = format!("/fsm/jobs/{}/invoice", percent_encode(id));
     let post = st.post.clone();
     let reload_state = state.clone();
-    call_server(state, Method::Post, path, None, move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done("Invoiced the job.".into()));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        None,
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done("Invoiced the job.".into()));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The invoicing screen body: the completed jobs, each with an invoice action.
@@ -120,7 +130,11 @@ pub fn screen(st: &InvoicingState) -> UITree<Msg> {
         c.button("Load jobs").on_click(msg(InvoicingMsg::Load));
         match &slot {
             Slot::Ready(list) => {
-                let completed: Vec<_> = list.jobs.iter().filter(|j| j.status == "completed").collect();
+                let completed: Vec<_> = list
+                    .jobs
+                    .iter()
+                    .filter(|j| j.status == "completed")
+                    .collect();
                 if completed.is_empty() {
                     c.text("No completed jobs are waiting to be invoiced.".to_string());
                 }
