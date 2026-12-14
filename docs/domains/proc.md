@@ -49,7 +49,7 @@ Receipt body: `{"lines":[{"line":1,"qty":"6","lot":"optional"}]}`.
 | /proc/requisitions | List and form (K1, K9) | SignedIn |
 | /proc/orders | PO table (K1, K2, K6) | SignedIn |
 | /proc/orders/:id | PO detail, receipts, bills link (K9, K10) | SignedIn |
-| /proc/receive | Receiving screen (barcode or keyboard entry) | receiver, admin |
+| /proc/receive | Receiving screen: open orders with line, quantity and lot entry (keyboard; barcode entry is not built) | receiver, admin |
 | /proc/suppliers | Suppliers | buyer, admin |
 | /proc/approvals | Approval queue: submitted requisitions, with approve and reject (purchase orders are not in it yet) | approver, admin |
 

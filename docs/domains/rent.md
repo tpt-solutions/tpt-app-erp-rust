@@ -49,7 +49,7 @@ availability, bookings, deposits and returns. This domain replaces HR and payrol
 | /rent/bookings/new | New booking with live availability and quote (K3, K4) | agent, rental_manager, admin |
 | /rent/bookings/:id | Detail, check-out and check-in | SignedIn |
 | /rent/resources | Resources and rates | SignedIn; edit manager |
-| /rent/returns | Due back today | SignedIn |
+| /rent/returns | Due back today: checked-out bookings whose hire ends today | viewer, agent, rental_manager, admin |
 
 ## 6. Flows and validation
 Quote, confirm, check out with a condition note, check in, close with deposit refund or damage charge.
