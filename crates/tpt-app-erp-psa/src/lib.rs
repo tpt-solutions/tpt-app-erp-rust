@@ -2,14 +2,19 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server checks timesheet states and budgets, and bills a
 //! project into the receivables module. The timesheet approvals list is built in [`approvals`]. The
-//! weekly timesheet grid is in [`timesheet`]. The budget burn chart is not built here: it needs a server
-//! series, which the budget route does not give.
+//! weekly timesheet grid is in [`timesheet`], and the project detail with its budget burn is in
+//! [`project`]; the project's budget figures are in [`budget`]. A burn chart over time needs a
+//! server series, which the budget route does not give.
 
 pub mod approvals;
+pub mod budget;
+pub mod project;
 pub mod timesheet;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served,
+};
 
 /// Project managers run projects and tasks, and approve timesheets.
 const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
@@ -18,8 +23,13 @@ const CONSULTANT: &[&str] = &["consultant", "admin"];
 /// Finance bills projects.
 const FINANCE: &[&str] = &["finance", "admin"];
 
+/// The project detail is the bespoke screen in [`project`], so the project's edit form moves to `/psa/projects/:id/edit`.
 const PROJECTS: Resource = Resource {
-    routes: routes!("/psa/projects"),
+    routes: Routes {
+        list: "/psa/projects",
+        new: "/psa/projects/new",
+        detail: "/psa/projects/:id/edit",
+    },
     served: Served::ALL,
     api: "/psa/projects",
     title: "Projects",
@@ -122,7 +132,9 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("psa", RESOURCES)) as Box<dyn Module>,
             Box::new(approvals::ApprovalModule),
+            Box::new(budget::BudgetModule),
             Box::new(timesheet::TimesheetModule),
+            Box::new(project::ProjectModule),
         ],
     )
 }
