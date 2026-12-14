@@ -2,9 +2,10 @@
 //! progress, defects, rework and MRP.
 //!
 //! Built on [`tpt_app_erp_resource`]. The WIP states and their transitions are the engine's
-//! (docs/domains/mes.md section 4); the server refuses an illegal jump with 409. The WIP board and
-//! the OEE view are not built here.
+//! (docs/domains/mes.md section 4); the server refuses an illegal jump with 409. The WIP board is in
+//! [`board`] and the unit detail with its actions is in [`unit`]. The OEE view is not built here.
 
+pub mod board;
 pub mod unit;
 
 use tpt_app_erp_core::app::Module;
@@ -170,6 +171,7 @@ pub fn module() -> Composite {
         "mes",
         vec![
             Box::new(ResourceModule::new("mes", RESOURCES)) as Box<dyn Module>,
+            Box::new(board::BoardModule),
             Box::new(unit::UnitModule),
         ],
     )
