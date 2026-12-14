@@ -218,6 +218,8 @@ fn job_card(c: &mut ContainerBuilder<Msg>, job: &Job, in_flight: bool) {
     c.text(format!("Site: {}", job.site));
     c.text(format!("Window: {} to {}", job.window_start, job.window_end));
     c.text(format!("Status: {}", job.status));
+    c.button(format!("Log time and parts for {}", job.id))
+        .on_click(Msg::Navigate(format!("/fsm/jobs/{}/log", job.id)));
     let steps = next_steps(&job.status);
     if steps.is_empty() {
         c.text("No further steps for this job.".to_string());

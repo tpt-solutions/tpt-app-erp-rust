@@ -3,14 +3,15 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the job states, the technician's double-booking
 //! check and the invoice posting. The generic screens cover the records; the day board by technician
-//! is in [`schedule`]. The handheld my-jobs list, with each job's step buttons, is in [`my_jobs`]; time,
-//! parts and sign-off are not built here.
+//! is in [`schedule`]. The handheld my-jobs list, with each job's step buttons, is in [`my_jobs`]; the job
+//! log for time on site and parts used is in [`log`]. Sign-off is not built here.
 //!
 //! Field names and job states follow the server's request bodies (`examples/fsm/src/routes.rs`).
 //! Timestamps are sent as `YYYY-MM-DDTHH:MM:SS`, which is what the server parses.
 
 pub mod invoicing;
 pub mod jobs;
+pub mod log;
 pub mod my_jobs;
 pub mod schedule;
 
@@ -196,6 +197,7 @@ pub fn module() -> Composite {
             Box::new(schedule::ScheduleModule),
             Box::new(invoicing::InvoicingModule),
             Box::new(my_jobs::MyJobsModule),
+            Box::new(log::LogModule),
         ],
     )
 }
