@@ -6,6 +6,7 @@
 
 pub mod conflict;
 pub mod csv;
+pub mod dates;
 pub mod filters;
 pub mod form;
 pub mod links;
