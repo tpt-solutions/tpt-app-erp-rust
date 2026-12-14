@@ -183,7 +183,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A30 on master (13bb8c2, fc1f3e1)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-tms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the stop scorer form is built, 2026-12-15, at `/tms/score`; still open: the trip screens, the map and the live position feed, which the crate doc names as not built) (the stop scorer and the driver hours at `/tms/drivers/:id` are built in `crates/tpt-app-erp-tms/src/scorer.rs` and `hours.rs`; the trip screens, the fleet map and the live position feed are not. Drivers have no generic edit screen now: see manual-checks)
+  - [ ] screens built, states covered, accessibility check passes (built: the stop scorer at `/tms/score` (`scorer.rs`), the driver hours at `/tms/drivers/:id` (`hours.rs`), the fleet overview with its map and live feed at `/tms` (`overview.rs`), and the trip detail with its optimise at `/tms/trips/:id` (`trip.rs`); the trip's optimise has an integration test, and the overview has unit tests only; drivers have no generic edit screen now: see manual-checks)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 2: finance and stock documents
@@ -207,14 +207,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A13 on master (c42b1c7)
   - [x] server routes live (tpt-erp-rust ap crate: vendors, bills with approval, payments, dual-control bank changes, ageing; erp-server mount and role gate; match is two-way only until proc and receipts exist)
   - [x] module crate `tpt-app-erp-ap` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the payables ageing report is built, 2026-12-14, at `/ap/ageing`; still open: the approval queue and the match panel, which the crate doc names as bespoke screens) (the bill approval queue at `/ap/approvals` is built in `crates/tpt-app-erp-ap/src/approvals.rs`; the bill editor and match panel, the payment screen, and bank-change approval are not)
+  - [ ] screens built, states covered, accessibility check passes (built: the payables ageing report at `/ap/ageing`; the bill approval queue at `/ap/approvals` (`approvals.rs`); the bill detail with its match panel at `/ap/bills/:id` (`bill.rs`), where the server's match is a stub until purchase orders and receipts exist; the payment screen at `/ap/payments/new` (`payment.rs`); still open: bank-change approval)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **proc**: Procurement (server: new vertical; asks: A14)
   - [x] design doc ([proc.md](docs/domains/proc.md))
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A14 on master (ff40695)
   - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [x] module crate `tpt-app-erp-proc` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` is built in `crates/tpt-app-erp-proc/src/approvals.rs`; the receiving screen and the purchase-order approval are not) (the requisition approval queue and the receiving screen at `/proc/receive` are built in `approvals.rs` and `receive.rs`; barcode entry, the purchase-order approval and the receipt idempotency reference are not)
+  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` (`approvals.rs`) and the receiving screen at `/proc/receive` (`receive.rs`) are built; barcode entry, the purchase-order approval and the receipt idempotency reference are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 3: warehouse, factory, quality, maintenance (wms and mes: server routes live, A7 7c5924f)
@@ -231,7 +231,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A7 on master (7c5924f)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-mes` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the unit detail at `/mes/wip/:id` is built in `crates/tpt-app-erp-mes/src/unit.rs`; the unit actions (advance, defects, rework, finish, scrap, quarantine), the WIP board, the OEE view and the defect form are not)
+  - [ ] screens built, states covered, accessibility check passes (built: the WIP board at `/mes/wip` (`board.rs`), and the unit detail at `/mes/wip/:id` with its advance, defect, rework and disposition actions (`unit.rs`); the OEE view is not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **qms**: Quality and compliance (server: new vertical; asks: A15)
   - [x] design doc ([qms.md](docs/domains/qms.md))
@@ -255,7 +255,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A17 on master (6b4faa2)
   - [x] server routes live (6b4faa2; win records a handoff; the order or invoice is not created yet)
   - [x] module crate `tpt-app-erp-crm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the pipeline by stage and the forecast are built, 2026-12-15, at `/crm/pipeline` and `/crm/forecast`; still open: the pipeline board (K6) and the deal detail screen) (the pipeline and forecast, and the deal board at `/crm/board` with moves, are built in `crates/tpt-app-erp-crm/src/pipeline.rs` and `board.rs`; the deal detail, the account screens and the lead screens are not) (the deal detail at `/crm/deals/:id` is built in `crates/tpt-app-erp-crm/src/deal.rs`, with the edit form moved to `/crm/deals/:id/edit`; the account and lead screens are not)
+  - [ ] screens built, states covered, accessibility check passes (built: the pipeline by stage and the forecast at `/crm/pipeline` and `/crm/forecast` (`pipeline.rs`); the deal board with moves at `/crm/board` (`board.rs`); the deal detail at `/crm/deals/:id` (`deal.rs`); the account detail at `/crm/accounts/:id` (`account.rs`); the lead screen with moves and convert at `/crm/leads` (`lead.rs`))
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **subs**: Subscriptions and recurring billing (server: new vertical; asks: A18)
   - [x] design doc ([subs.md](docs/domains/subs.md))
@@ -276,7 +276,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A20 on master (2526378)
   - [x] server routes live (2526378)
   - [x] module crate `tpt-app-erp-psa` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the timesheet approvals at `/psa/approvals` are built in `crates/tpt-app-erp-psa/src/approvals.rs`; the weekly timesheet grid, the budget burn view and the ready-to-bill list are not: the server has no list route for billing) (the timesheet approvals and the project budget at `/psa/projects/:id/budget` are built in `crates/tpt-app-erp-psa/src/approvals.rs` and `budget.rs`; the weekly timesheet grid, the budget burn chart, the project task view and the ready-to-bill list are not)
+  - [ ] screens built, states covered, accessibility check passes (built: the timesheet approvals at `/psa/approvals` (`approvals.rs`); the weekly grid at `/psa/timesheet` (`timesheet.rs`); the project detail with the budget burn as text at `/psa/projects/:id` (`project.rs`); the budget figures at `/psa/projects/:id/budget` (`budget.rs`); still open: a budget burn chart, which needs a server series, and the ready-to-bill list, which needs a server list route for billing)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 5: field, construction, property, rentals
@@ -287,7 +287,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live
   - [x] server routes live (0694ee5)
   - [x] module crate `tpt-app-erp-fsm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the invoicing list at `/fsm/invoicing` and the technician's job list at `/fsm/my-jobs` are built in `crates/tpt-app-erp-fsm/src/invoicing.rs` and `my_jobs.rs`; the handheld job layout for time, parts and sign-off is not)
+  - [ ] screens built, states covered, accessibility check passes (built: the invoicing list at `/fsm/invoicing` (`invoicing.rs`), and the handheld job cards with their step buttons at `/fsm/my-jobs` (`my_jobs.rs`); time, parts and sign-off are not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **con**: Construction (server: new vertical; asks: A22)
   - [x] design doc ([construction.md](docs/domains/construction.md))
@@ -308,7 +308,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A24 on master (b35dfee)
   - [x] server routes live (b35dfee; crate `rent`, mounted at `/rent`)
   - [x] module crate `tpt-app-erp-rent` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the availability check at `/rent/availability` is built in `crates/tpt-app-erp-rent/src/availability.rs`; the booking calendar, the live check on the new-booking form, and the due-back list are not) (the returns list at `/rent/returns` is built in `crates/tpt-app-erp-rent/src/returns.rs`; the booking calendar grid and the live check on the new-booking form are not)
+  - [ ] screens built, states covered, accessibility check passes (built: the availability check at `/rent/availability` (`availability.rs`) and the due-back list at `/rent/returns` (`returns.rs`); the booking calendar grid and the live check on the new-booking form are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 6: niche set (brew, scrap, aqua, marina, nurs)
@@ -318,7 +318,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A25 on master (9a3d039)
   - [x] server routes live (9a3d039; crate `brew`, mounted at `/brew`; duty is 501 until its plugin is wired)
   - [x] module crate `tpt-app-erp-brew` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the lot trace at `/brew/lots/:lot` is built in `crates/tpt-app-erp-brew/src/trace.rs`; the batch detail chart, the vessel board, the packaging and transfer forms, and the duty figures are not: duty answers 501 until its plugin is wired)
+  - [ ] screens built, states covered, accessibility check passes (built: the lot trace at `/brew/lots/:lot` (`trace.rs`), the transfer form at `/brew/transfers/new` (`transfers.rs`) and the packaging run form at `/brew/packaging` (`packaging.rs`); the batch detail chart and the vessel board are not built, and duty answers 501 until its plugin is wired)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **scrap**: Scrap and recycling yards (server: new vertical; asks: A26)
   - [x] design doc ([scrap.md](docs/domains/scrap.md))
@@ -332,7 +332,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A27 on master (a391d88)
   - [x] server routes live (a391d88; crate `aqua`, mounted at `/aqua`; sensor feed not wired, alarms recorded not delivered, merge not built)
   - [x] module crate `tpt-app-erp-aqua` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the daily round at `/aqua/daily` is built in `crates/tpt-app-erp-aqua/src/daily.rs`, and the alarm rules and harvest are built; the batch detail charts, the unit board and the handheld layout are not)
+  - [ ] screens built, states covered, accessibility check passes (built: the daily round at `/aqua/daily` (`daily.rs`), the alarm rules and harvest, the unit board with alarms and a readings chart at `/aqua/units` (`board.rs`), and the batch detail with its performance ratios at `/aqua/batches/:id` (`batch.rs`); the growth and feed charts wait for a server series, and the daily round's handheld layout is not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **marina**: Marinas and boatyards (server: new vertical; asks: A28)
   - [x] design doc ([marina.md](docs/domains/marina.md))

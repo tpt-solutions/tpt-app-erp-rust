@@ -3,7 +3,8 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the job states, the technician's double-booking
 //! check and the invoice posting. The generic screens cover the records; the day board by technician
-//! is in [`schedule`]. The handheld my-jobs list is a bespoke layout and is not built here.
+//! is in [`schedule`]. The handheld my-jobs list, with each job's step buttons, is in [`my_jobs`]; time,
+//! parts and sign-off are not built here.
 //!
 //! Field names and job states follow the server's request bodies (`examples/fsm/src/routes.rs`).
 //! Timestamps are sent as `YYYY-MM-DDTHH:MM:SS`, which is what the server parses.

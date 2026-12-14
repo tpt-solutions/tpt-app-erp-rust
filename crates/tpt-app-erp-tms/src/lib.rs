@@ -1,8 +1,8 @@
 //! The transport and fleet module (tms, wave 1): vehicles, drivers, stops, geofences and trips.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns routing, hours-of-service and positions. The
-//! stop scorer is a form built in [`scorer`]. The map view and the live position feed are not built
-//! here.
+//! stop scorer is a form built in [`scorer`], the driver hours in [`hours`], the fleet overview with its
+//! map and live position feed in [`overview`], and the trip detail with its optimise in [`trip`].
 
 pub mod hours;
 pub mod overview;

@@ -2,9 +2,9 @@
 //! and charges.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server checks availability, computes the deposit and fees
-//! and posts the charges. The availability check on its own is built in [`availability`]. The booking
-//! calendar grid, the live availability check on the new-booking form and the due-back list are bespoke
-//! views and are not built here.
+//! and posts the charges. The availability check on its own is built in [`availability`], and the due-back
+//! list in [`returns`]. The booking calendar grid and the live availability check on the new-booking form
+//! are bespoke views and are not built here.
 
 pub mod availability;
 pub mod returns;
