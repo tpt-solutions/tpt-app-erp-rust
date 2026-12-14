@@ -2,10 +2,14 @@
 //! and charges.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server checks availability, computes the deposit and fees
-//! and posts the charges. The booking calendar grid, the live availability check on the new-booking
-//! form and the due-back list are bespoke views and are not built here.
+//! and posts the charges. The availability check on its own is built in [`availability`]. The booking
+//! calendar grid, the live availability check on the new-booking form and the due-back list are bespoke
+//! views and are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod availability;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Rental managers write resources and their rates.
 const RENTAL_MANAGER: &[&str] = &["rental_manager", "admin"];
@@ -107,6 +111,12 @@ const BOOKINGS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[RESOURCES_RES, CUSTOMERS, BOOKINGS];
 
 /// The rentals module. Its id is `rent`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("rent", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "rent",
+        vec![
+            Box::new(ResourceModule::new("rent", RESOURCES)) as Box<dyn Module>,
+            Box::new(availability::AvailabilityModule),
+        ],
+    )
 }

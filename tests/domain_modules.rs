@@ -1352,6 +1352,40 @@ fn the_lot_trace_lists_its_inspections_and_nonconformances_and_says_when_nothing
 }
 
 #[test]
+fn the_rent_availability_check_says_free_or_lists_the_overlapping_bookings() {
+    use tpt_app_erp_rent::availability::AvailabilityMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/rent/availability?resource=van-1&from=2026-12-20T09%3A00%3A00Z&to=2026-12-21T09%3A00%3A00Z",
+        200,
+        r#"{"free":false,"conflicts":[{"id":"b1","customer":"c1","start":"2026-12-20T10:00:00Z","end":"2026-12-21T10:00:00Z","status":"booked"}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["agent"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Resource("van-1".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::From("2026-12-20T09:00:00Z".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::To("2026-12-21T09:00:00Z".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Check)));
+    let screen = render(&state, "/rent/availability");
+    assert!(all_text(&screen).contains("1 booking(s) overlap that window."));
+    let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"b1 c1 2026-12-20T10:00:00Z 2026-12-21T10:00:00Z booked".to_string()), "{rows:?}");
+    assert_accessible(&screen);
+
+    server.answer(
+        "GET /api/rent/availability?resource=van-2&from=2026-12-20T09%3A00%3A00Z&to=2026-12-20T08%3A00%3A00Z",
+        422,
+        r#"{"error":"the window ends after it starts"}"#,
+    );
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Resource("van-2".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::To("2026-12-20T08:00:00Z".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Check)));
+    assert!(all_text(&render(&state, "/rent/availability")).contains("the window ends after it starts"));
+
+    let outsider = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["buyer"]}"#);
+    assert!(all_text(&render(&outsider, "/rent/availability")).contains("Not allowed"));
+}
+
+#[test]
 fn the_asset_register_shows_each_category_and_the_totals() {
     use tpt_app_erp_fa::register::RegisterMsg;
     let server = FakeServer::new();
