@@ -4,6 +4,7 @@
 //! stop scorer is a form built in [`scorer`]. The map view and the live position feed are not built
 //! here.
 
+pub mod hours;
 pub mod overview;
 pub mod scorer;
 pub mod trip;
@@ -36,8 +37,14 @@ const VEHICLES: Resource = Resource {
     actions: &[],
 };
 
+/// The driver edit form lives at `/tms/drivers/:id/edit`, so `/tms/drivers/:id` is the hours and duty screen built
+/// in [`hours`].
 const DRIVERS: Resource = Resource {
-    routes: routes!("/tms/drivers"),
+    routes: Routes {
+        list: "/tms/drivers",
+        new: "/tms/drivers/new",
+        detail: "/tms/drivers/:id/edit",
+    },
     served: Served::ALL,
     api: "/tms/drivers",
     title: "Drivers",
@@ -145,6 +152,7 @@ pub fn module() -> Composite {
         "tms",
         vec![
             Box::new(ResourceModule::new("tms", RESOURCES)) as Box<dyn Module>,
+            Box::new(hours::HoursModule),
             Box::new(scorer::ScorerModule),
             Box::new(overview::OverviewModule),
             Box::new(trip::TripModule),
