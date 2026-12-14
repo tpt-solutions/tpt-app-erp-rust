@@ -1,14 +1,18 @@
 //! The customer relationship module (crm, wave 4): accounts, contacts, leads, deals and activities.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the deal stages and the conversion of a lead
-//! into an account, contact and deal. The pipeline board (a grouped view) and the forecast are not
-//! built here; the deal list and its stage action cover the same data.
+//! into an account, contact and deal. The pipeline by stage and the forecast are read-only screens,
+//! built in [`pipeline`]; the deal list and its stage action cover the deals themselves.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod pipeline;
 
-/// Reps work accounts, leads and deals; managers also move deals and win them.
-const REP: &[&str] = &["rep", "manager", "admin"];
-const MANAGER: &[&str] = &["manager", "admin"];
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+
+/// Reps work accounts, leads and deals; sales managers also move deals and win them. Mirrors the
+/// server's `REP_ROLES` and `MANAGER_ROLES` in tpt-erp-rust (`examples/crm/src/lib.rs`).
+const REP: &[&str] = &["rep", "sales_manager", "admin"];
+const MANAGER: &[&str] = &["sales_manager", "admin"];
 
 /// The deal stages (crm.md section 4).
 const STAGES: &[&str] = &[
@@ -150,6 +154,12 @@ const ACTIVITIES: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[ACCOUNTS, CONTACTS, LEADS, DEALS, ACTIVITIES];
 
 /// The customer relationship module. Its id is `crm`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("crm", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "crm",
+        vec![
+            Box::new(ResourceModule::new("crm", RESOURCES)) as Box<dyn Module>,
+            Box::new(pipeline::PipelineModule),
+        ],
+    )
 }

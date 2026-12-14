@@ -28,7 +28,7 @@ invoices. It is a sales tool, not a marketing automation suite.
 | POST | /crm/leads/{id}/convert | rep | 201 account, contact, deal | 409 |
 | POST | /crm/deals/{id}/win | rep, manager | 200 and an order or invoice id | 409 |
 | CRUD | /crm/activities | rep own | calls, notes, tasks | |
-| GET | /crm/pipeline | manager | `{stages:[{name, count, amount}]}` | |
+| GET | /crm/pipeline | sales_manager, admin | `{stages:[{name, count, amount}]}` | |
 
 ## 4. Entities, money and state machines
 - Account, contact (personal data), lead (source, status), deal (account, stage, amount as `Money`, close date, probability), activity.
@@ -39,7 +39,7 @@ invoices. It is a sales tool, not a marketing automation suite.
 ## 5. Screens
 | Path | Screen | Access |
 |------|--------|--------|
-| /crm/pipeline | Board by stage (K6) and table (K1) | SignedIn |
+| /crm/pipeline | Pipeline by stage, as a table (the board, K6, is not built) | sales_manager, admin |
 | /crm/deals/:id | Deal detail and activity log | SignedIn |
 | /crm/accounts, /crm/accounts/:id | Accounts with contacts, orders and invoices (K10) | SignedIn |
 | /crm/leads | Lead table and convert | rep, manager |

@@ -32,7 +32,7 @@ availability, bookings, deposits and returns. This domain replaces HR and payrol
 | CRUD | /rent/bookings | agent | CRUD | 409 (conflict), 412 |
 | POST | /rent/bookings/{id}/confirm, /cancel | agent | 200 (deposit and fees computed) | 409 |
 | POST | /rent/bookings/{id}/checkout, /checkin | agent | 200 condition notes | 409 |
-| POST | /rent/bookings/{id}/charges | agent, manager | 201 extra charge | 422 |
+| POST | /rent/bookings/{id}/charges | agent, rental_manager | 201 extra charge | 422 |
 | GET | /rent/bookings/{id}/quote | agent | `{rent, deposit, fees, total}` as `Money` | 422 |
 
 ## 4. Entities, money and state machines
@@ -45,7 +45,7 @@ availability, bookings, deposits and returns. This domain replaces HR and payrol
 | Path | Screen | Access |
 |------|--------|--------|
 | /rent/calendar | Booking grid by resource (K13) | SignedIn |
-| /rent/bookings/new | New booking with live availability and quote (K3, K4) | agent, manager, admin |
+| /rent/bookings/new | New booking with live availability and quote (K3, K4) | agent, rental_manager, admin |
 | /rent/bookings/:id | Detail, check-out and check-in | SignedIn |
 | /rent/resources | Resources and rates | SignedIn; edit manager |
 | /rent/returns | Due back today | SignedIn |

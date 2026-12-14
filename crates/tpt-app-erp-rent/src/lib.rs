@@ -9,8 +9,9 @@ use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule
 
 /// Rental managers write resources and their rates.
 const RENTAL_MANAGER: &[&str] = &["rental_manager", "admin"];
-/// Agents write customers and bookings.
-const AGENT: &[&str] = &["agent", "manager", "admin"];
+/// Agents write customers and bookings. Mirrors the server's `AGENT_ROLES` in tpt-erp-rust
+/// (`examples/rent/src/lib.rs`): a rental manager is an agent too.
+const AGENT: &[&str] = &["agent", "rental_manager", "admin"];
 
 const RESOURCES_RES: Resource = Resource {
     routes: routes!("/rent/resources"),
@@ -93,7 +94,7 @@ const BOOKINGS: Resource = Resource {
         Action::with_fields(
             "Add charge",
             "charges",
-            &["agent", "manager", "admin"],
+            &["agent", "rental_manager", "admin"],
             &[
                 Field::new("amount", "Amount", Kind::Money).required(),
                 Field::new("description", "Description", Kind::Text).required(),

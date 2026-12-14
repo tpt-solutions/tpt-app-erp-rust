@@ -179,6 +179,19 @@ fn all_text(ui: &UITree<Msg>) -> String {
         .join(" | ")
 }
 
+/// The cells of every data grid in the tree, one vector per row. `all_text` does not read grid cells.
+fn grid_rows(ui: &UITree<Msg>) -> Vec<Vec<String>> {
+    walk(ui)
+        .into_iter()
+        .filter_map(|node| match &node.kind {
+            tpt_appfront::core::NodeKind::DataGrid { rows, .. } => Some(rows.clone()),
+            _ => None,
+        })
+        .flatten()
+        .map(|row| row.iter().map(|cell| cell.to_string()).collect())
+        .collect()
+}
+
 /// Whether a node in the tree carries this accessible label.
 fn has_label(ui: &UITree<Msg>, label: &str) -> bool {
     walk(ui).into_iter().any(|node| {
@@ -1046,6 +1059,93 @@ fn the_subscription_metrics_show_mrr_the_active_count_and_churn() {
     assert!(text.contains("Churn: 25.0% of subscriptions cancelled."), "{text}");
     assert_accessible(&render(&state, "/subs/metrics"));
     assert_eq!(server.requests("GET /api/subs/metrics").len(), 1);
+}
+
+#[test]
+fn a_sales_manager_reads_the_pipeline_by_stage_and_the_forecast() {
+    use tpt_app_erp_crm::pipeline::PipelineMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/crm/pipeline",
+        200,
+        r#"{"stages":[{"name":"Prospecting","count":2,"amount":{"amount":"300","currency":"USD"}},
+            {"name":"Won","count":1,"amount":{"amount":"50","currency":"USD"}}]}"#,
+    );
+    server.answer(
+        "GET /api/crm/forecast",
+        200,
+        r#"{"forecast":{"amount":"120","currency":"USD"},"open_amount":{"amount":"400","currency":"USD"},"open_deals":3}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"m","tenant":"acme","roles":["sales_manager"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(PipelineMsg::LoadStages)));
+    let pipeline = render(&state, "/crm/pipeline");
+    let rows: Vec<String> = grid_rows(&pipeline).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"Prospecting 2 300.00 USD".to_string()), "{rows:?}");
+    assert!(rows.contains(&"Won 1 50.00 USD".to_string()), "{rows:?}");
+    assert_accessible(&pipeline);
+
+    apply(&state, &modules(), Msg::Module(Rc::new(PipelineMsg::LoadForecast)));
+    let forecast = all_text(&render(&state, "/crm/forecast"));
+    assert!(forecast.contains("Weighted forecast: 120.00 USD"), "{forecast}");
+    assert!(forecast.contains("Open amount: 400.00 USD"), "{forecast}");
+    assert!(forecast.contains("Open deals: 3"), "{forecast}");
+    assert_accessible(&render(&state, "/crm/forecast"));
+}
+
+#[test]
+fn a_pipeline_with_no_deals_says_so() {
+    use tpt_app_erp_crm::pipeline::PipelineMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/crm/pipeline",
+        200,
+        r#"{"stages":[{"name":"Prospecting","count":0,"amount":{"amount":"0","currency":"USD"}}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"m","tenant":"acme","roles":["admin"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(PipelineMsg::LoadStages)));
+    assert!(all_text(&render(&state, "/crm/pipeline")).contains("No deals in the pipeline."));
+}
+
+#[test]
+fn a_rep_is_refused_the_pipeline_and_the_forecast_and_sends_nothing() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, r#"{"sub":"r","tenant":"acme","roles":["rep"]}"#);
+    for path in ["/crm/pipeline", "/crm/forecast"] {
+        let refused = all_text(&render(&state, path));
+        assert!(refused.contains("Not allowed"), "{path}: {refused}");
+    }
+    assert!(server.requests("GET /api/crm/pipeline").is_empty());
+    assert!(server.requests("GET /api/crm/forecast").is_empty());
+}
+
+#[test]
+fn the_rent_write_roles_match_the_server_roles() {
+    // The server's AGENT_ROLES (tpt-erp-rust examples/rent/src/lib.rs). The app once named "manager",
+    // which the server never grants, and left out "rental_manager".
+    let write = |api: &str| {
+        tpt_app_erp_rent::RESOURCES
+            .iter()
+            .find(|r| r.api == api)
+            .expect("rent declares this resource")
+            .write
+    };
+    assert_eq!(write("/rent/bookings"), &["agent", "rental_manager", "admin"]);
+    assert_eq!(write("/rent/customers"), &["agent", "rental_manager", "admin"]);
+}
+
+#[test]
+fn the_crm_write_roles_match_the_server_roles() {
+    // The server's REP_ROLES and MANAGER_ROLES (tpt-erp-rust examples/crm/src/lib.rs). The app once
+    // named a role the server never grants ("manager") and left out "sales_manager".
+    let write = |api: &str| {
+        tpt_app_erp_crm::RESOURCES
+            .iter()
+            .find(|r| r.api == api)
+            .expect("crm declares this resource")
+            .write
+    };
+    assert_eq!(write("/crm/accounts"), &["rep", "sales_manager", "admin"]);
+    assert_eq!(write("/crm/deals"), &["rep", "sales_manager", "admin"]);
 }
 
 /// Whether the tree has a link to this href.
