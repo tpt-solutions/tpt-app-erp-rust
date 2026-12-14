@@ -838,3 +838,10 @@ lists its inspections and non-conformances, and shows the server's 404 as "That 
 refused without a request. Tests: unit tests for each decode shape; in `tests/domain_modules.rs`, the stock list, the empty
 stock, a refused role; the lot trace, the 404, the empty subject and a refused role.
 `cargo clippy -p tpt-app-erp-scrap -p tpt-app-erp-qms --all-targets -- -D warnings` is clean.
+
+Rent availability check (2026-12-15): `/rent/availability` (`crates/tpt-app-erp-rent/src/availability.rs`) takes a
+resource id and a window (both ends, UTC date and time, percent-encoded in the query). It shows "free" or the count of
+overlapping bookings with a grid of them. The server's 422 message (for example, the window ends before it starts) is
+shown as sent. The live check on the new-booking form is still open. Tests: unit tests for the free and busy answers and
+the decode error; in `tests/domain_modules.rs`, the busy answer with its grid, the 422 message, and a refused role.
+`cargo clippy -p tpt-app-erp-rent --all-targets -- -D warnings` is clean.

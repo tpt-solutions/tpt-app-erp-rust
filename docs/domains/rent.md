@@ -45,6 +45,7 @@ availability, bookings, deposits and returns. This domain replaces HR and payrol
 | Path | Screen | Access |
 |------|--------|--------|
 | /rent/calendar | Booking grid by resource (K13) | SignedIn |
+| /rent/availability | Availability check: a resource and a window, with the overlapping bookings | viewer, agent, rental_manager, admin |
 | /rent/bookings/new | New booking with live availability and quote (K3, K4) | agent, rental_manager, admin |
 | /rent/bookings/:id | Detail, check-out and check-in | SignedIn |
 | /rent/resources | Resources and rates | SignedIn; edit manager |
