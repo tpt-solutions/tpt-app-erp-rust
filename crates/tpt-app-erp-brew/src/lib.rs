@@ -5,7 +5,10 @@
 //! trace and the duty figures (a plugin). Excise is a regulated area: a legal and accounting review
 //! is still open (TODO.md). The vessel board and the batch readings chart are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod trace;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Brewmasters write recipes and vessels.
 const BREWMASTER: &[&str] = &["brewmaster", "admin"];
@@ -164,6 +167,12 @@ const PACKAGING: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[RECIPES, VESSELS, BATCHES, TRANSFERS, PACKAGING];
 
 /// The craft brewing module. Its id is `brew`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("brew", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "brew",
+        vec![
+            Box::new(ResourceModule::new("brew", RESOURCES)) as Box<dyn Module>,
+            Box::new(trace::TraceModule),
+        ],
+    )
 }

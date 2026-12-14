@@ -557,6 +557,8 @@ dependencies = [
 name = "tpt-app-erp-aqua"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
  "tpt-appfront",
@@ -577,6 +579,8 @@ dependencies = [
 name = "tpt-app-erp-brew"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
  "tpt-appfront",
@@ -684,6 +688,8 @@ dependencies = [
 name = "tpt-app-erp-mes"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
  "tpt-appfront",
@@ -726,6 +732,8 @@ dependencies = [
 name = "tpt-app-erp-proc"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
  "tpt-appfront",

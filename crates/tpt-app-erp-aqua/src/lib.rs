@@ -6,7 +6,10 @@
 //! are not built here. Alarms that must reach people when nobody has the app open are an open
 //! design question (TODO.md, data-protection and notification items).
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod daily;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// The farm manager owns units, moves, harvests and alarm rules.
 const FARM_MANAGER: &[&str] = &["farm_manager", "admin"];
@@ -137,6 +140,12 @@ const ALARMS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[UNITS, BATCHES, ALARMS];
 
 /// The aquaculture module. Its id is `aqua`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("aqua", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "aqua",
+        vec![
+            Box::new(ResourceModule::new("aqua", RESOURCES)) as Box<dyn Module>,
+            Box::new(daily::DailyModule),
+        ],
+    )
 }

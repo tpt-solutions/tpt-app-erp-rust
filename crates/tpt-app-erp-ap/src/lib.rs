@@ -6,6 +6,7 @@
 //! read-only summary, built in [`ageing`].
 
 pub mod ageing;
+pub mod approvals;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
@@ -133,6 +134,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("ap", RESOURCES)) as Box<dyn Module>,
             Box::new(ageing::AgeingModule),
+            Box::new(approvals::ApprovalModule),
         ],
     )
 }

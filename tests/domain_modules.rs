@@ -1472,6 +1472,224 @@ fn office_invoices_a_completed_job_and_a_technician_sees_only_their_own_jobs() {
 }
 
 #[test]
+fn an_approver_approves_a_submitted_requisition_and_a_requester_is_refused_the_queue() {
+    use tpt_app_erp_proc::approvals::ApprovalMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/proc/requisitions",
+        200,
+        r#"{"requisitions":[{"id":"r1","requester":"ana","status":"submitted","needed_by":"2026-12-20","estimate":{"amount":"250","currency":"USD"}},{"id":"r2","requester":"ben","status":"draft","needed_by":"2026-12-21","estimate":{"amount":"90","currency":"USD"}}]}"#,
+    );
+    server.answer("POST /api/proc/requisitions/r1/approve", 200, r#"{"status":"approved"}"#);
+    let approver = signed_in(&server, r#"{"sub":"ap","tenant":"acme","roles":["approver"]}"#);
+    apply(&approver, &modules(), Msg::Module(Rc::new(ApprovalMsg::Load)));
+    let text = all_text(&render(&approver, "/proc/approvals"));
+    assert!(text.contains("Requisition r1 from ana"), "{text}");
+    assert!(!text.contains("Requisition r2"), "a draft is not waiting for approval: {text}");
+
+    apply(
+        &approver,
+        &modules(),
+        Msg::Module(Rc::new(ApprovalMsg::Decide { id: "r1".into(), approve: true })),
+    );
+    assert_eq!(server.requests("POST /api/proc/requisitions/r1/approve").len(), 1);
+    assert_eq!(server.requests("GET /api/proc/requisitions").len(), 2);
+    assert!(all_text(&render(&approver, "/proc/approvals")).contains("Approved the requisition."));
+
+    let requester = signed_in(&server, r#"{"sub":"ana","tenant":"acme","roles":["requester"]}"#);
+    assert!(all_text(&render(&requester, "/proc/approvals")).contains("Not allowed"));
+}
+
+#[test]
+fn an_approver_approves_a_pending_bill_and_a_clerk_is_refused_the_queue() {
+    use tpt_app_erp_ap::approvals::ApprovalMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ap/bills",
+        200,
+        r#"{"bills":[{"id":"b1","vendor":"v1","vendor_ref":"INV-9","status":"pending_approval","due":"2026-12-30","total":{"amount":"480","currency":"USD"}},{"id":"b2","vendor":"v2","vendor_ref":"INV-10","status":"draft","due":"2026-12-31","total":{"amount":"90","currency":"USD"}}]}"#,
+    );
+    server.answer("POST /api/ap/bills/b1/approve", 200, r#"{"status":"approved"}"#);
+    let approver = signed_in(&server, r#"{"sub":"ap","tenant":"acme","roles":["approver"]}"#);
+    apply(&approver, &modules(), Msg::Module(Rc::new(ApprovalMsg::Load)));
+    let text = all_text(&render(&approver, "/ap/approvals"));
+    assert!(text.contains("Bill INV-9 from vendor v1, due 2026-12-30, total 480.00 USD."), "{text}");
+    assert!(!text.contains("INV-10"), "a draft is not waiting for approval: {text}");
+
+    apply(
+        &approver,
+        &modules(),
+        Msg::Module(Rc::new(ApprovalMsg::Decide { id: "b1".into(), approve: true })),
+    );
+    assert_eq!(server.requests("POST /api/ap/bills/b1/approve").len(), 1);
+    assert!(all_text(&render(&approver, "/ap/approvals")).contains("Approved the bill."));
+
+    let clerk = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["ap_clerk"]}"#);
+    assert!(all_text(&render(&clerk, "/ap/approvals")).contains("Not allowed"));
+}
+
+#[test]
+fn a_rep_moves_a_deal_to_another_stage_and_a_viewer_sees_the_board_without_moves() {
+    use tpt_app_erp_crm::board::BoardMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/crm/deals",
+        200,
+        r#"{"deals":[{"id":"d1","name":"Pump order","stage":"Proposal","amount":{"amount":"5000","currency":"USD"},"probability":"0.4","owner":"ana"}]}"#,
+    );
+    server.answer("POST /api/crm/deals/d1/stage", 200, r#"{"stage":"Won"}"#);
+    let rep = signed_in(&server, r#"{"sub":"ana","tenant":"acme","roles":["rep"]}"#);
+    apply(&rep, &modules(), Msg::Module(Rc::new(BoardMsg::Load)));
+    let text = all_text(&render(&rep, "/crm/board"));
+    assert!(text.contains("Proposal (1)"), "{text}");
+    assert!(text.contains("Pump order: 5,000.00 USD, owner ana"), "{text}");
+    assert!(text.contains("Move Pump order to Won"), "{text}");
+
+    apply(
+        &rep,
+        &modules(),
+        Msg::Module(Rc::new(BoardMsg::Move { id: "d1".into(), to: "Won".into() })),
+    );
+    let sent = server.requests("POST /api/crm/deals/d1/stage");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(body.contains("\"to\":\"Won\""), "{body}");
+    assert!(all_text(&render(&rep, "/crm/board")).contains("Moved the deal to Won."));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    apply(&viewer, &modules(), Msg::Module(Rc::new(BoardMsg::Load)));
+    let watched = all_text(&render(&viewer, "/crm/board"));
+    assert!(watched.contains("Pump order"), "{watched}");
+    assert!(!watched.contains("Move Pump order"), "a viewer cannot move a deal: {watched}");
+}
+
+#[test]
+fn a_technician_records_feed_and_a_bad_death_count_sends_nothing() {
+    use tpt_app_erp_aqua::daily::{DailyMsg, Entry, Record};
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/aqua/batches",
+        200,
+        r#"{"batches":[{"id":"b1","species":"Atlantic salmon","count":4800,"mean_weight_g":"312.5","status":"growing"}]}"#,
+    );
+    server.answer("POST /api/aqua/batches/b1/feed", 201, r#"{"ok":true}"#);
+    let tech = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#);
+    apply(&tech, &modules(), Msg::Module(Rc::new(DailyMsg::Load)));
+    let text = all_text(&render(&tech, "/aqua/daily"));
+    assert!(text.contains("Batch b1, Atlantic salmon"), "{text}");
+    assert!(text.contains("4800 fish alive, mean 312.5 g, growing."), "{text}");
+
+    apply(
+        &tech,
+        &modules(),
+        Msg::Module(Rc::new(DailyMsg::Typed { batch: "b1".into(), entry: Entry::Feed, text: "12.5".into() })),
+    );
+    apply(
+        &tech,
+        &modules(),
+        Msg::Module(Rc::new(DailyMsg::Record { batch: "b1".into(), record: Record::Feed })),
+    );
+    let sent = server.requests("POST /api/aqua/batches/b1/feed");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(body.contains("\"kilograms\":\"12.5\""), "{body}");
+    assert!(all_text(&render(&tech, "/aqua/daily")).contains("Recorded the feed."));
+
+    apply(
+        &tech,
+        &modules(),
+        Msg::Module(Rc::new(DailyMsg::Typed { batch: "b1".into(), entry: Entry::Mortality, text: "two".into() })),
+    );
+    apply(
+        &tech,
+        &modules(),
+        Msg::Module(Rc::new(DailyMsg::Record { batch: "b1".into(), record: Record::Mortality })),
+    );
+    assert!(server.requests("POST /api/aqua/batches/b1/mortality").is_empty());
+    assert!(all_text(&render(&tech, "/aqua/daily")).contains("Enter the number of deaths as a whole number."));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/aqua/daily")).contains("Not allowed"));
+}
+
+#[test]
+fn a_brew_lot_trace_shows_its_batch_and_recipe_only_under_its_own_route() {
+    use tpt_app_erp_brew::trace::TraceMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/brew/lots/L-42/trace",
+        200,
+        r#"{"lot":{"lot_code":"L-42"},"batch":{"id":"b7","status":"packaged"},"recipe":{"name":"Pale ale","ingredients":["malt"]},"vessels":["FV-1","BT-3"],"readings":[{"gravity":1.01}],"shipments":null}"#,
+    );
+    server.answer("GET /api/brew/lots/L-99/trace", 404, r#"{"error":"lot not found"}"#);
+    let cellar = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["cellar"]}"#);
+    apply(&cellar, &modules(), Msg::Module(Rc::new(TraceMsg::Load("L-42".into()))));
+    let text = all_text(&render(&cellar, "/brew/lots/L-42"));
+    assert!(text.contains("Lot L-42: batch b7 (packaged)."), "{text}");
+    assert!(text.contains("Recipe: Pale ale."), "{text}");
+    assert!(text.contains("Vessels: FV-1, BT-3."), "{text}");
+    assert!(text.contains("Readings: 1."), "{text}");
+    assert!(!all_text(&render(&cellar, "/brew/lots/L-7")).contains("Lot L-42"));
+    assert_accessible(&render(&cellar, "/brew/lots/L-42"));
+
+    apply(&cellar, &modules(), Msg::Module(Rc::new(TraceMsg::Load("L-99".into()))));
+    assert!(all_text(&render(&cellar, "/brew/lots/L-99")).contains("That item was not found."));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/brew/lots/L-42")).contains("Not allowed"));
+}
+
+#[test]
+fn a_mes_unit_shows_its_state_and_defects_only_under_its_own_route() {
+    use tpt_app_erp_mes::unit::UnitMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/mes/wip/u1",
+        200,
+        r#"{"id":"u1","state":"reworking","rework_count":2,"defects":["scratch"],"terminal":false}"#,
+    );
+    server.answer("GET /api/mes/wip/u9", 404, r#"{"error":"unit not found"}"#);
+    let operator = signed_in(&server, r#"{"sub":"o","tenant":"acme","roles":["operator"]}"#);
+    apply(&operator, &modules(), Msg::Module(Rc::new(UnitMsg::Load("u1".into()))));
+    let text = all_text(&render(&operator, "/mes/wip/u1"));
+    assert!(text.contains("Unit u1: reworking."), "{text}");
+    assert!(text.contains("Rework cycles: 2."), "{text}");
+    assert!(text.contains("The unit is still in production."), "{text}");
+    assert!(text.contains("scratch"), "{text}");
+    assert!(!all_text(&render(&operator, "/mes/wip/u2")).contains("Unit u1"));
+    assert_accessible(&render(&operator, "/mes/wip/u1"));
+
+    apply(&operator, &modules(), Msg::Module(Rc::new(UnitMsg::Load("u9".into()))));
+    assert!(all_text(&render(&operator, "/mes/wip/u9")).contains("That item was not found."));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/mes/wip/u1")).contains("Not allowed"));
+}
+
+#[test]
+fn a_billing_admin_starts_a_run_and_sees_its_invoices_and_failures() {
+    use tpt_app_erp_subs::billing::BillingMsg;
+    let server = FakeServer::new();
+    server.answer("POST /api/subs/billing-runs", 202, r#"{"id":"r1","status":"done"}"#);
+    server.answer(
+        "GET /api/subs/billing-runs/r1",
+        200,
+        r#"{"id":"r1","as_of":"2026-12-15","status":"done","invoices_created":1,"failures":[{"subscription":"s2","reason":"no payment method"}],"invoices":[{"subscription":"s1","amount":{"amount":"40","currency":"USD"},"period_start":"2026-12-01","period_end":"2026-12-31"}]}"#,
+    );
+    let admin = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["billing_admin"]}"#);
+    apply(&admin, &modules(), Msg::Module(Rc::new(BillingMsg::Start)));
+    assert_eq!(server.requests("POST /api/subs/billing-runs").len(), 1);
+    let text = all_text(&render(&admin, "/subs/billing"));
+    assert!(text.contains("Run r1 as of 2026-12-15: 1 invoices raised, 1 could not be billed (done)."), "{text}");
+    let rows: Vec<String> = grid_rows(&render(&admin, "/subs/billing")).iter().map(|r| r.join(" ")).collect();
+    assert!(rows.contains(&"s2 no payment method".to_string()), "{rows:?}");
+    assert_accessible(&render(&admin, "/subs/billing"));
+
+    let support = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["support"]}"#);
+    assert!(all_text(&render(&support, "/subs/billing")).contains("Not allowed"));
+}
+
+#[test]
 fn the_asset_register_shows_each_category_and_the_totals() {
     use tpt_app_erp_fa::register::RegisterMsg;
     let server = FakeServer::new();

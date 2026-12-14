@@ -4,6 +4,7 @@
 //! into an account, contact and deal. The pipeline by stage and the forecast are read-only screens,
 //! built in [`pipeline`]; the deal list and its stage action cover the deals themselves.
 
+pub mod board;
 pub mod pipeline;
 
 use tpt_app_erp_core::app::Module;
@@ -160,6 +161,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("crm", RESOURCES)) as Box<dyn Module>,
             Box::new(pipeline::PipelineModule),
+            Box::new(board::BoardModule),
         ],
     )
 }

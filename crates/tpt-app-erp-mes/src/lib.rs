@@ -5,7 +5,10 @@
 //! (docs/domains/mes.md section 4); the server refuses an illegal jump with 409. The WIP board and
 //! the OEE view are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod unit;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Planners own parts, bills and work orders, and run MRP.
 const PLANNER: &[&str] = &["planner", "admin"];
@@ -162,6 +165,12 @@ const MRP: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[PARTS, BOMS, WORK_ORDERS, WIP, MRP];
 
 /// The manufacturing module. Its id is `mes`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("mes", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "mes",
+        vec![
+            Box::new(ResourceModule::new("mes", RESOURCES)) as Box<dyn Module>,
+            Box::new(unit::UnitModule),
+        ],
+    )
 }

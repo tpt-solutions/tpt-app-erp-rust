@@ -2,9 +2,13 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server runs the approval states, the over-receipt check
 //! and the stock postings. The receiving screen (barcode or keyboard entry) is bespoke and is not
-//! built here; the purchase order's receipt action covers the same entry.
+//! built here; the purchase order's receipt action covers the same entry. The requisition approval queue is
+//! built in [`approvals`].
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod approvals;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Buyers manage suppliers and purchase orders.
 const BUYER: &[&str] = &["buyer", "admin"];
@@ -100,8 +104,14 @@ const ORDERS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[SUPPLIERS, REQUISITIONS, ORDERS];
 
 /// The procurement module. Its id is `proc`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("proc", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "proc",
+        vec![
+            Box::new(ResourceModule::new("proc", RESOURCES)) as Box<dyn Module>,
+            Box::new(approvals::ApprovalModule),
+        ],
+    )
 }
 
 /// The columns of a requisition line (the server's `RequisitionLine`). The estimate becomes the

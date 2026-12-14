@@ -3,6 +3,7 @@
 //! Built on [`tpt_app_erp_resource`]. The server runs the billing runs and the metrics. The metrics
 //! summary is built in [`metrics`]. The billing run results are not built here.
 
+pub mod billing;
 pub mod metrics;
 
 use tpt_app_erp_core::app::Module;
@@ -123,6 +124,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("subs", RESOURCES)) as Box<dyn Module>,
             Box::new(metrics::MetricsModule),
+            Box::new(billing::BillingModule),
         ],
     )
 }
