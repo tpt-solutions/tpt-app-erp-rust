@@ -817,3 +817,9 @@ to show. The technician's handheld list is also not built.
 Tests: unit tests in `backlog.rs` (the server shape and a malformed body) and two integration tests: a planner
 sees the total, the priority counts and the order ids; an empty backlog says so, and a viewer is refused.
 `cargo clippy -p tpt-app-erp-cmms --all-targets -- -D warnings` is clean.
+
+Tests: unit tests in `register.rs` (the server shape and a malformed body) and two integration tests in
+`tests/domain_modules.rs`: an accountant sees the totals and each category row; an empty register says so.
+The register also uses the new shared `kit::report::Report` helper (core `kit/report.rs`); the other report
+screens have not moved onto it yet.
+`cargo clippy -p tpt-app-erp-fa -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
