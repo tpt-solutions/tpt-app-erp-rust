@@ -1119,6 +1119,71 @@ fn a_rep_is_refused_the_pipeline_and_the_forecast_and_sends_nothing() {
 }
 
 #[test]
+fn a_dispatcher_scores_a_stop_and_sees_the_reply() {
+    use tpt_app_erp_tms::scorer::ScorerMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "POST /api/tms/dispatch/score",
+        200,
+        r#"{"stop":"s1","score":42,"plugin_loaded":true}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
+    for msg in [
+        ScorerMsg::Stop("s1".into()),
+        ScorerMsg::Weight("10".into()),
+        ScorerMsg::Submit,
+    ] {
+        apply(&state, &modules(), Msg::Module(Rc::new(msg)));
+    }
+    let text = all_text(&render(&state, "/tms/score"));
+    assert!(text.contains("Stop s1 scores 42."), "{text}");
+    assert_accessible(&render(&state, "/tms/score"));
+    let sent = server.requests("POST /api/tms/dispatch/score");
+    assert_eq!(sent.len(), 1);
+    let body: serde_json::Value = serde_json::from_str(sent[0].body.as_deref().expect("a body")).unwrap();
+    assert_eq!(body["stop"], "s1");
+    assert_eq!(body["weight"], 10, "the weight is sent as a whole number");
+}
+
+#[test]
+fn a_missing_dispatch_plugin_shows_the_servers_message() {
+    use tpt_app_erp_tms::scorer::ScorerMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "POST /api/tms/dispatch/score",
+        503,
+        r#"{"error":"no dispatch plugin loaded"}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["admin"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Stop("s1".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Weight("10".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Submit)));
+    let text = all_text(&render(&state, "/tms/score"));
+    assert!(text.contains("no dispatch plugin loaded"), "{text}");
+}
+
+#[test]
+fn a_weight_that_is_not_a_whole_number_is_refused_without_a_request() {
+    use tpt_app_erp_tms::scorer::ScorerMsg;
+    let server = FakeServer::new();
+    let state = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Stop("s1".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Weight("ten".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Submit)));
+    let text = all_text(&render(&state, "/tms/score"));
+    assert!(text.contains("Weight must be a whole number."), "{text}");
+    assert!(server.requests("POST /api/tms/dispatch/score").is_empty());
+}
+
+#[test]
+fn a_viewer_is_refused_the_stop_scorer() {
+    let server = FakeServer::new();
+    let state = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    let refused = all_text(&render(&state, "/tms/score"));
+    assert!(refused.contains("Not allowed"), "{refused}");
+}
+
+#[test]
 fn the_rent_write_roles_match_the_server_roles() {
     // The server's AGENT_ROLES (tpt-erp-rust examples/rent/src/lib.rs). The app once named "manager",
     // which the server never grants, and left out "rental_manager".

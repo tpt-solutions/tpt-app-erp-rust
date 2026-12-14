@@ -1,10 +1,13 @@
 //! The transport and fleet module (tms, wave 1): vehicles, drivers, stops, geofences and trips.
 //!
-//! Built on [`tpt_app_erp_resource`]. The server owns routing, hours-of-service and positions.
-//! The map view, the stop scorer and the live position feed are not generic screens; they are not
-//! built here.
+//! Built on [`tpt_app_erp_resource`]. The server owns routing, hours-of-service and positions. The
+//! stop scorer is a form built in [`scorer`]. The map view and the live position feed are not built
+//! here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod scorer;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Dispatchers plan trips; admins do everything (tms.md section 2).
 const DISPATCH: &[&str] = &["dispatcher", "admin"];
@@ -130,6 +133,12 @@ const TRIPS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[VEHICLES, DRIVERS, STOPS, GEOFENCES, TRIPS];
 
 /// The transport module. Its id is `tms`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("tms", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "tms",
+        vec![
+            Box::new(ResourceModule::new("tms", RESOURCES)) as Box<dyn Module>,
+            Box::new(scorer::ScorerModule),
+        ],
+    )
 }

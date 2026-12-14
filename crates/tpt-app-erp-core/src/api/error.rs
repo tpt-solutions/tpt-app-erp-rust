@@ -24,6 +24,9 @@ pub enum ApiError {
     VersionChanged,
     /// 500: the server failed. Fixed text only; no backend detail arrives here.
     Internal,
+    /// 503: the server is up but this service is not available (for example a plugin is not loaded).
+    /// The message is the server's.
+    Unavailable(String),
     /// The request never got a response: offline, DNS, server down.
     Network,
     /// The server answered, but the body was not what the client expected.
@@ -56,6 +59,7 @@ impl ApiError {
             412 => ApiError::VersionChanged,
             422 => ApiError::Invalid(message),
             500 => ApiError::Internal,
+            503 => ApiError::Unavailable(message),
             other => ApiError::Unexpected(other),
         }
     }
@@ -63,7 +67,10 @@ impl ApiError {
     /// Whether the user may retry the same request. Only transient failures qualify, and retries
     /// are always manual (a button), never automatic: no retry storms against a ledger.
     pub fn is_retryable(&self) -> bool {
-        matches!(self, ApiError::Network | ApiError::Internal)
+        matches!(
+            self,
+            ApiError::Network | ApiError::Internal | ApiError::Unavailable(_)
+        )
     }
 
     /// Whether the session must be cleared and the user sent to sign-in.
@@ -85,6 +92,8 @@ impl ApiError {
                 "This record changed since you opened it. Reload to see the latest version.".into()
             }
             ApiError::Internal => "The server had a problem. Try again.".into(),
+            ApiError::Unavailable(m) if !m.is_empty() => m.clone(),
+            ApiError::Unavailable(_) => "This service is not available right now.".into(),
             ApiError::Network => "Could not reach the server. Check your connection.".into(),
             ApiError::Decode(_) => "The server sent a response the app could not read.".into(),
             ApiError::Unexpected(code) => format!("Unexpected response from the server ({code})."),
@@ -115,6 +124,10 @@ mod tests {
             ApiError::Internal
         );
         assert_eq!(ApiError::from_response(418, ""), ApiError::Unexpected(418));
+        let unavailable = ApiError::from_response(503, r#"{"error":"no dispatch plugin loaded"}"#);
+        assert_eq!(unavailable, ApiError::Unavailable("no dispatch plugin loaded".into()));
+        assert_eq!(unavailable.user_message(), "no dispatch plugin loaded");
+        assert!(unavailable.is_retryable(), "a service that is down may be retried by hand");
     }
 
     #[test]

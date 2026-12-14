@@ -16,7 +16,7 @@ plugin. Only the dispatch score is exposed over HTTP.
 - Fleet manager: reviews utilisation and compliance.
 
 ## 2. Roles and permissions
-No role is checked on `/tms/dispatch/score` (F8). PROPOSED:
+The server checks dispatcher or admin on `/tms/dispatch/score` (`score_handler` in `examples/tms/src/lib.rs`), so the older note that no role is checked is stale. The table below is the proposed role split:
 
 | Role | View fleet | Plan trips | Score stops | Edit driver duty |
 |------|-----------|-----------|-------------|-----------------|
@@ -28,7 +28,7 @@ No role is checked on `/tms/dispatch/score` (F8). PROPOSED:
 ## 3. Server contract
 | Method | Path | Roles | Success | Errors | Status |
 |--------|------|-------|---------|--------|--------|
-| POST | /tms/dispatch/score | any authenticated (F8) | 200 `{stop, score, plugin_loaded}` | 503 plain text `no dispatch plugin loaded` (F7) | VERIFIED `lib.rs:143` (route), `:161` (handler `score_handler`) |
+| POST | /tms/dispatch/score | dispatcher, admin | 200 `{stop, score, plugin_loaded}` | 503 `{"error": "no dispatch plugin loaded"}` (the app shows the server's message) | VERIFIED `lib.rs:143` (route), `:161` (handler `score_handler`) |
 | CRUD | /tms/vehicles, /tms/drivers, /tms/stops, /tms/geofences | see section 2 | CRUD (F1 to F5) | | VERIFIED A30 (tpt-erp-rust fc1f3e1, geofences; erp-server integration test) |
 | CRUD | /tms/trips | dispatcher, admin | CRUD | | PROPOSED A30 |
 | POST | /tms/trips/{id}/optimise | dispatcher | 200 ordered stops | 409, 422 | PROPOSED A30; engine `route.rs` |
