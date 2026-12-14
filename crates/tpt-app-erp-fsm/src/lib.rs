@@ -8,6 +8,9 @@
 //! Field names and job states follow the server's request bodies (`examples/fsm/src/routes.rs`).
 //! Timestamps are sent as `YYYY-MM-DDTHH:MM:SS`, which is what the server parses.
 
+pub mod invoicing;
+pub mod jobs;
+pub mod my_jobs;
 pub mod schedule;
 
 use tpt_app_erp_core::app::Module;
@@ -190,6 +193,8 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("fsm", RESOURCES)) as Box<dyn Module>,
             Box::new(schedule::ScheduleModule),
+            Box::new(invoicing::InvoicingModule),
+            Box::new(my_jobs::MyJobsModule),
         ],
     )
 }

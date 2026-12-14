@@ -1416,6 +1416,62 @@ fn an_owner_sees_their_statement_and_another_owners_is_not_shown_under_the_route
 }
 
 #[test]
+fn a_project_manager_approves_a_submitted_timesheet_and_the_list_reloads() {
+    use tpt_app_erp_psa::approvals::ApprovalMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/psa/timesheets",
+        200,
+        r#"{"timesheets":[{"id":"t1","consultant":"ana","week":"2026-12-07","status":"submitted"},{"id":"t2","consultant":"ben","week":"2026-12-07","status":"draft"}]}"#,
+    );
+    server.answer("POST /api/psa/timesheets/t1/approve", 200, r#"{"status":"approved"}"#);
+    let state = signed_in(&server, r#"{"sub":"pm","tenant":"acme","roles":["project_manager"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(ApprovalMsg::Load)));
+    let text = all_text(&render(&state, "/psa/approvals"));
+    assert!(text.contains("ana week of 2026-12-07"), "{text}");
+    assert!(!text.contains("ben week of"), "a draft is not waiting for approval: {text}");
+
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(ApprovalMsg::Decide { id: "t1".into(), approve: true })),
+    );
+    assert_eq!(server.requests("POST /api/psa/timesheets/t1/approve").len(), 1);
+    assert_eq!(server.requests("GET /api/psa/timesheets").len(), 2);
+    assert!(all_text(&render(&state, "/psa/approvals")).contains("Approved the timesheet."));
+
+    let consultant = signed_in(&server, r#"{"sub":"ana","tenant":"acme","roles":["consultant"]}"#);
+    assert!(all_text(&render(&consultant, "/psa/approvals")).contains("Not allowed"));
+}
+
+#[test]
+fn office_invoices_a_completed_job_and_a_technician_sees_only_their_own_jobs() {
+    use tpt_app_erp_fsm::invoicing::InvoicingMsg;
+    use tpt_app_erp_fsm::my_jobs::MyJobsMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/fsm/jobs",
+        200,
+        r#"{"jobs":[{"id":"j1","description":"Pump service","window_start":"2026-12-16T09:00:00","window_end":"2026-12-16T11:00:00","technician":"tom","status":"completed"},{"id":"j2","description":"Boiler check","window_start":"2026-12-17T09:00:00","window_end":"2026-12-17T10:00:00","technician":"tom","status":"assigned"}]}"#,
+    );
+    server.answer("POST /api/fsm/jobs/j1/invoice", 201, r#"{"invoice":"inv-1"}"#);
+    let office = signed_in(&server, r#"{"sub":"o","tenant":"acme","roles":["office"]}"#);
+    apply(&office, &modules(), Msg::Module(Rc::new(InvoicingMsg::Load)));
+    let text = all_text(&render(&office, "/fsm/invoicing"));
+    assert!(text.contains("Pump service"), "{text}");
+    assert!(!text.contains("Boiler check"), "an assigned job is not ready to invoice: {text}");
+    apply(&office, &modules(), Msg::Module(Rc::new(InvoicingMsg::Invoice("j1".into()))));
+    assert_eq!(server.requests("POST /api/fsm/jobs/j1/invoice").len(), 1);
+    assert!(all_text(&render(&office, "/fsm/invoicing")).contains("Invoiced the job."));
+
+    let tech = signed_in(&server, r#"{"sub":"tom","tenant":"acme","roles":["technician"]}"#);
+    apply(&tech, &modules(), Msg::Module(Rc::new(MyJobsMsg::Load)));
+    let mine = all_text(&render(&tech, "/fsm/my-jobs"));
+    assert!(mine.contains("Boiler check"), "{mine}");
+    assert!(all_text(&render(&tech, "/fsm/invoicing")).contains("Not allowed"));
+}
+
+#[test]
 fn the_asset_register_shows_each_category_and_the_totals() {
     use tpt_app_erp_fa::register::RegisterMsg;
     let server = FakeServer::new();

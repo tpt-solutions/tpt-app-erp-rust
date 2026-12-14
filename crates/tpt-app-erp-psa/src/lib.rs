@@ -1,10 +1,13 @@
 //! The professional services module (psa, wave 4): projects, tasks, time, expenses and billing.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server checks timesheet states and budgets, and bills a
-//! project into the receivables module. The weekly timesheet grid and the budget burn chart are
-//! bespoke screens and are not built here.
+//! project into the receivables module. The timesheet approvals list is built in [`approvals`]. The weekly
+//! timesheet grid and the budget burn chart are bespoke screens and are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod approvals;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Project managers run projects and tasks, and approve timesheets.
 const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
@@ -111,6 +114,12 @@ const EXPENSES: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[PROJECTS, TASKS, TIME_ENTRIES, EXPENSES];
 
 /// The professional services module. Its id is `psa`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("psa", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "psa",
+        vec![
+            Box::new(ResourceModule::new("psa", RESOURCES)) as Box<dyn Module>,
+            Box::new(approvals::ApprovalModule),
+        ],
+    )
 }
