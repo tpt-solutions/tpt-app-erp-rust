@@ -43,7 +43,7 @@ but the equipment belongs to the customer.
 |------|--------|--------|
 | /fsm/schedule | Day board by technician (K13) | dispatcher, admin |
 | /fsm/jobs | Job table (K1, K2, K6) | SignedIn |
-| /fsm/my-jobs | Technician list (handheld layout) | technician |
+| /fsm/my-jobs | Technician handheld list: each job as a card with its next steps (travel, arrived, complete, incomplete) | technician |
 | /fsm/jobs/:id | Job detail, time, parts, sign-off | SignedIn |
 | /fsm/invoicing | Completed, not invoiced | office, admin |
 

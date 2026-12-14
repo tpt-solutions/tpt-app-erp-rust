@@ -48,7 +48,7 @@ Water readings come from sensors over MQTT to the server (`tpt-erp-mqtt`). The a
 | Path | Screen | Access |
 |------|--------|--------|
 | /aqua/units | Unit board with live status and alarms (K6, K14) | SignedIn |
-| /aqua/batches/:id | Batch detail, growth and feed charts (K14) | SignedIn |
+| /aqua/batches/:id | Batch detail: record and performance ratios; the growth and feed charts (K14) wait for a server series | SignedIn |
 | /aqua/daily | Daily round: feed, deaths and samples per batch, each sent on its own (the handheld layout is not built) | technician, farm_manager, admin |
 | /aqua/harvest | Harvest planner | farm_manager, admin |
 | /aqua/alarms | Alarms | SignedIn |

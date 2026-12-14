@@ -42,8 +42,8 @@ invoices. It is a sales tool, not a marketing automation suite.
 | /crm/pipeline | Pipeline by stage, as a table | sales_manager, admin |
 | /crm/board | Deal board: one column per stage, with a move per deal (K6) | viewer, rep, sales_manager, admin; moves need rep, sales_manager, admin |
 | /crm/deals/:id | Deal detail and activity log | SignedIn |
-| /crm/accounts, /crm/accounts/:id | Accounts with contacts, orders and invoices (K10) | SignedIn |
-| /crm/leads | Lead table and convert | rep, manager |
+| /crm/accounts, /crm/accounts/:id | Accounts; the account detail shows its contacts and links to its orders and invoices (K10). The edit form is /crm/accounts/:id/edit | SignedIn |
+| /crm/leads | Lead board: moves between the states the server allows, and convert to account, contact and deal | rep, sales_manager, admin |
 | /crm/forecast | Forecast | sales_manager, admin |
 
 ## 6. Flows and validation

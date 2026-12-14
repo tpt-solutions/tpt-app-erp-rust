@@ -48,7 +48,8 @@ Totals are server-computed `Money` objects.
 | Path | Screen | Access |
 |------|--------|--------|
 | /ap/bills | Bill table (K1, K2, K6) | SignedIn |
-| /ap/bills/new, /ap/bills/:id | Bill editor and match panel (K9, K10) | ap_clerk, admin |
+| /ap/bills/:id | Bill detail with its match panel (K9, K10); the match answer is the server's, which is a stub until a purchase order or receipt exists | SignedIn |
+| /ap/bills/:id/edit, /ap/bills/new | Bill editor: lines and actions | ap_clerk, admin |
 | /ap/approvals | Approval queue | approver, admin |
 | /ap/payments/new | Pay bills (K1 select, K4) | treasurer, admin |
 | /ap/vendors | Vendors | SignedIn |

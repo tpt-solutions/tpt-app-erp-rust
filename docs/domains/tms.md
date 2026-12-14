@@ -54,7 +54,7 @@ shows "dispatch unavailable on this server", not an error (spec 9 M3).
 |------|--------|--------|
 | /tms | Fleet overview: vehicles and positions (K1, K14) | SignedIn |
 | /tms/trips | Trip table (K1, K2, K6) | SignedIn |
-| /tms/trips/:id | Trip detail: stops, score, optimise (K10) | SignedIn; actions dispatcher |
+| /tms/trips/:id | Trip detail: stops in order and optimise (K10). The edit form is /tms/trips/:id/edit | SignedIn; optimise for dispatcher, admin |
 | /tms/drivers/:id | Driver hours and duty | driver own, dispatcher, admin |
 | /tms/score | Stop scorer (works today) | dispatcher, admin |
 
