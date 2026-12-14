@@ -2484,3 +2484,93 @@ fn a_batch_draws_its_growth_and_feed_charts_from_its_series_and_a_day_without_we
     assert!(!text.contains("No mean weight readings yet."), "{text}");
     assert_accessible(&render(&technician, "/aqua/batches/b1"));
 }
+
+#[test]
+fn a_technician_logs_time_and_a_part_on_a_job_and_an_invalid_entry_sends_nothing() {
+    use tpt_app_erp_fsm::log::LogMsg;
+    let server = FakeServer::new();
+    server.answer("POST /api/fsm/jobs/j1/time", 201, r#"{"ok":true}"#);
+    server.answer("POST /api/fsm/jobs/j1/parts", 201, r#"{"ok":true}"#);
+    let technician = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#);
+    let typed = |field: &'static str, text: &str| {
+        apply(
+            &technician,
+            &modules(),
+            Msg::Module(Rc::new(LogMsg::Typed { field, text: text.into() })),
+        );
+    };
+
+    typed("start", "2026-12-15T11:00:00");
+    typed("end", "2026-12-15T09:00:00");
+    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Time { id: "j1".into() })));
+    assert!(server.requests("POST /api/fsm/jobs/j1/time").is_empty(), "an end before the start is not sent");
+    assert!(all_text(&render(&technician, "/fsm/jobs/j1/log")).contains("The end must be after the start."));
+
+    typed("end", "2026-12-15T11:30:00");
+    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Time { id: "j1".into() })));
+    let time = server.requests("POST /api/fsm/jobs/j1/time");
+    assert_eq!(time.len(), 1);
+    let body = time[0].body.clone().unwrap_or_default();
+    assert!(body.contains("\"start\":\"2026-12-15T11:00:00\""), "{body}");
+    assert!(body.contains("\"end\":\"2026-12-15T11:30:00\""), "{body}");
+    assert!(all_text(&render(&technician, "/fsm/jobs/j1/log")).contains("Recorded the time on site."));
+
+    typed("sku", "PUMP-2");
+    typed("quantity", "0");
+    typed("unit_price", "120.00");
+    typed("unit_cost", "80");
+    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Part { id: "j1".into() })));
+    assert!(server.requests("POST /api/fsm/jobs/j1/parts").is_empty(), "a zero quantity is not sent");
+
+    typed("quantity", "2");
+    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Part { id: "j1".into() })));
+    let parts = server.requests("POST /api/fsm/jobs/j1/parts");
+    assert_eq!(parts.len(), 1);
+    assert!(parts[0].body.clone().unwrap_or_default().contains("PUMP-2"));
+    assert_accessible(&render(&technician, "/fsm/jobs/j1/log"));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/fsm/jobs/j1/log")).contains("Not allowed"));
+}
+
+#[test]
+fn an_accountant_runs_a_period_once_and_a_second_run_is_refused_by_the_server() {
+    use tpt_app_erp_fa::depreciation::DepreciationMsg;
+    let server = FakeServer::new();
+    server.answer("POST /api/fa/depreciation-runs", 201, r#"{"ok":true}"#);
+    let accountant = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#);
+    let type_period = |text: &str| {
+        apply(
+            &accountant,
+            &modules(),
+            Msg::Module(Rc::new(DepreciationMsg::Typed(text.into()))),
+        );
+    };
+    let run = || {
+        apply(&accountant, &modules(), Msg::Module(Rc::new(DepreciationMsg::Run)));
+    };
+
+    type_period("2026-13");
+    run();
+    assert!(server.requests("POST /api/fa/depreciation-runs").is_empty(), "a month that is not real is not sent");
+    assert!(all_text(&render(&accountant, "/fa/depreciation")).contains("Enter the period as YYYY-MM"));
+
+    type_period("2026-12");
+    run();
+    let sent = server.requests("POST /api/fa/depreciation-runs");
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].body.clone().unwrap_or_default(), r#"{"period":"2026-12"}"#);
+    assert!(all_text(&render(&accountant, "/fa/depreciation")).contains("Ran depreciation for 2026-12."));
+    assert_accessible(&render(&accountant, "/fa/depreciation"));
+
+    server.answer(
+        "POST /api/fa/depreciation-runs",
+        409,
+        r#"{"error":"period 2026-12 has already run"}"#,
+    );
+    run();
+    assert!(all_text(&render(&accountant, "/fa/depreciation")).contains("period 2026-12 has already run"));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/fa/depreciation")).contains("Not allowed"));
+}
