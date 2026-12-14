@@ -17,6 +17,7 @@ tpt-app-erp-resource.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 rust_decimal.workspace = true
+tpt-app-erp-widgets.workspace = true
 tpt-appfront = { workspace = true, features = ["dom"] }
 
 [dev-dependencies]

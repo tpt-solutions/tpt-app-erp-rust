@@ -47,6 +47,7 @@ history and the duty working in one place.
 | /brew/batches | Batch table (K1, K2, K6) | SignedIn |
 | /brew/batches/:id | Batch detail: readings chart (K14), transfers, cost | SignedIn |
 | /brew/board | Vessel board: fill level and batch per vessel (`board.rs`, read only) | viewer, cellar, brewmaster, admin |
+| /brew/batches/:id/chart | Batch readings chart: gravity, pH and temperature in reading order (`batch_chart.rs`) | viewer, cellar, brewmaster, admin |
 | /brew/transfers/new | Transfer | cellar, brewmaster, admin |
 | /brew/packaging | Packaging runs | cellar, brewmaster, admin |
 | /brew/lots/:lot | Lot trace: batch, recipe, vessels and readings (K12) | viewer, cellar, brewmaster, admin |

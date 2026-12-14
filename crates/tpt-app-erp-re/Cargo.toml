@@ -12,6 +12,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+tpt-app-erp-widgets.workspace = true
 tpt-app-erp-core.workspace = true
 tpt-app-erp-resource.workspace = true
 serde.workspace = true

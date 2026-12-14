@@ -158,7 +158,7 @@ pub fn daily_of(state: &AppState) -> Rc<DailyState> {
     state.module_state::<DailyState>()
 }
 
-fn load(state: &AppState) {
+pub fn load(state: &AppState) {
     Report::load(&daily_of(state).batches, state, "/aqua/batches", decode);
 }
 

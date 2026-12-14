@@ -10,6 +10,7 @@
 pub mod batch;
 pub mod board;
 pub mod daily;
+pub mod handheld;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
@@ -161,6 +162,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("aqua", RESOURCES)) as Box<dyn Module>,
             Box::new(daily::DailyModule),
+            Box::new(handheld::RoundModule),
             Box::new(board::BoardModule),
             Box::new(batch::BatchModule),
         ],

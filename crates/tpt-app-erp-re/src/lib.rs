@@ -3,10 +3,11 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the lease states, the charge runs and the
 //! trust accounting. The arrears report is a read-only summary, built in [`arrears`]. The occupancy
-//! calendar is not built here. The owner statement is built in [`owner`]. Trust accounting is a regulated area: a legal
+//! calendar is in [`occupancy`]. The owner statement is built in [`owner`]. Trust accounting is a regulated area: a legal
 //! and accounting review is still open (TODO.md).
 
 pub mod arrears;
+pub mod occupancy;
 pub mod owner;
 
 use tpt_app_erp_core::app::Module;
@@ -189,6 +190,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("re", RESOURCES)) as Box<dyn Module>,
             Box::new(arrears::ArrearsModule),
+            Box::new(occupancy::OccupancyModule),
             Box::new(owner::OwnerModule),
         ],
     )

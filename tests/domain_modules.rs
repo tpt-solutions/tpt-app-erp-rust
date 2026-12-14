@@ -3833,3 +3833,203 @@ fn a_rental_booking_is_sent_only_after_a_free_check_for_the_same_window() {
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
     assert!(all_text(&render(&sales, "/rent/book")).contains("Not allowed"));
 }
+
+#[test]
+fn the_occupancy_calendar_draws_each_unit_with_its_active_leases() {
+    use tpt_app_erp_re::occupancy::OccupancyMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/re/units",
+        200,
+        r#"{"units":[{"id":"u1","label":"Flat 1"},{"id":"u2","label":"Flat 2"}]}"#,
+    );
+    server.answer(
+        "GET /api/re/leases",
+        200,
+        r#"{"leases":[{"id":"l1","unit":"u1","start":"2026-12-16","end":"2026-12-18","status":"Active"},{"id":"l2","unit":"u2","start":"2026-12-16","end":"2026-12-18","status":"Draft"}]}"#,
+    );
+    let manager = signed_in(
+        &server,
+        r#"{"sub":"m","tenant":"acme","roles":["property_manager"]}"#,
+    );
+    apply(
+        &manager,
+        &modules(),
+        Msg::Module(Rc::new(OccupancyMsg::Typed("2026-12-15".into()))),
+    );
+    apply(
+        &manager,
+        &modules(),
+        Msg::Module(Rc::new(OccupancyMsg::Load)),
+    );
+    let text = all_text(&render(&manager, "/re/occupancy"));
+    assert!(text.contains("From 2026-12-15."), "{text}");
+    let rows: Vec<String> = grid_rows(&render(&manager, "/re/occupancy"))
+        .iter()
+        .map(|row| row.join(" "))
+        .collect();
+    assert!(
+        rows.iter()
+            .any(|row| row.starts_with("Flat 1") && row.contains("Lease l1, Active")),
+        "{rows:?}"
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.starts_with("Flat 2") && !row.contains("Lease")),
+        "{rows:?}"
+    );
+    assert_accessible(&render(&manager, "/re/occupancy"));
+
+    let tenant = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["tenant"]}"#);
+    assert!(all_text(&render(&tenant, "/re/occupancy")).contains("Not allowed"));
+}
+
+#[test]
+fn a_batch_readings_screen_charts_each_field_under_its_own_route() {
+    use tpt_app_erp_brew::batch_chart::BatchChartMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/brew/batches/b7",
+        200,
+        r#"{"id":"b7","readings":[{"gravity":"1.050","ph":"5.2","temperature":"18"},{"gravity":"1.040","ph":null,"temperature":"18.5"}]}"#,
+    );
+    let cellar = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["cellar"]}"#);
+    apply(
+        &cellar,
+        &modules(),
+        Msg::Module(Rc::new(BatchChartMsg::Load("b7".into()))),
+    );
+    let text = all_text(&render(&cellar, "/brew/batches/b7/chart"));
+    assert!(text.contains("Batch readings"), "{text}");
+    assert!(
+        text.contains("Gravity") && text.contains("Temperature"),
+        "{text}"
+    );
+    assert!(!text.contains("No Gravity readings"), "{text}");
+    assert_accessible(&render(&cellar, "/brew/batches/b7/chart"));
+    assert!(!all_text(&render(&cellar, "/brew/batches/b8/chart")).contains("Gravity"));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/brew/batches/b7/chart")).contains("Not allowed"));
+}
+
+#[test]
+fn the_handheld_round_moves_one_batch_at_a_time_and_records_on_the_shown_batch() {
+    use tpt_app_erp_aqua::daily::{DailyMsg, Entry, Record};
+    use tpt_app_erp_aqua::handheld::RoundMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/aqua/batches",
+        200,
+        r#"{"batches":[{"id":"b1","species":"Atlantic salmon","count":4800,"mean_weight_g":"312.5","status":"growing"},{"id":"b2","species":"Rainbow trout","count":900,"mean_weight_g":"210","status":"growing"}]}"#,
+    );
+    server.answer("POST /api/aqua/batches/b2/feed", 201, r#"{"ok":true}"#);
+    let tech = signed_in(
+        &server,
+        r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#,
+    );
+    let send = |msg: Msg| apply(&tech, &modules(), msg);
+    send(Msg::Module(Rc::new(RoundMsg::Load)));
+    let text = all_text(&render(&tech, "/aqua/round"));
+    assert!(
+        text.contains("Batch 1 of 2: b1, Atlantic salmon."),
+        "{text}"
+    );
+    assert_accessible(&render(&tech, "/aqua/round"));
+
+    send(Msg::Module(Rc::new(RoundMsg::Next)));
+    send(Msg::Module(Rc::new(RoundMsg::Next)));
+    let text = all_text(&render(&tech, "/aqua/round"));
+    assert!(
+        text.contains("Batch 2 of 2: b2, Rainbow trout."),
+        "a second Next stays on the last batch: {text}"
+    );
+
+    send(Msg::Module(Rc::new(DailyMsg::Typed {
+        batch: "b2".into(),
+        entry: Entry::Feed,
+        text: "7".into(),
+    })));
+    send(Msg::Module(Rc::new(DailyMsg::Record {
+        batch: "b2".into(),
+        record: Record::Feed,
+    })));
+    let sent = server.requests("POST /api/aqua/batches/b2/feed");
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0]
+        .body
+        .clone()
+        .unwrap_or_default()
+        .contains("\"kilograms\":\"7\""));
+
+    send(Msg::Module(Rc::new(RoundMsg::Previous)));
+    assert!(all_text(&render(&tech, "/aqua/round")).contains("Batch 1 of 2: b1"));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/aqua/round")).contains("Not allowed"));
+}
+
+#[test]
+fn the_grower_round_records_a_loss_and_moves_the_batch_on_screen() {
+    use tpt_app_erp_nurs::round::RoundMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/nurs/batches",
+        200,
+        r#"{"batches":[{"id":"b1","variety":"Rosemary","count":40,"stage":"growing","location":"L1"},{"id":"b2","variety":"Thyme","count":12,"stage":"potted","location":null}]}"#,
+    );
+    server.answer(
+        "GET /api/nurs/locations",
+        200,
+        r#"{"locations":[{"id":"L1","name":"Bench 1"},{"id":"L2","name":"Bay A"}]}"#,
+    );
+    server.answer("POST /api/nurs/batches/b1/loss", 201, r#"{"id":"b1"}"#);
+    server.answer("POST /api/nurs/batches/b1/move", 200, r#"{"id":"b1"}"#);
+    let grower = signed_in(&server, r#"{"sub":"g","tenant":"acme","roles":["grower"]}"#);
+    let send = |msg: RoundMsg| apply(&grower, &modules(), Msg::Module(Rc::new(msg)));
+    send(RoundMsg::Load);
+    let text = all_text(&render(&grower, "/nurs/round"));
+    assert!(text.contains("Batch 1 of 2: b1 (Rosemary)."), "{text}");
+    assert!(text.contains("40 plants, growing, on L1."), "{text}");
+    assert_accessible(&render(&grower, "/nurs/round"));
+
+    send(RoundMsg::Typed {
+        field: "loss_count",
+        text: "5".into(),
+    });
+    send(RoundMsg::Loss);
+    assert!(
+        server.requests("POST /api/nurs/batches/b1/loss").is_empty(),
+        "a loss needs a reason"
+    );
+    send(RoundMsg::Typed {
+        field: "loss_reason",
+        text: "frost".into(),
+    });
+    send(RoundMsg::Loss);
+    let sent = server.requests("POST /api/nurs/batches/b1/loss");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"count\":5") && body.contains("\"reason\":\"frost\""),
+        "{body}"
+    );
+    assert!(all_text(&render(&grower, "/nurs/round")).contains("Recorded the loss."));
+
+    send(RoundMsg::Typed {
+        field: "move_to",
+        text: "L2".into(),
+    });
+    send(RoundMsg::Move);
+    let moved = server.requests("POST /api/nurs/batches/b1/move");
+    assert_eq!(moved.len(), 1);
+    assert!(moved[0]
+        .body
+        .clone()
+        .unwrap_or_default()
+        .contains("\"to_location\":\"L2\""));
+    assert!(all_text(&render(&grower, "/nurs/round")).contains("Moved the batch."));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/nurs/round")).contains("Not allowed"));
+}

@@ -49,7 +49,7 @@ losses, availability for sale, orders, and plant-health records.
 | /nurs/map | Bench and bay map with batches | SignedIn |
 | /nurs/availability | Availability by ready date (date input; batch, variety, ready on, available) | viewer, grower, sales, manager, admin |
 | /nurs/orders | Orders and picking | sales, manager, admin |
-| /nurs/round | Grower round entry (handheld layout) | grower, manager, admin |
+| /nurs/round | Grower round: one batch at a time, with a loss and a move (`round.rs`) | grower, manager, admin |
 
 ## 6. Flows and validation
 Sow, move through stages, pot up, record losses, mark ready, allocate to orders, pick and dispatch.
