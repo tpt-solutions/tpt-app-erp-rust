@@ -1,7 +1,7 @@
 //! The subscriptions module (subs, wave 4): plans, subscriptions, usage and billing runs.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server runs the billing runs and the metrics. The metrics
-//! summary is built in [`metrics`]. The billing run results are not built here.
+//! summary is built in [`metrics`]. The billing run results are on the billing screen (`billing.rs`).
 
 pub mod billing;
 pub mod metrics;
