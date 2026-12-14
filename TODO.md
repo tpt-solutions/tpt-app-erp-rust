@@ -238,7 +238,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A15 on master (d0822d0)
   - [x] server routes live (tpt-erp-rust qms crate: checklists, inspections raising non-conformances, NC state machine, actions, documents with revisions, lot trace; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-qms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the lot trace at `/qms/trace` is built in `crates/tpt-app-erp-qms/src/trace.rs`, for this vertical's records only; the inspection runner is not built, and the cross-domain trace is for the server to add)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **cmms**: Maintenance (server: new vertical; asks: A16)
   - [x] design doc ([cmms.md](docs/domains/cmms.md))
@@ -325,7 +325,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A26 on master (49a5c2c)
   - [x] server routes live (49a5c2c; crate `scrap`, mounted at `/scrap`; scale feed is 503 until wired; outbound weighing not built)
   - [x] module crate `tpt-app-erp-scrap` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the stock view at `/scrap/stock` is built in `crates/tpt-app-erp-scrap/src/stock.rs`; the weigh station and outbound weighing are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **aqua**: Aquaculture and hatcheries (server: new vertical; asks: A27)
   - [x] design doc ([aqua.md](docs/domains/aqua.md))

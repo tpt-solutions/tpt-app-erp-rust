@@ -54,7 +54,7 @@ latest reading; it never talks to the scale.
 | /scrap/tickets | Ticket table (K1, K2, K6) | SignedIn |
 | /scrap/tickets/:id | Ticket detail: lines, deductions, payout | SignedIn |
 | /scrap/prices | Price board | SignedIn; edit buyer, admin |
-| /scrap/stock | Stock by material | SignedIn |
+| /scrap/stock | Stock by material (kilograms and cost; the server row has no bay) | viewer, scale_operator, buyer, dispatcher, admin |
 | /scrap/loads | Outbound loads | dispatcher, admin |
 
 ## 6. Flows and validation

@@ -30,7 +30,7 @@ approvals. Other domains raise records into `qms` (a defect from `mes`, a failed
 | CRUD | /qms/actions | quality_manager | corrective and preventive actions | |
 | CRUD | /qms/documents | quality_manager | controlled documents with revision | |
 | POST | /qms/documents/{id}/approve | quality_manager | 200 new revision effective | 409 |
-| GET | /qms/trace?lot= | auditor and up | 200 lot history across domains | 404 |
+| GET | /qms/trace?lot= | auditor and up | 200 lot history (this vertical's inspections and non-conformances only) | 404 |
 
 ## 4. Entities, money and state machines
 - Checklist item: id, text, kind (pass or fail, number with limits, text). Inspection: subject (lot, unit, asset), items with results.
@@ -46,7 +46,7 @@ approvals. Other domains raise records into `qms` (a defect from `mes`, a failed
 | /qms/nonconformances | NC table (K1, K2, K6) | SignedIn |
 | /qms/nonconformances/:id | NC detail, actions, history | SignedIn |
 | /qms/documents | Controlled documents | SignedIn |
-| /qms/trace | Lot trace (K12) | SignedIn |
+| /qms/trace | Lot trace (inspections and non-conformances for one subject) | auditor, inspector, quality_manager, admin |
 
 ## 6. Flows and validation
 Run an inspection against a checklist; failure raises a non-conformance; the manager assigns actions;

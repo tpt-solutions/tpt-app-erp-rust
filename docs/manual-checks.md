@@ -830,3 +830,11 @@ request. Tests: unit tests for the server shape, the date check and the plain-te
 a grower sees the batch rows for the typed date, a bad date sends nothing, and a role outside the list is refused.
 `cargo clippy -p tpt-app-erp-nurs -p tpt-app-erp-core --all-targets -- -D warnings` is clean.
 Still open: the bench and bay map and the grower's handheld round.
+
+Scrap stock and QMS lot trace (2026-12-15): `/scrap/stock` (`crates/tpt-app-erp-scrap/src/stock.rs`) lists stock by material
+with kilograms and cost, on the shared `kit::report::Report` helper; the server row has no bay, so the screen lists by
+material only. `/qms/trace` (`crates/tpt-app-erp-qms/src/trace.rs`) takes a lot or subject (percent-encoded in the query),
+lists its inspections and non-conformances, and shows the server's 404 as "That item was not found."; an empty subject is
+refused without a request. Tests: unit tests for each decode shape; in `tests/domain_modules.rs`, the stock list, the empty
+stock, a refused role; the lot trace, the 404, the empty subject and a refused role.
+`cargo clippy -p tpt-app-erp-scrap -p tpt-app-erp-qms --all-targets -- -D warnings` is clean.
