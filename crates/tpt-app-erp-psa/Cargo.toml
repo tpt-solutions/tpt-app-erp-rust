@@ -14,6 +14,7 @@ publish.workspace = true
 [dependencies]
 tpt-app-erp-core.workspace = true
 tpt-app-erp-resource.workspace = true
+tpt-app-erp-widgets.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 serde_json.workspace = true

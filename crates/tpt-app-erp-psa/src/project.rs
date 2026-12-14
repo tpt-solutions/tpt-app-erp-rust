@@ -1,8 +1,9 @@
 //! The project detail (`/psa/projects/:id`): the project, its team, its tasks, and its budget burn. The server reads
 //! `GET /psa/projects/{id}`, `GET /psa/projects/{id}/budget` and `GET /psa/tasks`; the tasks are kept only where they name
 //! this project. The burn is the amount used so far as a share of the budget, shown as a figure and a bar, with the
-//! exact money beside it. The server gives the budget as one figure, not a series over time, so there is no burn chart.
-//! The project's edit form is at `/psa/projects/:id/edit`.
+//! exact money beside it. The server reads `GET /psa/projects/{id}/budget/series` for the burn chart: the cumulative
+//! cost on each day that had cost, drawn as a line with its table. The project's edit form is at
+//! `/psa/projects/:id/edit`.
 
 use std::any::Any;
 use std::rc::Rc;
@@ -13,9 +14,11 @@ use serde_json::Value;
 use tpt_app_erp_core::api::ApiError;
 use tpt_app_erp_core::app::{Access, AppState, Module, Msg, Params, Screen, Update};
 use tpt_app_erp_core::auth::pkce::percent_encode;
+use tpt_app_erp_core::kit::dates::parse_ymd;
 use tpt_app_erp_core::kit::money_wire::parse_wire_money;
 use tpt_app_erp_core::kit::report::{Report, Slot};
 use tpt_app_erp_core::ui;
+use tpt_app_erp_widgets::series::{self, Point, Series};
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
 use crate::budget::{money_text, Budget};
@@ -23,6 +26,20 @@ use crate::timesheet::{plain, Task, Tasks};
 
 /// The bar has this many cells, so each one stands for five per cent of the budget.
 pub const BAR_CELLS: usize = 20;
+
+/// One day on the burn chart: the cumulative cost at the end of that day.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct BurnPoint {
+    pub date: String,
+    pub actual: Value,
+}
+
+/// A project's burn: its budget and the cumulative cost on each day that had cost.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Burn {
+    pub budget: Value,
+    pub points: Vec<BurnPoint>,
+}
 
 /// One member of the project's team.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -58,6 +75,7 @@ pub struct ProjectState {
     pub asked: Signal<String>,
     pub project: Rc<Report<Project>>,
     pub budget: Rc<Report<Budget>>,
+    pub burn: Rc<Report<Burn>>,
     pub tasks: Rc<Report<Tasks>>,
 }
 
@@ -67,6 +85,7 @@ impl Default for ProjectState {
             asked: Signal::new(String::new()),
             project: Rc::new(Report::default()),
             budget: Rc::new(Report::default()),
+            burn: Rc::new(Report::default()),
             tasks: Rc::new(Report::default()),
         }
     }
@@ -103,6 +122,7 @@ impl Module for ProjectModule {
                 let base = format!("/psa/projects/{}", percent_encode(id));
                 Report::load(&st.project, state, &base, decode_project);
                 Report::load(&st.budget, state, &format!("{base}/budget"), decode_budget);
+                Report::load(&st.burn, state, &format!("{base}/budget/series"), decode_burn);
                 Report::load(&st.tasks, state, "/psa/tasks", decode_tasks);
             }
         }
@@ -136,6 +156,23 @@ pub fn burn_bar(percent: Decimal) -> String {
     )
 }
 
+/// The burn chart's data: one point per day that had cost, with the day as its x position (the day number from
+/// the Unix epoch) and the cumulative cost as its y value. Refused when a date is not a day or a cost is not money.
+pub fn burn_series(burn: &Burn) -> Result<Series, String> {
+    let mut points = Vec::with_capacity(burn.points.len());
+    for point in &burn.points {
+        let day = parse_ymd(&point.date)
+            .ok_or_else(|| format!("A burn point has a date that is not a day: {}.", point.date))?;
+        let used = parse_wire_money(&point.actual)
+            .map_err(|_| "A burn point's cost could not be read.".to_string())?;
+        points.push(Point {
+            x: day,
+            y: used.amount(),
+        });
+    }
+    Series::new("Cumulative cost", points)
+}
+
 /// The burn line for a budget answer: the bar, or the reason there is no bar.
 pub fn burn_line(budget: &Budget) -> String {
     let parsed = (
@@ -155,6 +192,7 @@ pub fn burn_line(budget: &Budget) -> String {
 pub fn screen(st: &ProjectState, id: &str) -> UITree<Msg> {
     let project = st.project.slot.get();
     let budget = st.budget.slot.get();
+    let burn = st.burn.slot.get();
     let tasks = st.tasks.slot.get();
     let asked = st.asked.get();
     let id = id.to_string();
@@ -184,6 +222,26 @@ pub fn screen(st: &ProjectState, id: &str) -> UITree<Msg> {
                     }
                     Slot::Loading(_) => {
                         c.text("Loading budget…".to_string());
+                    }
+                    Slot::Failed(error) => {
+                        c.with(ui::alert(&error.user_message()));
+                    }
+                    Slot::Idle => {}
+                }
+                match &burn {
+                    Slot::Ready(data) => match burn_series(data) {
+                        Ok(series) if series.points().is_empty() => {
+                            c.text("No cost has been recorded on this project yet.".to_string());
+                        }
+                        Ok(series) => {
+                            c.with(series::chart::<Msg>(&series, 480, 200));
+                        }
+                        Err(reason) => {
+                            c.text(reason);
+                        }
+                    },
+                    Slot::Loading(_) => {
+                        c.text("Loading burn chart…".to_string());
                     }
                     Slot::Failed(error) => {
                         c.with(ui::alert(&error.user_message()));
@@ -242,6 +300,10 @@ fn decode_tasks(text: &str) -> Result<Tasks, ApiError> {
     serde_json::from_str(text).map_err(|e| ApiError::Decode(e.to_string()))
 }
 
+fn decode_burn(text: &str) -> Result<Burn, ApiError> {
+    serde_json::from_str(text).map_err(|e| ApiError::Decode(e.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -289,6 +351,29 @@ mod tests {
         let project = decode_project(text).expect("the server shape decodes");
         assert_eq!(project.members[0].subject, "ben");
         assert!(project.active);
+    }
+
+    #[test]
+    fn the_burn_series_has_one_point_per_day_with_its_cumulative_cost() {
+        let text = r#"{"budget":{"amount":"10000","currency":"USD"},"points":[
+            {"date":"2026-12-01","actual":{"amount":"400.00","currency":"USD"}},
+            {"date":"2026-12-02","actual":{"amount":"1000.00","currency":"USD"}}]}"#;
+        let burn: Burn = decode_burn(text).expect("the server shape decodes");
+        let series = burn_series(&burn).expect("days run left to right");
+        assert_eq!(series.points().len(), 2);
+        assert_eq!(series.points()[0].x, parse_ymd("2026-12-01").unwrap());
+        assert_eq!(series.points()[1].y, dec("1000.00"));
+    }
+
+    #[test]
+    fn a_burn_point_with_a_bad_date_or_cost_is_refused() {
+        let bad_date = r#"{"budget":{"amount":"1","currency":"USD"},"points":[{"date":"yesterday","actual":{"amount":"1","currency":"USD"}}]}"#;
+        let burn: Burn = decode_burn(bad_date).unwrap();
+        assert!(burn_series(&burn).unwrap_err().contains("not a day"));
+
+        let bad_cost = r#"{"budget":{"amount":"1","currency":"USD"},"points":[{"date":"2026-12-01","actual":"lots"}]}"#;
+        let burn: Burn = decode_burn(bad_cost).unwrap();
+        assert!(burn_series(&burn).is_err());
     }
 
     #[test]

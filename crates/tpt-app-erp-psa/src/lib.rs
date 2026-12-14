@@ -3,10 +3,11 @@
 //! Built on [`tpt_app_erp_resource`]. The server checks timesheet states and budgets, and bills a
 //! project into the receivables module. The timesheet approvals list is built in [`approvals`]. The
 //! weekly timesheet grid is in [`timesheet`], and the project detail with its budget burn is in
-//! [`project`]; the project's budget figures are in [`budget`]. A burn chart over time needs a
-//! server series, which the budget route does not give.
+//! [`project`], with its burn chart from the budget series; the project's budget figures are in
+//! [`budget`]. The ready-to-bill list, with a bill action per project, is in [`billing`].
 
 pub mod approvals;
+pub mod billing;
 pub mod budget;
 pub mod project;
 pub mod timesheet;
@@ -132,6 +133,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("psa", RESOURCES)) as Box<dyn Module>,
             Box::new(approvals::ApprovalModule),
+            Box::new(billing::BillingModule),
             Box::new(budget::BudgetModule),
             Box::new(timesheet::TimesheetModule),
             Box::new(project::ProjectModule),
