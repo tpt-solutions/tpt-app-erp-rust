@@ -139,6 +139,10 @@ const RETURNS: Resource = Resource {
             ..Action::new("Authorise", "authorize", STAFF)
         },
         Action {
+            from: &["Requested"],
+            ..Action::new("Reject", "reject", STAFF)
+        },
+        Action {
             from: &["Authorized"],
             ..Action::new("Record received", "receive", STAFF)
         },

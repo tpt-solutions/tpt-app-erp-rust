@@ -750,12 +750,14 @@ fn a_return_offers_only_the_steps_its_state_allows() {
     let requested = page_for("r1");
     assert!(requested.contains("Status: Requested"), "{requested}");
     assert!(requested.contains("Authorise"), "a requested return can be authorised");
+    assert!(requested.contains("Reject"), "a requested return can be rejected");
     assert!(!requested.contains("Record received"), "nothing is received before it is authorised");
     assert!(!requested.contains("Issue refund"), "nothing is refunded before it is received");
 
     let authorized = page_for("r2");
     assert!(authorized.contains("Record received"));
     assert!(!authorized.contains("Authorise"), "an authorised return is not authorised again");
+    assert!(!authorized.contains("Reject"), "an authorised return cannot be rejected");
 
     let received = page_for("r3");
     assert!(received.contains("Issue refund"), "a received return can be refunded");
@@ -763,7 +765,7 @@ fn a_return_offers_only_the_steps_its_state_allows() {
 
     let refunded = page_for("r4");
     assert!(refunded.contains("Status: Refunded"));
-    for step in ["Authorise", "Record received", "Issue refund"] {
+    for step in ["Authorise", "Reject", "Record received", "Issue refund"] {
         assert!(!refunded.contains(step), "a refunded return offers no {step}");
     }
 }
