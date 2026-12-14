@@ -1,16 +1,18 @@
 //! The payables module (ap, wave 2): vendors, bills, approvals and payments.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server runs the three-way match, the approval rules and
-//! the ledger posting. The approval queue and the match panel are bespoke screens and are not
-//! built here; the generic bill screens and actions cover the flow. The payables ageing report is a
-//! read-only summary, built in [`ageing`].
+//! the ledger posting. The bill match panel is in [`bill`], the payment screen in [`payment`], and
+//! the approval queue in [`approvals`]; the generic bill editor and its actions cover the lines and
+//! the flow. The payables ageing report is a read-only summary, built in [`ageing`].
 
 pub mod ageing;
 pub mod approvals;
+pub mod bill;
+pub mod payment;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
-    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served,
 };
 
 /// AP clerks prepare vendors and bills.
@@ -53,8 +55,13 @@ const VENDORS: Resource = Resource {
     ],
 };
 
+/// The bill detail is the match panel in [`bill`], so the bill's editor (lines and actions) moves to `/ap/bills/:id/edit`.
 const BILLS: Resource = Resource {
-    routes: routes!("/ap/bills"),
+    routes: Routes {
+        list: "/ap/bills",
+        new: "/ap/bills/new",
+        detail: "/ap/bills/:id/edit",
+    },
     served: Served::ALL,
     api: "/ap/bills",
     title: "Bills",
@@ -120,7 +127,8 @@ const PAYMENTS: Resource = Resource {
         Field::new("method", "Method", Kind::Text).required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
     ],
-    create: true,
+    // The form is the bespoke screen in `payment`, at /ap/payments/new.
+    create: false,
     actions: &[],
 };
 
@@ -135,6 +143,8 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("ap", RESOURCES)) as Box<dyn Module>,
             Box::new(ageing::AgeingModule),
             Box::new(approvals::ApprovalModule),
+            Box::new(bill::BillModule),
+            Box::new(payment::PaymentModule),
         ],
     )
 }
