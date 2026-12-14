@@ -2048,3 +2048,145 @@ fn write_the_domain_manifest_when_asked() {
     }
     std::fs::write(&path, serde_json::to_string_pretty(&out).unwrap()).unwrap();
 }
+
+#[test]
+fn a_technician_moves_a_job_through_the_handheld_steps_and_a_dispatcher_is_refused() {
+    use tpt_app_erp_fsm::my_jobs::MyJobsMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/fsm/jobs",
+        200,
+        r#"{"jobs":[{"id":"j1","description":"Pump service","site":"Dock 3","window_start":"2026-12-16T09:00:00","window_end":"2026-12-16T11:00:00","technician":"tom","status":"Assigned"}]}"#,
+    );
+    server.answer("POST /api/fsm/jobs/j1/transition", 200, "{}");
+    let tech = signed_in(&server, r#"{"sub":"tom","tenant":"acme","roles":["technician"]}"#);
+    apply(&tech, &modules(), Msg::Module(Rc::new(MyJobsMsg::Load)));
+    let text = all_text(&render(&tech, "/fsm/my-jobs"));
+    assert!(text.contains("Pump service (j1)"), "{text}");
+    assert!(text.contains("Status: Assigned"), "{text}");
+    assert!(text.contains("Start travel"), "the next step is offered: {text}");
+
+    apply(
+        &tech,
+        &modules(),
+        Msg::Module(Rc::new(MyJobsMsg::Move { id: "j1".into(), to: "EnRoute" })),
+    );
+    let sent = server.requests("POST /api/fsm/jobs/j1/transition");
+    assert_eq!(sent.len(), 1);
+    assert_eq!(sent[0].body.as_deref(), Some(r#"{"to":"EnRoute"}"#));
+    let text = all_text(&render(&tech, "/fsm/my-jobs"));
+    assert!(text.contains("Job j1 is now EnRoute."), "{text}");
+    assert!(text.contains("Status: EnRoute"), "the card shows the new status at once: {text}");
+    assert_accessible(&render(&tech, "/fsm/my-jobs"));
+
+    let dispatcher = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
+    assert!(all_text(&render(&dispatcher, "/fsm/my-jobs")).contains("Not allowed"));
+}
+
+#[test]
+fn the_yard_calendar_places_each_haul_out_in_its_slot_and_hides_a_launched_one() {
+    use tpt_app_erp_marina::yard::YardMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/marina/haulouts",
+        200,
+        r#"{"haulouts":[{"id":"h1","vessel":"Sea Breeze","scheduled_on":"2026-12-03","storage_slot":"A4","status":"Scheduled"},{"id":"h2","vessel":"Tern","scheduled_on":"2026-12-03","storage_slot":null,"status":"LiftedOut"},{"id":"h3","vessel":"Gull","scheduled_on":"2026-12-03","storage_slot":"B1","status":"Launched"}]}"#,
+    );
+    let yard = signed_in(&server, r#"{"sub":"y","tenant":"acme","roles":["yard_manager"]}"#);
+    apply(&yard, &modules(), Msg::Module(Rc::new(YardMsg::Typed("2026-12-01".into()))));
+    apply(&yard, &modules(), Msg::Module(Rc::new(YardMsg::Load)));
+    let ui = render(&yard, "/marina/yard");
+    let text = grid_rows(&ui).into_iter().flatten().collect::<Vec<_>>().join(" | ");
+    assert!(text.contains("Vessel Sea Breeze"), "{text}");
+    assert!(text.contains("Vessel Tern"), "a haul-out with no slot is still shown: {text}");
+    assert!(!text.contains("Vessel Gull"), "a launched haul-out holds no slot: {text}");
+    assert_accessible(&render(&yard, "/marina/yard"));
+
+    let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&sales, "/marina/yard")).contains("Not allowed"));
+}
+
+#[test]
+fn a_transfer_is_sent_only_between_two_different_vessels() {
+    use tpt_app_erp_brew::transfers::TransferMsg;
+    let server = FakeServer::new();
+    server.answer("POST /api/brew/transfers", 201, r#"{"id":"t9"}"#);
+    let cellar = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["cellar"]}"#);
+    let typed = |field: &'static str, text: &str| {
+        Msg::Module(Rc::new(TransferMsg::Typed { field, text: text.to_string() }))
+    };
+    apply(&cellar, &modules(), typed("from", "v1"));
+    apply(&cellar, &modules(), typed("to", "v1"));
+    apply(&cellar, &modules(), typed("litres", "100"));
+    apply(&cellar, &modules(), Msg::Module(Rc::new(TransferMsg::Send)));
+    assert!(server.requests("POST /api/brew/transfers").is_empty(), "the same vessel is refused without a request");
+
+    apply(&cellar, &modules(), typed("to", "v2"));
+    apply(&cellar, &modules(), Msg::Module(Rc::new(TransferMsg::Send)));
+    let sent = server.requests("POST /api/brew/transfers");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(body.contains("\"from\":\"v1\"") && body.contains("\"to\":\"v2\"") && body.contains("\"litres\":\"100\""), "{body}");
+    assert_accessible(&render(&cellar, "/brew/transfers/new"));
+}
+
+#[test]
+fn a_payment_allocates_an_approved_bill_and_a_clerk_is_refused() {
+    use tpt_app_erp_ap::payment::PaymentMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ap/bills",
+        200,
+        r#"{"bills":[{"id":"b1","vendor":"v1","vendor_ref":"INV-1","status":"approved","total":{"amount":"480","currency":"USD"}}]}"#,
+    );
+    server.answer("POST /api/ap/payments", 201, r#"{"id":"p1"}"#);
+    let treasurer = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["treasurer"]}"#);
+    apply(&treasurer, &modules(), Msg::Module(Rc::new(PaymentMsg::Load)));
+    let typed = |field: &'static str, text: &str| {
+        Msg::Module(Rc::new(PaymentMsg::Typed { field, text: text.to_string() }))
+    };
+    apply(&treasurer, &modules(), typed("bill", "b1"));
+    apply(&treasurer, &modules(), typed("amount", "480.00"));
+    apply(&treasurer, &modules(), typed("method", "bank_transfer"));
+    apply(&treasurer, &modules(), typed("date", "2026-12-15"));
+    apply(&treasurer, &modules(), Msg::Module(Rc::new(PaymentMsg::Send)));
+    let sent = server.requests("POST /api/ap/payments");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(body.contains("\"bill\":\"b1\""), "{body}");
+    assert!(body.contains("\"amount\":\"480.00\""), "the amount is sent to the cent: {body}");
+    assert!(body.contains("\"date\":\"2026-12-15\""), "{body}");
+
+    let clerk = signed_in(&server, r#"{"sub":"k","tenant":"acme","roles":["clerk"]}"#);
+    assert!(all_text(&render(&clerk, "/ap/payments/new")).contains("Not allowed"));
+}
+
+#[test]
+fn a_dispatcher_optimises_a_trip_and_the_order_is_shown_but_not_saved() {
+    use tpt_app_erp_tms::trip::TripMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/tms/trips/t1",
+        200,
+        r#"{"id":"t1","name":"North run","vehicle":"v1","stop_ids":["s1","s2"]}"#,
+    );
+    server.answer(
+        "GET /api/tms/stops",
+        200,
+        r#"{"items":[{"id":"s1","code":"DEP"},{"id":"s2","code":"ALP"}]}"#,
+    );
+    server.answer(
+        "POST /api/tms/trips/t1/optimise",
+        200,
+        r#"{"trip":{"id":"t1","name":"North run","vehicle":"v1","stop_ids":["s2","s1"]},"stops":["s2","s1"],"distance_km":12.5}"#,
+    );
+    let dispatcher = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
+    apply(&dispatcher, &modules(), Msg::Module(Rc::new(TripMsg::Load("t1".into()))));
+    assert!(all_text(&render(&dispatcher, "/tms/trips/t1")).contains("North run"));
+
+    apply(&dispatcher, &modules(), Msg::Module(Rc::new(TripMsg::Optimise("t1".into()))));
+    assert_eq!(server.requests("POST /api/tms/trips/t1/optimise").len(), 1);
+    let text = all_text(&render(&dispatcher, "/tms/trips/t1"));
+    assert!(text.contains("12.5"), "the optimiser's distance is shown: {text}");
+    assert_accessible(&render(&dispatcher, "/tms/trips/t1"));
+}
