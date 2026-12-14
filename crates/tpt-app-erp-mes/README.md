@@ -17,7 +17,7 @@ built here; see the gaps below.
 
 ## Gaps
 
-- Work in progress has no list and no create form: `POST /mes/wip` takes no body and makes a unit, which a form cannot send. Its advance and defect actions are generic.
+- Work in progress has no generic form: `POST /mes/wip` takes no body and makes a unit, which a form cannot send. The WIP board (`board.rs`) lists units from `GET /mes/wip` and makes one. Its advance and defect actions are generic.
 
 - Bespoke screens from the design doc are not built.
 - Field lists follow the design doc's entity sections. Fields the server adds later need a line in

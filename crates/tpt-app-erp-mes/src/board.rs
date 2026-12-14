@@ -1,23 +1,29 @@
 //! The WIP board (`/mes/wip`): the work-in-process units grouped by state, each with the advances its state allows.
 //!
-//! The server has no list of units: `POST /mes/wip` makes one and `GET /mes/wip/{id}` reads one. So the board shows
-//! the units this session has created or opened by id, and reads each again on refresh. A unit made on another
-//! screen or by another user appears once it is opened by its id. Each advance posts to the unit's own route, and the
-//! unit's record on the board is replaced by the answer. The server refuses an illegal jump with 409, and that text
-//! is shown as sent.
+//! The board lists every unit with `GET /mes/wip` (`{"units": [...]}`, in id order): "Load units" replaces the board
+//! with that list. `POST /mes/wip` makes a unit and `GET /mes/wip/{id}` reads one; a unit made or opened here is put on
+//! the board at once. Each advance posts to the unit's own route, and the unit's record on the board is replaced by
+//! the answer. The server refuses an illegal jump with 409, and that text is shown as sent.
 
 use std::any::Any;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
+use serde::Deserialize;
 use serde_json::json;
-use tpt_app_erp_core::api::Method;
+use tpt_app_erp_core::api::{ApiError, Method};
 use tpt_app_erp_core::app::{Access, AppState, Module, Msg, Params, Screen, Update};
 use tpt_app_erp_core::ui;
 use tpt_app_erp_resource::call_server;
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
 use crate::unit::{advance_options, decode, plain, roles_of, unit_path, Post, Unit, UNIT_ROLES};
+
+/// The list answer: every unit on the server.
+#[derive(Deserialize)]
+struct Listed {
+    units: Vec<Unit>,
+}
 
 /// The states in the order the board shows them, as the server names them (mes.md section 4).
 pub const BOARD_STATES: &[&str] = &[
@@ -41,7 +47,7 @@ pub enum BoardMsg {
     Open,
     /// The id box changed.
     Typed(String),
-    /// Read every unit on the board again.
+    /// Load every unit from the server (`GET /mes/wip`) and show them on the board.
     Refresh,
     /// Advance the unit to this state (`POST /mes/wip/{id}/advance`).
     Advance { id: String, to: String },
@@ -99,15 +105,11 @@ impl Module for BoardModule {
                 if id.is_empty() {
                     board_of(state).post.set(Post::Failed("Enter a unit id to open.".into()));
                 } else {
-                    read_unit(state, &id, true);
+                    read_unit(state, &id);
                 }
             }
             BoardMsg::Typed(text) => board_of(state).typed.set(text.clone()),
-            BoardMsg::Refresh => {
-                for id in board_of(state).ids.get() {
-                    read_unit(state, &id, false);
-                }
-            }
+            BoardMsg::Refresh => refresh(state),
             BoardMsg::Advance { id, to } => advance(state, id, to),
         }
         Update::Stay
@@ -137,13 +139,28 @@ fn create(state: &AppState) {
     });
 }
 
-/// Read one unit. `open` marks a unit the user asked for, which is added to the board. A refresh only updates units
-/// already on it.
-fn read_unit(state: &AppState, id: &str, open: bool) {
+/// Load every unit from the server and replace the board with them, in the order the server gives.
+fn refresh(state: &AppState) {
     let st = board_of(state);
-    if open {
-        st.post.set(Post::InFlight);
-    }
+    st.post.set(Post::InFlight);
+    let board = Rc::clone(&st);
+    let post = st.post.clone();
+    call_server(state, Method::Get, "/mes/wip".to_string(), None, move |result| {
+        match result.and_then(|text| decode_list(&text)) {
+            Ok(units) => {
+                let count = units.len();
+                replace(&board, units);
+                post.set(Post::Done(format!("Loaded {count} units.")));
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        }
+    });
+}
+
+/// Read one unit and put it on the board.
+fn read_unit(state: &AppState, id: &str) {
+    let st = board_of(state);
+    st.post.set(Post::InFlight);
     let board = Rc::clone(&st);
     let post = st.post.clone();
     let asked = id.to_string();
@@ -151,17 +168,30 @@ fn read_unit(state: &AppState, id: &str, open: bool) {
         match result.and_then(|text| decode(&text)) {
             Ok(unit) => {
                 put(&board, &asked, unit);
-                if open {
-                    post.set(Post::Done(format!("Opened unit {asked}.")));
-                }
+                post.set(Post::Done(format!("Opened unit {asked}.")));
             }
-            Err(error) => {
-                if open {
-                    post.set(Post::Failed(error.user_message()));
-                }
-            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
         }
     });
+}
+
+fn decode_list(text: &str) -> Result<Vec<Unit>, ApiError> {
+    serde_json::from_str::<Listed>(text)
+        .map(|listed| listed.units)
+        .map_err(|e| ApiError::Decode(e.to_string()))
+}
+
+/// Replace the board's units with the server's list, keeping the server's order.
+fn replace(st: &BoardState, units: Vec<Unit>) {
+    let mut ids = Vec::with_capacity(units.len());
+    let mut by_id = BTreeMap::new();
+    for unit in units {
+        let id = plain(&unit.id);
+        ids.push(id.clone());
+        by_id.insert(id, unit);
+    }
+    st.ids.set(ids);
+    st.units.set(by_id);
 }
 
 /// Post one advance, and replace the unit on the board with the answer.
@@ -208,10 +238,11 @@ pub fn screen(st: &BoardState, can_operate: bool) -> UITree<Msg> {
     let in_flight = matches!(post, Post::InFlight);
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "WIP board".to_string());
-        c.text(
-            "Units by state. The server has no list of units, so a unit appears here once it is made or opened by its id."
-                .to_string(),
-        );
+        c.text("Units by state, as the server lists them. Load units to read every unit again.".to_string());
+        let load = c.button("Load units").on_click(msg(BoardMsg::Refresh));
+        if in_flight {
+            load.attr("disabled", "disabled");
+        }
         if can_operate {
             let create = c.button("Make a unit").on_click(msg(BoardMsg::Create));
             if in_flight {
@@ -223,11 +254,8 @@ pub fn screen(st: &BoardState, can_operate: bool) -> UITree<Msg> {
             .aria("label", "Unit id to open")
             .on_input(|text| msg(BoardMsg::Typed(text)));
         c.button("Open unit by id").on_click(msg(BoardMsg::Open));
-        if !ids.is_empty() {
-            c.button("Refresh units").on_click(msg(BoardMsg::Refresh));
-        }
         if ids.is_empty() {
-            c.text("No units on the board yet.".to_string());
+            c.text("No units on the board yet. Load units, make one, or open one by its id.".to_string());
         }
         for state in BOARD_STATES {
             let in_state: Vec<(&String, &Unit)> = ids
@@ -285,6 +313,16 @@ mod tests {
             assert!(BOARD_STATES.contains(to), "{to} is not on the board");
         }
         assert_eq!(BOARD_STATES.len(), 9);
+    }
+
+    #[test]
+    fn the_server_list_decodes_every_unit_in_its_order() {
+        let text = r#"{"units":[{"id":"u2","state":"Raw","rework_count":0,"terminal":false},{"id":"u1","state":"Welded","rework_count":1,"terminal":false,"defects":[]}]}"#;
+        let units = decode_list(text).expect("the server shape decodes");
+        assert_eq!(units.len(), 2);
+        assert_eq!(plain(&units[0].id), "u2");
+        assert_eq!(plain(&units[1].state), "Welded");
+        assert!(matches!(decode_list("not json"), Err(ApiError::Decode(_))));
     }
 
     #[test]
