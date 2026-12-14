@@ -7,6 +7,7 @@
 
 pub mod ageing;
 pub mod approvals;
+pub mod bank_changes;
 pub mod bill;
 pub mod payment;
 
@@ -144,6 +145,7 @@ pub fn module() -> Composite {
             Box::new(ageing::AgeingModule),
             Box::new(approvals::ApprovalModule),
             Box::new(bill::BillModule),
+            Box::new(bank_changes::BankChangesModule),
             Box::new(payment::PaymentModule),
         ],
     )

@@ -1,7 +1,9 @@
 //! The bill match panel (`/ap/bills/:id`): one bill, and whether the server could match it to its purchase order and
-//! receipt. The server reads `GET /ap/bills/{id}` and `GET /ap/bills/{id}/match`. The match answer says `matched`, the
-//! reason when it is not, and the variances it found. The bill's editor, with its lines and its submit, approve and
-//! reject actions, is at `/ap/bills/:id/edit`; the screen links to it through the mounted route only.
+//! the goods receipted on it. The server reads `GET /ap/bills/{id}` and `GET /ap/bills/{id}/match`. The match answer says
+//! `matched`, the reason when it is not, and each variance it found: a line the order does not have, a unit cost off the
+//! order's, more billed than ordered, or more billed than received. A variance blocks approval. The bill's editor, with
+//! its lines and its submit, approve and reject actions, is at `/ap/bills/:id/edit`; the screen links to it through the
+//! mounted route only.
 
 use std::any::Any;
 use std::rc::Rc;
@@ -28,16 +30,26 @@ pub struct Bill {
     pub total: Value,
 }
 
-/// The match answer. The server may report no purchase order or receipt to match against.
+/// One variance between the bill and its purchase order. `billed` is what the bill says; `expected` is what the order or
+/// the receipts say.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Variance {
+    pub line: u32,
+    pub kind: String,
+    #[serde(default)]
+    pub billed: Value,
+    #[serde(default)]
+    pub expected: Value,
+}
+
+/// The match answer. The server reports no match, with its reason, when the bill names no order or the order is unknown.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Match {
     pub bill: Value,
     #[serde(default)]
     pub po: Value,
     #[serde(default)]
-    pub receipt: Value,
-    #[serde(default)]
-    pub variances: Vec<Value>,
+    pub variances: Vec<Variance>,
     pub matched: bool,
     #[serde(default)]
     pub reason: Option<String>,
@@ -113,7 +125,8 @@ pub fn bill_of(state: &AppState) -> Rc<BillState> {
 /// The panel's line about the match: that it matched, or the reason it did not.
 pub fn match_line(answer: &Match) -> String {
     if answer.matched {
-        return "Matched to the purchase order and the receipt.".to_string();
+        return "Matched to the purchase order: every line agrees on price, quantity and receipt."
+            .to_string();
     }
     match answer.reason.as_deref().filter(|r| !r.trim().is_empty()) {
         Some(reason) => format!("Not matched: {reason}."),
@@ -121,7 +134,35 @@ pub fn match_line(answer: &Match) -> String {
     }
 }
 
-/// The bill's total as money, or its raw text when it is not money.
+/// One variance as a sentence for the panel: the line it is on, and what the bill and the order or receipts say.
+pub fn variance_text(variance: &Variance) -> String {
+    let line = variance.line;
+    // A price is money; a quantity is a count of units, shown as the server sends it.
+    let quantity_billed = plain(&variance.billed);
+    let quantity_expected = plain(&variance.expected);
+    match variance.kind.as_str() {
+        "not_on_order" => format!(
+            "Line {line}: billed {quantity_billed}, but the purchase order has no such line."
+        ),
+        "price" => format!(
+            "Line {line}: unit cost {}, against {} on the order.",
+            total_text(&variance.billed),
+            total_text(&variance.expected)
+        ),
+        "over_ordered" => format!(
+            "Line {line}: {quantity_billed} billed, more than the {quantity_expected} ordered."
+        ),
+        "not_received" => {
+            format!("Line {line}: {quantity_billed} billed, but nothing was received.")
+        }
+        "over_receipted" => {
+            format!("Line {line}: {quantity_billed} billed, but only {quantity_expected} received.")
+        }
+        other => format!("Line {line}: {other}."),
+    }
+}
+
+/// A money amount as text, or the plain text of a value that is not money.
 pub fn total_text(value: &Value) -> String {
     match parse_wire_money(value) {
         Ok(money) => format_wire(&money),
@@ -156,11 +197,11 @@ pub fn screen(st: &BillState, id: &str, mounted: &[&str]) -> UITree<Msg> {
                 match &matched {
                     Slot::Ready(answer) => {
                         c.text(match_line(answer));
-                        if answer.variances.is_empty() {
+                        if answer.matched {
                             c.text("No variances found.".to_string());
                         }
                         for variance in &answer.variances {
-                            c.text(format!("Variance: {}.", plain(variance)));
+                            c.text(variance_text(variance));
                         }
                     }
                     Slot::Loading(_) => {
@@ -210,23 +251,41 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_server_says_when_a_bill_has_nothing_to_match_against() {
-        let text = r#"{"bill":"b1","po":null,"receipt":null,"variances":[],"matched":false,"reason":"no purchase order or receipt is available to match against yet"}"#;
+    fn a_bill_with_no_order_says_why_it_was_not_matched() {
+        let text = r#"{"bill":"b1","po":null,"variances":[],"matched":false,"reason":"this bill names no purchase order to match against"}"#;
         let answer: Match = decode_match(text).expect("the server shape decodes");
         assert!(!answer.matched);
         assert_eq!(
             match_line(&answer),
-            "Not matched: no purchase order or receipt is available to match against yet."
+            "Not matched: this bill names no purchase order to match against."
         );
     }
 
     #[test]
     fn a_matched_bill_says_so_without_a_reason() {
-        let text = r#"{"bill":"b1","po":"po1","receipt":"r1","variances":[],"matched":true}"#;
+        let text = r#"{"bill":"b1","po":"PO-1","variances":[],"matched":true}"#;
         let answer = decode_match(text).expect("the server shape decodes");
         assert_eq!(
             match_line(&answer),
-            "Matched to the purchase order and the receipt."
+            "Matched to the purchase order: every line agrees on price, quantity and receipt."
+        );
+    }
+
+    #[test]
+    fn each_variance_kind_is_a_plain_sentence() {
+        let text = r#"{"bill":"b1","po":"PO-1","matched":false,"reason":"2 variance(s) against the purchase order",
+            "variances":[
+                {"line":1,"kind":"over_ordered","billed":"3","expected":"2"},
+                {"line":1,"kind":"not_received","billed":"3","expected":"0"},
+                {"line":2,"kind":"price","billed":"10.50","expected":"10.00"}
+            ]}"#;
+        let answer = decode_match(text).expect("the server shape decodes");
+        let lines: Vec<String> = answer.variances.iter().map(variance_text).collect();
+        assert_eq!(lines[0], "Line 1: 3 billed, more than the 2 ordered.");
+        assert_eq!(lines[1], "Line 1: 3 billed, but nothing was received.");
+        assert_eq!(
+            lines[2],
+            "Line 2: unit cost 10.50, against 10.00 on the order."
         );
     }
 

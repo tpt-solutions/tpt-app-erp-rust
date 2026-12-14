@@ -44,7 +44,7 @@ Sets the work-order pattern that `fsm` and `con` reuse.
 |------|--------|--------|
 | /cmms/work-orders | Table and board (K1, K2, K6) | SignedIn |
 | /cmms/work-orders/:id | Detail: tasks, time, parts, history | SignedIn |
-| /cmms/my-work | Technician list (handheld layout) | technician |
+| /cmms/my-work | Technician list: the orders the server returns to the technician (`my_work.rs`) | technician, planner, admin |
 | /cmms/assets | Asset tree and detail (K1, K14) | SignedIn |
 | /cmms/schedules | Preventive schedules | planner, admin |
 | /cmms/assets/:id/downtime | Breakdown downtime of one asset: each finished breakdown and the total hours | planner, admin |

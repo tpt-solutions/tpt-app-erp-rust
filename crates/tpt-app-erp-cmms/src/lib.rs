@@ -7,6 +7,7 @@
 
 pub mod backlog;
 pub mod downtime;
+pub mod my_work;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
@@ -161,6 +162,7 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("cmms", RESOURCES)) as Box<dyn Module>,
             Box::new(backlog::BacklogModule),
             Box::new(downtime::DowntimeModule),
+            Box::new(my_work::MyWorkModule),
         ],
     )
 }

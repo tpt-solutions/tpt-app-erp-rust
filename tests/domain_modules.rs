@@ -4033,3 +4033,139 @@ fn the_grower_round_records_a_loss_and_moves_the_batch_on_screen() {
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
     assert!(all_text(&render(&sales, "/nurs/round")).contains("Not allowed"));
 }
+
+#[test]
+fn a_receipt_retried_after_a_failed_post_sends_the_same_client_reference() {
+    use tpt_app_erp_proc::receive::ReceiveMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/proc/orders",
+        200,
+        r#"{"orders":[{"id":"o1","status":"Approved","supplier":"Acme Parts","expected":"2026-12-20","lines":[{"line":1,"item":"Bolt M8","qty":"100","received":"0"}]}]}"#,
+    );
+    server.answer(
+        "POST /api/proc/orders/o1/receipts",
+        500,
+        r#"{"error":"try again"}"#,
+    );
+    let receiver = signed_in(
+        &server,
+        r#"{"sub":"w","tenant":"acme","roles":["receiver"]}"#,
+    );
+    let send = |msg: ReceiveMsg| apply(&receiver, &modules(), Msg::Module(Rc::new(msg)));
+    send(ReceiveMsg::Load);
+    send(ReceiveMsg::Typed {
+        order: "o1".into(),
+        field: "line".into(),
+        text: "1".into(),
+    });
+    send(ReceiveMsg::Typed {
+        order: "o1".into(),
+        field: "qty".into(),
+        text: "5".into(),
+    });
+    send(ReceiveMsg::Receive("o1".into()));
+    server.answer(
+        "POST /api/proc/orders/o1/receipts",
+        201,
+        r#"{"receipt":"r1"}"#,
+    );
+    send(ReceiveMsg::Receive("o1".into()));
+    let sent = server.requests("POST /api/proc/orders/o1/receipts");
+    assert_eq!(sent.len(), 2);
+    let first = sent[0].body.clone().unwrap_or_default();
+    let second = sent[1].body.clone().unwrap_or_default();
+    assert!(first.contains("\"client_ref\":\"recv-o1-"), "{first}");
+    assert_eq!(
+        first.split("\"client_ref\":").nth(1),
+        second.split("\"client_ref\":").nth(1),
+        "a retry keeps its reference"
+    );
+
+    send(ReceiveMsg::Receive("o1".into()));
+    let third = server.requests("POST /api/proc/orders/o1/receipts")[2]
+        .body
+        .clone()
+        .unwrap_or_default();
+    assert_ne!(
+        third.split("\"client_ref\":").nth(1),
+        second.split("\"client_ref\":").nth(1),
+        "the next receipt, after one was accepted, has its own reference"
+    );
+}
+
+#[test]
+fn an_approver_sees_the_bank_change_queue_and_approves_a_pending_change() {
+    use tpt_app_erp_ap::bank_changes::BankMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ap/bank-changes",
+        200,
+        r#"{"pending":[{"id":"c1","vendor":"v1","bank_last4":"6819","requested_by":"pat","requested_at":"2026-12-15T09:00:00Z"}],"history":[]}"#,
+    );
+    server.answer(
+        "POST /api/ap/vendors/v1/bank-change/approve",
+        200,
+        r#"{"vendor":"v1","bank_last4":"6819","approved_by":"sam"}"#,
+    );
+    let approver = signed_in(
+        &server,
+        r#"{"sub":"sam","tenant":"acme","roles":["approver"]}"#,
+    );
+    apply(&approver, &modules(), Msg::Module(Rc::new(BankMsg::Load)));
+    let text = all_text(&render(&approver, "/ap/bank-changes"));
+    assert!(
+        text.contains("Vendor v1: account ending 6819, asked for by pat."),
+        "{text}"
+    );
+    assert_accessible(&render(&approver, "/ap/bank-changes"));
+
+    apply(
+        &approver,
+        &modules(),
+        Msg::Module(Rc::new(BankMsg::Approve("v1".into()))),
+    );
+    assert_eq!(
+        server
+            .requests("POST /api/ap/vendors/v1/bank-change/approve")
+            .len(),
+        1
+    );
+    assert!(all_text(&render(&approver, "/ap/bank-changes")).contains("Approved the bank change."));
+
+    let clerk = signed_in(
+        &server,
+        r#"{"sub":"c","tenant":"acme","roles":["ap_clerk"]}"#,
+    );
+    assert!(all_text(&render(&clerk, "/ap/bank-changes")).contains("Not allowed"));
+}
+
+#[test]
+fn a_technician_sees_only_the_work_orders_the_server_returns_to_them() {
+    use tpt_app_erp_cmms::my_work::MyWorkMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/cmms/work-orders",
+        200,
+        r#"{"work_orders":[{"id":"w1","description":"Replace belt","priority":"high","status":"Scheduled","asset":"a1"},{"id":"w2","description":"Grease bearings","priority":"low","status":"Completed","asset":"a2"}]}"#,
+    );
+    let tech = signed_in(
+        &server,
+        r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#,
+    );
+    apply(&tech, &modules(), Msg::Module(Rc::new(MyWorkMsg::Load)));
+    let text = all_text(&render(&tech, "/cmms/my-work"));
+    assert!(text.contains("1 open, 2 in all."), "{text}");
+    assert!(text.contains("Work order w1"), "{text}");
+    assert!(
+        text.contains("Replace belt. high priority, Scheduled, on a1."),
+        "{text}"
+    );
+    assert_accessible(&render(&tech, "/cmms/my-work"));
+
+    let requester = signed_in(
+        &server,
+        r#"{"sub":"r","tenant":"acme","roles":["requester"]}"#,
+    );
+    assert!(all_text(&render(&requester, "/cmms/my-work")).contains("Not allowed"));
+}

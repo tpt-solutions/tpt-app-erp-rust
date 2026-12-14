@@ -207,14 +207,14 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A13 on master (c42b1c7)
   - [x] server routes live (tpt-erp-rust ap crate: vendors, bills with approval, payments, dual-control bank changes, ageing; erp-server mount and role gate; match is two-way only until proc and receipts exist)
   - [x] module crate `tpt-app-erp-ap` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the payables ageing report at `/ap/ageing`; the bill approval queue at `/ap/approvals` (`approvals.rs`); the bill detail with its match panel at `/ap/bills/:id` (`bill.rs`), where the server's match is a stub until purchase orders and receipts exist; the payment screen at `/ap/payments/new` (`payment.rs`); still open: a bank-change approval queue, because the server lists no pending bank change; the approve action is on the vendor record)
+  - [ ] screens built, states covered, accessibility check passes (built: the payables ageing report at `/ap/ageing`; the bill approval queue at `/ap/approvals` (`approvals.rs`); the bill detail with its match panel at `/ap/bills/:id` (`bill.rs`), where the server matches each line against its purchase order and receipts (a variance blocks approval); the payment screen at `/ap/payments/new` (`payment.rs`); the bank-change queue at `/ap/bank-changes` (`bank_changes.rs`) lists the pending changes and the audit history, and approves each, now that the server lists them)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **proc**: Procurement (server: new vertical; asks: A14)
   - [x] design doc ([proc.md](docs/domains/proc.md))
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A14 on master (ff40695)
   - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [x] module crate `tpt-app-erp-proc` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` (`approvals.rs`) and the receiving screen at `/proc/receive` (`receive.rs`) are built; barcode entry, the purchase-order approval and the receipt idempotency reference are not)
+  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` (`approvals.rs`) and the receiving screen at `/proc/receive` (`receive.rs`) are built; the receipt carries a client reference kept until the receipt is accepted, so a retry does not receive twice; barcode entry is not built, and purchase orders are approved with the generic order action)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 3: warehouse, factory, quality, maintenance (wms and mes: server routes live, A7 7c5924f)
@@ -245,7 +245,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A16 on master (895653f)
   - [x] server routes live (tpt-erp-rust cmms crate: assets and meters, work orders with assignee rules, time and parts, preventive schedules run on the server, backlog and downtime; erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-cmms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the backlog is built, 2026-12-15, at `/cmms/backlog`; downtime at `/cmms/assets/:id/downtime` (`downtime.rs`) is built; still open: the technician's list)
+  - [ ] screens built, states covered, accessibility check passes (the backlog is built, 2026-12-15, at `/cmms/backlog`; downtime at `/cmms/assets/:id/downtime` (`downtime.rs`) is built; built: the technician list at `/cmms/my-work` (`my_work.rs`), which shows the orders the server returns to the signed-in technician)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 4: sales, subscriptions, assets, projects

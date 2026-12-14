@@ -7,10 +7,12 @@
 use std::any::Any;
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tpt_app_erp_core::api::{ApiError, Method};
+use tpt_app_erp_core::app::now_unix;
 use tpt_app_erp_core::app::{Access, AppState, Module, Msg, NavLink, Params, Screen, Update};
 use tpt_app_erp_core::auth::pkce::percent_encode;
 use tpt_app_erp_core::kit::report::{Report, Slot};
@@ -83,6 +85,9 @@ pub struct ReceiveState {
     pub orders: Rc<Report<Orders>>,
     pub typed: Signal<HashMap<String, Typed>>,
     pub post: Signal<Post>,
+    /// The client reference of each order with a receipt in progress. Kept until the receipt is accepted, so a retry
+    /// after a lost reply replays the first receipt instead of receiving the goods twice.
+    pub refs: Signal<HashMap<String, String>>,
 }
 
 impl Default for ReceiveState {
@@ -91,6 +96,7 @@ impl Default for ReceiveState {
             orders: Rc::new(Report::default()),
             typed: Signal::new(HashMap::new()),
             post: Signal::new(Post::Idle),
+            refs: Signal::new(HashMap::new()),
         }
     }
 }
@@ -161,7 +167,7 @@ pub fn open_for_receipt(status: &Value) -> bool {
 
 /// Check the typed boxes and build the receipt body. A line that is not a whole number, or a quantity that is not a
 /// number, is refused here and nothing is sent.
-pub fn receipt_for(typed: &Typed) -> Result<Value, String> {
+pub fn receipt_for(typed: &Typed, client_ref: &str) -> Result<Value, String> {
     let line: u32 = typed
         .line
         .trim()
@@ -176,14 +182,29 @@ pub fn receipt_for(typed: &Typed) -> Result<Value, String> {
     if !lot.is_empty() {
         item["lot"] = json!(lot);
     }
-    Ok(json!({ "lines": [item] }))
+    Ok(json!({ "lines": [item], "client_ref": client_ref }))
 }
 
-/// Receive the typed line into one order, then reload the orders. The reload happens only when the server accepts it.
+/// A reference no other receipt of this session has: the order, the time and a counter.
+static REFERENCE_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn new_reference(order: &str) -> String {
+    let seq = REFERENCE_SEQ.fetch_add(1, Ordering::Relaxed);
+    format!("recv-{order}-{}-{seq}", now_unix())
+}
+
+/// Receive the typed line into one order, then reload the orders. The order keeps one client reference until its receipt
+/// is accepted, so a retry sends the same reference. The reload happens only when the server accepts it.
 fn receive(state: &AppState, order: &str) {
     let st = receive_of(state);
     let typed = st.typed.get().get(order).cloned().unwrap_or_default();
-    let body = match receipt_for(&typed) {
+    let mut refs = st.refs.get();
+    let reference = refs
+        .entry(order.to_string())
+        .or_insert_with(|| new_reference(order))
+        .clone();
+    st.refs.set(refs);
+    let body = match receipt_for(&typed, &reference) {
         Ok(body) => body,
         Err(message) => {
             st.post.set(Post::Failed(message));
@@ -193,6 +214,8 @@ fn receive(state: &AppState, order: &str) {
     st.post.set(Post::InFlight);
     let path = format!("/proc/orders/{}/receipts", percent_encode(order));
     let post = st.post.clone();
+    let refs_signal = st.refs.clone();
+    let order_done = order.to_string();
     let reload_state = state.clone();
     call_server(
         state,
@@ -201,6 +224,9 @@ fn receive(state: &AppState, order: &str) {
         Some(body.to_string()),
         move |result| match result {
             Ok(_) => {
+                let mut refs = refs_signal.get();
+                refs.remove(&order_done);
+                refs_signal.set(refs);
                 post.set(Post::Done("Received the goods.".into()));
                 load(&reload_state);
             }
@@ -332,8 +358,8 @@ mod tests {
             lot: "L-9".into(),
         };
         assert_eq!(
-            receipt_for(&typed).expect("sent"),
-            json!({ "lines": [{ "line": 2, "qty": "5", "lot": "L-9" }] })
+            receipt_for(&typed, "r-1").expect("sent"),
+            json!({ "lines": [{ "line": 2, "qty": "5", "lot": "L-9" }], "client_ref": "r-1" })
         );
         let typed = Typed {
             line: "2".into(),
@@ -341,24 +367,30 @@ mod tests {
             lot: "".into(),
         };
         assert_eq!(
-            receipt_for(&typed).expect("sent"),
-            json!({ "lines": [{ "line": 2, "qty": "5" }] })
+            receipt_for(&typed, "r-1").expect("sent"),
+            json!({ "lines": [{ "line": 2, "qty": "5" }], "client_ref": "r-1" })
         );
     }
 
     #[test]
     fn a_line_or_quantity_that_is_not_a_number_is_refused_before_sending() {
-        assert!(receipt_for(&Typed {
-            line: "two".into(),
-            qty: "5".into(),
-            lot: "".into()
-        })
+        assert!(receipt_for(
+            &Typed {
+                line: "two".into(),
+                qty: "5".into(),
+                lot: "".into()
+            },
+            "r-1"
+        )
         .is_err());
-        assert!(receipt_for(&Typed {
-            line: "2".into(),
-            qty: "".into(),
-            lot: "".into()
-        })
+        assert!(receipt_for(
+            &Typed {
+                line: "2".into(),
+                qty: "".into(),
+                lot: "".into()
+            },
+            "r-1"
+        )
         .is_err());
     }
 
