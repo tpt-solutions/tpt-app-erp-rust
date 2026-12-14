@@ -127,7 +127,8 @@ pub fn screen(statement: &StatementState, id: &str) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Customer statement".to_string());
-        c.button("Load statement").on_click(msg(StatementMsg::Load(id.clone())));
+        c.button("Load statement")
+            .on_click(msg(StatementMsg::Load(id.clone())));
         match &slot {
             // A statement for another customer is not shown under this route.
             Slot::Ready(statement) if statement.customer.id == id => statement_body(c, statement),
@@ -151,10 +152,7 @@ fn statement_body(c: &mut ContainerBuilder<Msg>, statement: &Statement) {
     } else {
         let headers = ["Number", "Date", "Due", "Status", "Total", "Balance"];
         c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
-            t.data_grid(
-                headers,
-                statement.invoices.iter().map(invoice_row),
-            );
+            t.data_grid(headers, statement.invoices.iter().map(invoice_row));
         }))
         .class("table-scroll");
     }
@@ -162,10 +160,7 @@ fn statement_body(c: &mut ContainerBuilder<Msg>, statement: &Statement) {
         let headers = ["Number", "Date", "Total"];
         c.heading(3, "Credit notes".to_string());
         c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
-            t.data_grid(
-                headers,
-                statement.credit_notes.iter().map(credit_note_row),
-            );
+            t.data_grid(headers, statement.credit_notes.iter().map(credit_note_row));
         }))
         .class("table-scroll");
     }

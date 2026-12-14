@@ -8,7 +8,9 @@ pub mod ageing;
 pub mod statement;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Billers write invoices and customers; admins do everything (ar.md section 3).
 const BILLER: &[&str] = &["biller", "admin"];

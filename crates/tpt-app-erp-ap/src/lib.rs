@@ -8,7 +8,9 @@
 pub mod ageing;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// AP clerks prepare vendors and bills.
 const CLERK: &[&str] = &["ap_clerk", "admin"];

@@ -749,24 +749,48 @@ fn a_return_offers_only_the_steps_its_state_allows() {
 
     let requested = page_for("r1");
     assert!(requested.contains("Status: Requested"), "{requested}");
-    assert!(requested.contains("Authorise"), "a requested return can be authorised");
-    assert!(requested.contains("Reject"), "a requested return can be rejected");
-    assert!(!requested.contains("Record received"), "nothing is received before it is authorised");
-    assert!(!requested.contains("Issue refund"), "nothing is refunded before it is received");
+    assert!(
+        requested.contains("Authorise"),
+        "a requested return can be authorised"
+    );
+    assert!(
+        requested.contains("Reject"),
+        "a requested return can be rejected"
+    );
+    assert!(
+        !requested.contains("Record received"),
+        "nothing is received before it is authorised"
+    );
+    assert!(
+        !requested.contains("Issue refund"),
+        "nothing is refunded before it is received"
+    );
 
     let authorized = page_for("r2");
     assert!(authorized.contains("Record received"));
-    assert!(!authorized.contains("Authorise"), "an authorised return is not authorised again");
-    assert!(!authorized.contains("Reject"), "an authorised return cannot be rejected");
+    assert!(
+        !authorized.contains("Authorise"),
+        "an authorised return is not authorised again"
+    );
+    assert!(
+        !authorized.contains("Reject"),
+        "an authorised return cannot be rejected"
+    );
 
     let received = page_for("r3");
-    assert!(received.contains("Issue refund"), "a received return can be refunded");
+    assert!(
+        received.contains("Issue refund"),
+        "a received return can be refunded"
+    );
     assert!(!received.contains("Record received"));
 
     let refunded = page_for("r4");
     assert!(refunded.contains("Status: Refunded"));
     for step in ["Authorise", "Reject", "Record received", "Issue refund"] {
-        assert!(!refunded.contains(step), "a refunded return offers no {step}");
+        assert!(
+            !refunded.contains(step),
+            "a refunded return offers no {step}"
+        );
     }
 }
 
@@ -802,11 +826,17 @@ fn a_shipped_order_offers_a_return_and_a_cart_does_not() {
 
     let shipped = page_for("o1");
     assert!(shipped.contains("Status: Shipped"), "{shipped}");
-    assert!(shipped.contains("Request return"), "a shipped order can take a return");
+    assert!(
+        shipped.contains("Request return"),
+        "a shipped order can take a return"
+    );
 
     let cart = page_for("o2");
     assert!(cart.contains("Status: Cart"), "{cart}");
-    assert!(!cart.contains("Request return"), "a cart cannot take a return");
+    assert!(
+        !cart.contains("Request return"),
+        "a cart cannot take a return"
+    );
 }
 
 #[test]
@@ -855,7 +885,10 @@ fn a_backorder_fulfilment_is_posted_with_its_lines_and_offered_to_staff_only() {
     assert_eq!(sent.len(), 1, "the fulfilment is sent once");
     let body: serde_json::Value = serde_json::from_str(sent[0].body.as_deref().unwrap()).unwrap();
     assert_eq!(body["lines"][0]["sku"], "SKU-7");
-    assert_eq!(body["lines"][0]["qty"], 2, "a number field is sent as a JSON number");
+    assert_eq!(
+        body["lines"][0]["qty"], 2,
+        "a number field is sent as a JSON number"
+    );
 }
 
 #[test]
@@ -880,7 +913,10 @@ fn the_ageing_report_shows_each_customer_by_bucket_and_the_totals() {
     apply(&state, &modules(), Msg::Module(Rc::new(AgeingMsg::Load)));
     let text = all_text(&render(&state, "/ar/ageing"));
     assert!(text.contains("As of 2026-12-14"), "{text}");
-    assert!(text.contains("Total open: 75.00 USD"), "the overall total is shown: {text}");
+    assert!(
+        text.contains("Total open: 75.00 USD"),
+        "the overall total is shown: {text}"
+    );
     assert!(!text.contains("Nothing is open"));
     assert_accessible(&render(&state, "/ar/ageing"));
 
@@ -911,24 +947,41 @@ fn a_customers_statement_lists_its_invoices_and_credit_notes_and_what_it_owes() 
             "balance":{"amount":"40.5","currency":"USD"}}"#,
     );
     let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["viewer"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(StatementMsg::Load("c1".into()))));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(StatementMsg::Load("c1".into()))),
+    );
     let text = all_text(&render(&state, "/ar/customers/c1/statement"));
     assert!(text.contains("Ada Ltd"), "{text}");
     assert!(text.contains("Balance owed: 40.50 USD"), "{text}");
     assert!(text.contains("Credit notes"), "{text}");
     assert_accessible(&render(&state, "/ar/customers/c1/statement"));
-    assert_eq!(server.requests("GET /api/ar/customers/c1/statement").len(), 1);
+    assert_eq!(
+        server.requests("GET /api/ar/customers/c1/statement").len(),
+        1
+    );
 
     server.answer(
         "GET /api/ar/customers/c2/statement",
         200,
         r#"{"customer":{"id":"c2","name":"Bo Co"},"invoices":[],"credit_notes":[],"balance":{"amount":"0","currency":"USD"}}"#,
     );
-    apply(&state, &modules(), Msg::Module(Rc::new(StatementMsg::Load("c2".into()))));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(StatementMsg::Load("c2".into()))),
+    );
     let other = all_text(&render(&state, "/ar/customers/c1/statement"));
-    assert!(!other.contains("Bo Co"), "another customer's statement is not shown: {other}");
+    assert!(
+        !other.contains("Bo Co"),
+        "another customer's statement is not shown: {other}"
+    );
     let empty = all_text(&render(&state, "/ar/customers/c2/statement"));
-    assert!(empty.contains("Bo Co") && empty.contains("No invoices"), "{empty}");
+    assert!(
+        empty.contains("Bo Co") && empty.contains("No invoices"),
+        "{empty}"
+    );
 }
 
 #[test]
@@ -949,11 +1002,17 @@ fn the_payables_ageing_shows_each_vendor_by_bucket_and_the_totals() {
             buckets("50", "25"),
         ),
     );
-    let state = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["ap_clerk"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"c","tenant":"acme","roles":["ap_clerk"]}"#,
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(AgeingMsg::Load)));
     let text = all_text(&render(&state, "/ap/ageing"));
     assert!(text.contains("As of 2026-12-14"), "{text}");
-    assert!(text.contains("Total open: 75.00 USD"), "the overall total is shown: {text}");
+    assert!(
+        text.contains("Total open: 75.00 USD"),
+        "the overall total is shown: {text}"
+    );
     assert!(!text.contains("Nothing is open"));
     assert_accessible(&render(&state, "/ap/ageing"));
 

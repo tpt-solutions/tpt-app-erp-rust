@@ -130,16 +130,22 @@ pub fn load(state: &AppState, ageing: &Rc<AgeingState>) {
     ageing.report.set(Slot::Loading(generation));
     let report = ageing.report.clone();
     let latest = Rc::clone(ageing);
-    request(state, Method::Get, "/ar/ageing".into(), None, move |result| {
-        let outcome = result.and_then(|text| decode(&text));
-        if latest.generation.get() != generation {
-            return;
-        }
-        report.set(match outcome {
-            Ok(ageing) => Slot::Ready(ageing),
-            Err(error) => Slot::Failed(error),
-        });
-    });
+    request(
+        state,
+        Method::Get,
+        "/ar/ageing".into(),
+        None,
+        move |result| {
+            let outcome = result.and_then(|text| decode(&text));
+            if latest.generation.get() != generation {
+                return;
+            }
+            report.set(match outcome {
+                Ok(ageing) => Slot::Ready(ageing),
+                Err(error) => Slot::Failed(error),
+            });
+        },
+    );
 }
 
 /// The ageing screen body.
@@ -176,7 +182,10 @@ fn report_table(c: &mut ContainerBuilder<Msg>, report: &Ageing) {
         c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
             t.data_grid(
                 headers,
-                report.customers.iter().map(|customer| row(&customer.name, &customer.buckets, &customer.total)),
+                report
+                    .customers
+                    .iter()
+                    .map(|customer| row(&customer.name, &customer.buckets, &customer.total)),
             );
         }))
         .class("table-scroll");
@@ -261,7 +270,11 @@ mod tests {
             bucket("61-90", "0"),
             bucket("90+", "5.5"),
         ];
-        let cells = row("Ada Ltd", &buckets, &json!({ "amount": "80.5", "currency": "USD" }));
+        let cells = row(
+            "Ada Ltd",
+            &buckets,
+            &json!({ "amount": "80.5", "currency": "USD" }),
+        );
         assert_eq!(
             cells,
             [
@@ -289,4 +302,3 @@ mod tests {
         assert!(matches!(decode("not json"), Err(ApiError::Decode(_))));
     }
 }
-
