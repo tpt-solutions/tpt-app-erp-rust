@@ -15,6 +15,9 @@ use tpt_appfront::prelude::UITree;
 pub mod state;
 mod views;
 
+/// Who may read the trial balance. Mirrors the server's `READ_ROLES` for `gl`.
+pub const REPORT_ROLES: &[&str] = &["accountant", "viewer", "admin"];
+
 use state::{GlState, SortKey};
 
 /// The general-ledger module. Add it to a build's module list to show its screens.
@@ -33,6 +36,7 @@ pub enum GlMsg {
     LegSide(usize, Side),
     LegAmount(usize, String),
     Submit,
+    LoadTrialBalance,
 }
 
 /// Wrap a GL message for the shell.
@@ -62,6 +66,11 @@ impl Module for GlModule {
                 "/gl/journal/new",
                 Access::Roles(POSTING_ROLES),
             ),
+            NavLink::new(
+                "Trial balance",
+                "/gl/reports/trial-balance",
+                Access::Roles(REPORT_ROLES),
+            ),
         ]
     }
 
@@ -69,6 +78,7 @@ impl Module for GlModule {
         let accounts_state = state.clone();
         let balance_state = state.clone();
         let journal_state = state.clone();
+        let trial_state = state.clone();
         vec![
             Screen::new("/gl", Access::SignedIn, move |_: &Params| {
                 views::accounts(&accounts_state, &gl_state(&accounts_state))
@@ -85,6 +95,11 @@ impl Module for GlModule {
                 "/gl/journal/new",
                 Access::Roles(POSTING_ROLES),
                 move |_: &Params| views::journal(&journal_state, &gl_state(&journal_state)),
+            ),
+            Screen::new(
+                "/gl/reports/trial-balance",
+                Access::Roles(REPORT_ROLES),
+                move |_: &Params| views::trial_balance(&trial_state, &gl_state(&trial_state)),
             ),
         ]
     }
@@ -125,6 +140,7 @@ impl Module for GlModule {
                 d.legs.set_amount(index, text);
             }),
             GlMsg::Submit => state::submit(state, &gl),
+            GlMsg::LoadTrialBalance => state::load_trial_balance(state, &gl),
         }
         Update::Stay
     }

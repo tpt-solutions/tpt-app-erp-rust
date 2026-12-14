@@ -12,10 +12,63 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, UITree};
 
 use crate::state::{
-    accounts_slot, balance_slot_loaded, blocking_reason, is_debit, Draft, GlState, PostState, Slot,
-    SortKey,
+    accounts_slot, balance_slot_loaded, blocking_reason, is_debit, trial_slot, Draft, GlState,
+    PostState, Slot, SortKey,
 };
 use crate::{msg, GlMsg};
+
+/// The trial balance (`GET /gl/trial-balance`): every account's totals. The server says whether
+/// debits equal credits; the screen shows that answer and the server's totals, and sums nothing.
+pub fn trial_balance(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {
+    let slot = trial_slot(state, gl);
+    UITree::container(|c: &mut ContainerBuilder<Msg>| {
+        c.heading(2, "Trial balance".to_string());
+        c.button("Refresh").on_click(msg(GlMsg::LoadTrialBalance));
+        match slot {
+            Slot::Idle | Slot::Loading(_) => {
+                c.text("Loading trial balance…");
+            }
+            Slot::Failed(error) => {
+                c.with(ui::alert(&error.user_message()));
+            }
+            Slot::Ready(tb) => {
+                if tb.balanced {
+                    c.text("The books balance: total debits equal total credits.");
+                } else {
+                    c.with(ui::alert(
+                        "The books do not balance: total debits differ from total credits.",
+                    ));
+                }
+                c.text(format!(
+                    "Total debits {}, total credits {}.",
+                    format_server_amount(&tb.total_debits),
+                    format_server_amount(&tb.total_credits)
+                ));
+                if tb.rows.is_empty() {
+                    c.text("No accounts for this tenant.");
+                } else {
+                    // A wrapper scrolls sideways on a narrow screen; the table keeps its columns.
+                    c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
+                        t.data_grid(
+                            ["Code", "Name", "Type", "Debits", "Credits", "Balance"],
+                            tb.rows.iter().map(|r| {
+                                [
+                                    r.code.clone(),
+                                    r.name.clone(),
+                                    r.kind.clone(),
+                                    format_server_amount(&r.debits),
+                                    format_server_amount(&r.credits),
+                                    format_server_amount(&r.balance),
+                                ]
+                            }),
+                        );
+                    }))
+                    .class("table-scroll");
+                }
+            }
+        }
+    })
+}
 
 /// Chart of accounts (spec UC2): a sortable table, with a link from each row to its balance.
 pub fn accounts(state: &AppState, gl: &Rc<GlState>) -> UITree<Msg> {

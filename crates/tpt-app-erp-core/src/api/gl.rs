@@ -1,5 +1,6 @@
-//! The three general-ledger calls the app makes (spec section 3.3). Field names and shapes come
-//! from `examples/gl/src/http.rs` in tpt-erp-rust. Change them only together with that file.
+//! The general-ledger calls the app makes (spec section 3.3, and the trial balance report). Field
+//! names and shapes come from `examples/gl/src/http.rs` in tpt-erp-rust. Change them only together
+//! with that file.
 
 use serde::{Deserialize, Serialize};
 
@@ -154,6 +155,38 @@ pub fn decode_accounts(body: &str) -> Result<Vec<Account>, ApiError> {
 
 /// Read the body of `GET /gl/accounts/{id}/balance`.
 pub fn decode_balance(body: &str) -> Result<Balance, ApiError> {
+    parse(body)
+}
+
+/// One account's line on the trial balance. Amounts are decimal strings, as the server sends them.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct TrialRow {
+    pub id: String,
+    pub code: String,
+    pub name: String,
+    /// The server's account kind, shown as received.
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub debits: String,
+    pub credits: String,
+    /// Signed on the account's normal side. Shown as received.
+    pub balance: String,
+}
+
+/// The trial balance (`GET /gl/trial-balance`): every account's totals, and whether debits equal
+/// credits. The app shows `balanced` as the server computed it and never sums the rows itself.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[non_exhaustive]
+pub struct TrialBalance {
+    pub balanced: bool,
+    pub total_debits: String,
+    pub total_credits: String,
+    pub rows: Vec<TrialRow>,
+}
+
+/// Read the body of `GET /gl/trial-balance`.
+pub fn decode_trial_balance(body: &str) -> Result<TrialBalance, ApiError> {
     parse(body)
 }
 
@@ -393,5 +426,26 @@ mod tests {
             block_on(list_accounts(&api, "tok")),
             Err(ApiError::Decode(_))
         ));
+    }
+}
+
+#[cfg(test)]
+mod trial_balance_tests {
+    use super::*;
+
+    #[test]
+    fn a_trial_balance_decodes_the_server_shape() {
+        let body = r#"{"balanced":true,"total_debits":"100","total_credits":"100","rows":[
+            {"id":"a1","code":"1000","name":"Cash","type":"asset","debits":"100","credits":"0","balance":"100"}]}"#;
+        let tb = decode_trial_balance(body).expect("the server shape decodes");
+        assert!(tb.balanced);
+        assert_eq!(tb.total_debits, "100");
+        assert_eq!(tb.rows[0].kind, "asset");
+        assert_eq!(tb.rows[0].balance, "100");
+    }
+
+    #[test]
+    fn a_malformed_trial_balance_is_an_error_not_a_panic() {
+        assert!(decode_trial_balance("not json").is_err());
     }
 }

@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use tpt_app_erp_core::api::diagnostics::record_failure;
-use tpt_app_erp_core::api::gl::{self, Account, Balance, Leg, PostRequest, Side};
+use tpt_app_erp_core::api::gl::{self, Account, Balance, Leg, PostRequest, Side, TrialBalance};
 use tpt_app_erp_core::api::{spawn, ApiClient, ApiError, Method};
 use tpt_app_erp_core::app::{now_unix, AppState};
 use tpt_app_erp_core::config;
@@ -95,6 +95,7 @@ pub struct GlState {
     generation: Cell<u64>,
     pub accounts: Signal<Slot<Vec<Account>>>,
     pub balances: Signal<HashMap<String, Slot<Balance>>>,
+    pub trial: Signal<Slot<TrialBalance>>,
     pub sort: Signal<SortKey>,
     pub draft: Signal<Draft>,
     pub post: Signal<PostState>,
@@ -107,6 +108,7 @@ impl Default for GlState {
             generation: Cell::new(0),
             accounts: Signal::new(Slot::Idle),
             balances: Signal::new(HashMap::new()),
+            trial: Signal::new(Slot::Idle),
             sort: Signal::new(SortKey::Code),
             draft: Signal::new(Draft::blank()),
             post: Signal::new(PostState::Idle),
@@ -122,6 +124,7 @@ impl GlState {
             *scope = Some(tenant.to_string());
             self.accounts.set(Slot::Idle);
             self.balances.set(HashMap::new());
+            self.trial.set(Slot::Idle);
             self.draft.set(Draft::blank());
             self.post.set(PostState::Idle);
         }
@@ -188,6 +191,29 @@ pub fn load_accounts(state: &AppState, gl: &Rc<GlState>) {
         gl::decode_accounts,
         move |result| finish(&slot, generation, result),
     );
+}
+
+/// Load the trial balance (`GET /gl/trial-balance`).
+pub fn load_trial_balance(state: &AppState, gl: &Rc<GlState>) {
+    let generation = gl.next_generation();
+    gl.trial.set(Slot::Loading(generation));
+    let slot = gl.trial.clone();
+    send(
+        state,
+        Method::Get,
+        "/gl/trial-balance".into(),
+        None,
+        gl::decode_trial_balance,
+        move |result| finish(&slot, generation, result),
+    );
+}
+
+/// The trial balance when it has not been asked for yet, then what is there now.
+pub fn trial_slot(state: &AppState, gl: &Rc<GlState>) -> Slot<TrialBalance> {
+    if matches!(gl.trial.get(), Slot::Idle) {
+        load_trial_balance(state, gl);
+    }
+    gl.trial.get()
 }
 
 /// Load one account's balance.

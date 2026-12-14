@@ -662,3 +662,69 @@ fn an_empty_amount_is_not_flagged_before_the_user_types() {
         "amount-error-leg-1"
     ));
 }
+
+const TRIAL_BALANCED: &str = r#"{"balanced":true,"total_debits":"100.00","total_credits":"100.00","rows":[
+    {"id":"a1","code":"1000","name":"Zeta Bank","type":"asset","debits":"100.00","credits":"0","balance":"100.00"},
+    {"id":"a2","code":"2000","name":"Alpha Loans","type":"liability","debits":"0","credits":"100.00","balance":"100.00"}
+]}"#;
+const TRIAL_UNBALANCED: &str = r#"{"balanced":false,"total_debits":"100.00","total_credits":"90.00","rows":[
+    {"id":"a1","code":"1000","name":"Zeta Bank","type":"asset","debits":"100.00","credits":"0","balance":"100.00"}
+]}"#;
+const GET_TRIAL: &str = "GET /api/gl/trial-balance";
+const TRIAL_PATH: &str = "/gl/reports/trial-balance";
+
+#[test]
+fn accountant_reads_the_trial_balance_and_it_says_whether_the_books_balance() {
+    let server = FakeServer::new();
+    server.answer(GET_TRIAL, 200, TRIAL_BALANCED);
+    let state = signed_in(&server, ACCOUNTANT);
+    let screen = render(&state, TRIAL_PATH);
+    let text = all_text(&screen);
+    assert!(text.contains("The books balance"), "{text}");
+    assert!(text.contains("Total debits 100.00, total credits 100.00."), "{text}");
+    assert!(text.contains("1000 Zeta Bank asset 100.00 0.00 100.00"), "{text}");
+    assert_accessible(&screen);
+    assert_eq!(server.requests(GET_TRIAL).len(), 1, "the first view loads once");
+}
+
+#[test]
+fn an_unbalanced_trial_balance_says_so_and_shows_the_servers_totals() {
+    let server = FakeServer::new();
+    server.answer(GET_TRIAL, 200, TRIAL_UNBALANCED);
+    let state = signed_in(&server, ACCOUNTANT);
+    let text = all_text(&render(&state, TRIAL_PATH));
+    assert!(text.contains("The books do not balance"), "{text}");
+    assert!(text.contains("Total debits 100.00, total credits 90.00."), "{text}");
+}
+
+#[test]
+fn refresh_loads_the_trial_balance_again() {
+    let server = FakeServer::new();
+    server.answer(GET_TRIAL, 200, TRIAL_UNBALANCED);
+    let state = signed_in(&server, ACCOUNTANT);
+    assert!(all_text(&render(&state, TRIAL_PATH)).contains("do not balance"));
+    server.answer(GET_TRIAL, 200, TRIAL_BALANCED);
+    gl(&state, GlMsg::LoadTrialBalance);
+    assert!(all_text(&render(&state, TRIAL_PATH)).contains("The books balance"));
+    assert_eq!(server.requests(GET_TRIAL).len(), 2);
+}
+
+#[test]
+fn a_role_outside_the_report_roles_is_refused_the_trial_balance() {
+    let server = FakeServer::new();
+    server.answer(GET_TRIAL, 200, TRIAL_BALANCED);
+    let state = signed_in(&server, r#"{"sub":"bo","tenant":"acme","roles":["biller"]}"#);
+    let refused = all_text(&render(&state, TRIAL_PATH));
+    assert!(refused.contains("Not allowed"), "{refused}");
+    assert!(server.requests(GET_TRIAL).is_empty(), "a refused screen sends no request");
+}
+
+#[test]
+fn a_trial_balance_failure_shows_the_fixed_message() {
+    let server = FakeServer::new();
+    server.answer(GET_TRIAL, 500, r#"{"error":"panic at ledger.rs:7"}"#);
+    let state = signed_in(&server, ACCOUNTANT);
+    let text = all_text(&render(&state, TRIAL_PATH));
+    assert!(text.contains(&ApiError::Internal.user_message()), "{text}");
+    assert!(!text.contains("ledger.rs"), "backend detail leaked: {text}");
+}
