@@ -912,3 +912,42 @@ Subs billing screen (2026-12-15): `/subs/billing` (`crates/tpt-app-erp-subs/src/
 billed with their reasons, and lists each invoice's amount and period. Billing admin and admin only. Tests: unit tests for
 the decode and the money text; in `tests/domain_modules.rs`, a billing admin starts a run and sees the invoice count, the
 failure reason and the grid rows, and a support user is refused. `cargo clippy -p tpt-app-erp-subs --all-targets -- -D warnings` is clean.
+
+TMS driver hours (2026-12-15): `/tms/drivers/:id` (`crates/tpt-app-erp-tms/src/hours.rs`) loads `GET /tms/drivers/{id}/hours`
+and shows driving and on-duty time used and left, whether a rest break is due, and compliance. It is gated only by sign-in;
+the server answers 403 for a driver who is not the one asked for, and 404 for an unknown driver. Its text is shown as the
+core sends it.
+
+Decision (for review): `/tms/drivers/:id` is the hours and duty screen in tms.md section 5, so the driver edit form
+moved to `/tms/drivers/:id/edit` (the drivers resource keeps its list, create and save). The same was done for the CRM deal
+edit form (`/crm/deals/:id/edit`), so `/crm/deals/:id` can be the deal detail. Tests: unit
+tests for the decode and the clock format; in `tests/domain_modules.rs`, a dispatcher sees hours only under the driver in
+the route, and a refused driver sees the refusal. `cargo clippy -p tpt-app-erp-tms --all-targets -- -D warnings` is clean.
+
+Rent returns and TMS driver hours (2026-12-15): `/rent/returns` (`crates/tpt-app-erp-rent/src/returns.rs`) loads the bookings
+and keeps the checked-out ones whose hire ends today (UTC date from the device clock; a return due late in the day may show
+the next day). `/tms/drivers/:id` (`crates/tpt-app-erp-tms/src/hours.rs`) is covered in the TMS entry above. Tests: the returns
+filter and the date conversion in unit tests; in `tests/domain_modules.rs`, an agent sees only the return due today, and a
+sales user is refused. `cargo clippy -p tpt-app-erp-rent -p tpt-app-erp-tms --all-targets -- -D warnings` is clean.
+
+PSA project budget (2026-12-15): `/psa/projects/:id/budget` (`crates/tpt-app-erp-psa/src/budget.rs`) loads the budget, the
+amount used so far and what remains, as money. The answer does not name its project, so the screen remembers which project
+it asked for and shows the figures only under that route. Tests: the decode and the money text; in
+`tests/domain_modules.rs`, a finance user sees project p1's budget under p1's route and not under p2's, and a sales user is
+refused. `cargo clippy -p tpt-app-erp-psa --all-targets -- -D warnings` is clean.
+
+Proc receiving (2026-12-15): `/proc/receive` (`crates/tpt-app-erp-proc/src/receive.rs`) lists the open purchase orders
+(approved or partly received) with their lines, and for each one takes a line number, a quantity and an optional lot. A
+line or quantity that is not a number is refused on screen and nothing is sent. A receipt posts `{"lines": [...]}` and
+reloads the orders on success. The server's over-receipt refusal is shown as sent. Not built: barcode entry, and the
+`client_ref` the server uses to replay a repeated receipt, so a double tap is not yet guarded beyond disabling the button
+while a receipt is in flight. Tests: unit tests for the open statuses, the receipt body and the refusals; in
+`tests/domain_modules.rs`, a receiver receives a line (the body names it), a bad line sends nothing, a closed order is not
+listed, and a viewer is refused. `cargo clippy -p tpt-app-erp-proc --all-targets -- -D warnings` is clean.
+
+CRM deal detail (2026-12-15): `/crm/deals/:id` (`crates/tpt-app-erp-crm/src/deal.rs`) loads the deal (`GET /crm/deals/{id}`)
+and the activities (`GET /crm/activities`), and shows the deal's stage, amount, probability, close date and owner, then the
+calls, notes and tasks logged against that deal. Only the deal in the route is shown. The deal edit form is at
+`/crm/deals/:id/edit`. Tests: unit tests for the decodes; in `tests/domain_modules.rs`, a rep sees the deal and its own
+activity and not another deal's, a missing deal shows the not-found text, and a finance user is refused.
+`cargo clippy -p tpt-app-erp-crm -p tpt-app-erp-tms --all-targets -- -D warnings` is clean.

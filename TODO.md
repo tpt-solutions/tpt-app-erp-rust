@@ -183,7 +183,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A30 on master (13bb8c2, fc1f3e1)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-tms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the stop scorer form is built, 2026-12-15, at `/tms/score`; still open: the trip screens, the map and the live position feed, which the crate doc names as not built)
+  - [ ] screens built, states covered, accessibility check passes (the stop scorer form is built, 2026-12-15, at `/tms/score`; still open: the trip screens, the map and the live position feed, which the crate doc names as not built) (the stop scorer and the driver hours at `/tms/drivers/:id` are built in `crates/tpt-app-erp-tms/src/scorer.rs` and `hours.rs`; the trip screens, the fleet map and the live position feed are not. Drivers have no generic edit screen now: see manual-checks)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 2: finance and stock documents
@@ -214,7 +214,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A14 on master (ff40695)
   - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [x] module crate `tpt-app-erp-proc` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` is built in `crates/tpt-app-erp-proc/src/approvals.rs`; the receiving screen and the purchase-order approval are not)
+  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` is built in `crates/tpt-app-erp-proc/src/approvals.rs`; the receiving screen and the purchase-order approval are not) (the requisition approval queue and the receiving screen at `/proc/receive` are built in `approvals.rs` and `receive.rs`; barcode entry, the purchase-order approval and the receipt idempotency reference are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 3: warehouse, factory, quality, maintenance (wms and mes: server routes live, A7 7c5924f)
@@ -255,7 +255,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A17 on master (6b4faa2)
   - [x] server routes live (6b4faa2; win records a handoff; the order or invoice is not created yet)
   - [x] module crate `tpt-app-erp-crm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the pipeline by stage and the forecast are built, 2026-12-15, at `/crm/pipeline` and `/crm/forecast`; still open: the pipeline board (K6) and the deal detail screen) (the pipeline and forecast, and the deal board at `/crm/board` with moves, are built in `crates/tpt-app-erp-crm/src/pipeline.rs` and `board.rs`; the deal detail, the account screens and the lead screens are not)
+  - [ ] screens built, states covered, accessibility check passes (the pipeline by stage and the forecast are built, 2026-12-15, at `/crm/pipeline` and `/crm/forecast`; still open: the pipeline board (K6) and the deal detail screen) (the pipeline and forecast, and the deal board at `/crm/board` with moves, are built in `crates/tpt-app-erp-crm/src/pipeline.rs` and `board.rs`; the deal detail, the account screens and the lead screens are not) (the deal detail at `/crm/deals/:id` is built in `crates/tpt-app-erp-crm/src/deal.rs`, with the edit form moved to `/crm/deals/:id/edit`; the account and lead screens are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **subs**: Subscriptions and recurring billing (server: new vertical; asks: A18)
   - [x] design doc ([subs.md](docs/domains/subs.md))
@@ -276,7 +276,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A20 on master (2526378)
   - [x] server routes live (2526378)
   - [x] module crate `tpt-app-erp-psa` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the timesheet approvals at `/psa/approvals` are built in `crates/tpt-app-erp-psa/src/approvals.rs`; the weekly timesheet grid, the budget burn view and the ready-to-bill list are not: the server has no list route for billing)
+  - [ ] screens built, states covered, accessibility check passes (the timesheet approvals at `/psa/approvals` are built in `crates/tpt-app-erp-psa/src/approvals.rs`; the weekly timesheet grid, the budget burn view and the ready-to-bill list are not: the server has no list route for billing) (the timesheet approvals and the project budget at `/psa/projects/:id/budget` are built in `crates/tpt-app-erp-psa/src/approvals.rs` and `budget.rs`; the weekly timesheet grid, the budget burn chart, the project task view and the ready-to-bill list are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 5: field, construction, property, rentals
@@ -308,7 +308,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A24 on master (b35dfee)
   - [x] server routes live (b35dfee; crate `rent`, mounted at `/rent`)
   - [x] module crate `tpt-app-erp-rent` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the availability check at `/rent/availability` is built in `crates/tpt-app-erp-rent/src/availability.rs`; the booking calendar, the live check on the new-booking form, and the due-back list are not)
+  - [ ] screens built, states covered, accessibility check passes (the availability check at `/rent/availability` is built in `crates/tpt-app-erp-rent/src/availability.rs`; the booking calendar, the live check on the new-booking form, and the due-back list are not) (the returns list at `/rent/returns` is built in `crates/tpt-app-erp-rent/src/returns.rs`; the booking calendar grid and the live check on the new-booking form are not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 6: niche set (brew, scrap, aqua, marina, nurs)
