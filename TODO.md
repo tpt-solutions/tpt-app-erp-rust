@@ -183,7 +183,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A30 on master (13bb8c2, fc1f3e1)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-tms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (the stop scorer form is built, 2026-12-15, at `/tms/score`; still open: the trip screens, the map and the live position feed, which the crate doc names as not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 2: finance and stock documents

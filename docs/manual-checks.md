@@ -766,3 +766,26 @@ and `the_rent_write_roles_match_the_server_roles`. `cargo clippy -p tpt-app-erp-
 is clean.
 
 Not built: the pipeline board (K6). The deal detail screen is also still open.
+
+## 2026-12-15, tms stop scorer (form) and a 503 message in the core
+
+The stop scorer at `/tms/score` checks that the stop id is filled in and the weight is a whole number, then
+posts `{stop, weight}` to `POST /tms/dispatch/score`. It shows the score (`Stop s1 scores 42.`) or the
+server's message. The screen is for `dispatcher` and `admin`, the roles the server checks (the TMS doc said
+no role was checked; that note was stale, and the doc row now says what the server does).
+
+The core gains `ApiError::Unavailable(message)` for a 503. Before this, a 503 became `Unexpected(503)` and
+the server's message was lost, so a missing dispatch plugin showed only a status code. The variant keeps the
+server's message, shows it, and counts as retryable by hand, like a 500 or a network failure.
+
+Tests: the core error mapping (the 503 keeps its message, shows it, and is retryable); the scorer decoder
+(two unit tests); and four integration tests in `tests/domain_modules.rs`: a dispatcher scores a stop and the
+body is sent with the weight as a number; a 503 shows the server's message; a weight that is not a whole
+number is refused without a request; a viewer is refused the form. `cargo clippy -p tpt-app-erp-tms -p
+tpt-app-erp-core --all-targets -- -D warnings` is clean.
+
+Not built: the trip screens, the map view and the live position feed.
+
+Also found and not built: the MES OEE report. The doc gives `GET /mes/machines/{id}/oee`, but the server has
+only the pure `ProductionRun::oee` function (tpt-erp-rust `examples/mes/src/oee.rs`) and no route serves it, so
+there is no endpoint for a screen to read. That needs a server route first.
