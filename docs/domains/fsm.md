@@ -43,6 +43,7 @@ but the equipment belongs to the customer.
 |------|--------|--------|
 | /fsm/schedule | Day board by technician (K13) | dispatcher, admin |
 | /fsm/jobs | Job table (K1, K2, K6) | SignedIn |
+| /fsm/jobs/:id/log | Job log: time on site, parts used, and the customer sign-off reference | technician, dispatcher, admin |
 | /fsm/my-jobs | Technician handheld list: each job as a card with its next steps (travel, arrived, complete, incomplete) | technician |
 | /fsm/jobs/:id | Job detail, time, parts, sign-off | SignedIn |
 | /fsm/jobs/:id/log | Job log: time on site and parts used, each posted on its own (`log.rs`); sign-off not built | technician, dispatcher, admin |

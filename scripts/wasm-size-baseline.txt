@@ -1,7 +1,10 @@
 # Gzipped size in bytes of the release wasm bundle (gzip -9 -n).
 # Updated with: scripts/wasm-size.sh --update. Update only in a reviewed change.
-161691
 # Lowered on 2026-12-10 after review: rates and wms are optional cargo features now (Cargo.toml), so
 # the default build ships gl only and is 161,691 bytes. The previous baseline (219,376) counted the
 # widgets crate and the wms module, which the default build no longer links. A build that enables a
 # feature is measured against this baseline too, so it needs its own review when it grows.
+# Raised on 2026-12-15 after review: the default build's gl module gained the income statement and the
+# balance sheet (21808c5, about +10.5 KB gzipped), and later gl commits added the rest. Bisected with
+# scripts/wasm-size.sh at 9b7ecac (161,691) and HEAD (180,770). No other module is in the default build.
+180770

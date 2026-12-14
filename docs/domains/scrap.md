@@ -35,7 +35,8 @@ processors. The yard's work centres on a weighbridge ticket: gross, tare, net.
 | POST | /scrap/tickets/{id}/void | admin | 200 | 409 |
 | POST | /scrap/payouts | buyer | 201 payout (cash or transfer) | 409, 422 |
 | CRUD | /scrap/loads | dispatcher | outbound loads from stock | |
-| GET | /scrap/stock | viewer and up | stock by material and bay | |
+| GET | /scrap/weigh | Weigh station: open tickets and a manual gross or tare with a reason (scale feed not wired) | scale_operator, buyer, admin |
+| /scrap/stock | viewer and up | stock by material and bay | |
 | GET | /scrap/scale/readings | scale_operator | latest reading from the scale feed | 503 (no feed) |
 
 The scale feed reaches the server over MQTT (the framework's `tpt-erp-mqtt`). The app reads the

@@ -231,7 +231,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A7 on master (7c5924f)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-mes` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the WIP board at `/mes/wip` (`board.rs`), which lists every unit from `GET /mes/wip`, and the unit detail at `/mes/wip/:id` with its advance, defect, rework and disposition actions (`unit.rs`); the OEE view is not built)
+  - [ ] screens built, states covered, accessibility check passes (built: the WIP board at `/mes/wip` (`board.rs`), which lists every unit from `GET /mes/wip`, and the unit detail at `/mes/wip/:id` with its advance, defect, rework and disposition actions (`unit.rs`); the machine OEE view at `/mes/machines/:id/oee` (`oee.rs`), with its run form for operators, is built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **qms**: Quality and compliance (server: new vertical; asks: A15)
   - [x] design doc ([qms.md](docs/domains/qms.md))
@@ -287,7 +287,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] server routes live
   - [x] server routes live (0694ee5)
   - [x] module crate `tpt-app-erp-fsm` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the invoicing list at `/fsm/invoicing` (`invoicing.rs`), and the handheld job cards with their step buttons at `/fsm/my-jobs` (`my_jobs.rs`), and the job log for time on site and parts used at `/fsm/jobs/:id/log` (`log.rs`); sign-off is not built)
+  - [ ] screens built, states covered, accessibility check passes (built: the invoicing list at `/fsm/invoicing` (`invoicing.rs`), and the handheld job cards with their step buttons at `/fsm/my-jobs` (`my_jobs.rs`), and the job log for time on site and parts used at `/fsm/jobs/:id/log` (`log.rs`); sign-off reference at `/fsm/jobs/:id/log` (`log.rs`) is built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **con**: Construction (server: new vertical; asks: A22)
   - [x] design doc ([construction.md](docs/domains/construction.md))
@@ -308,7 +308,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A24 on master (b35dfee)
   - [x] server routes live (b35dfee; crate `rent`, mounted at `/rent`)
   - [x] module crate `tpt-app-erp-rent` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the availability check at `/rent/availability` (`availability.rs`) and the due-back list at `/rent/returns` (`returns.rs`); the booking calendar grid and the live check on the new-booking form are not)
+  - [ ] screens built, states covered, accessibility check passes (built: the availability check at `/rent/availability` (`availability.rs`) and the due-back list at `/rent/returns` (`returns.rs`); the booking calendar at `/rent/calendar` (`calendar.rs`) is built; the live check on the new-booking form is not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 6: niche set (brew, scrap, aqua, marina, nurs)
@@ -325,7 +325,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A26 on master (49a5c2c)
   - [x] server routes live (49a5c2c; crate `scrap`, mounted at `/scrap`; scale feed is 503 until wired; outbound weighing not built)
   - [x] module crate `tpt-app-erp-scrap` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the stock view at `/scrap/stock` is built in `crates/tpt-app-erp-scrap/src/stock.rs`; the weigh station and outbound weighing are not)
+  - [ ] screens built, states covered, accessibility check passes (the stock view at `/scrap/stock` is built in `crates/tpt-app-erp-scrap/src/stock.rs`; the weigh station at `/scrap/weigh` (`weigh.rs`, manual weights with a reason, since the scale feed is not wired) is built; outbound weighing is not)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **aqua**: Aquaculture and hatcheries (server: new vertical; asks: A27)
   - [x] design doc ([aqua.md](docs/domains/aqua.md))
