@@ -634,3 +634,18 @@ name, balance, credit-note heading, accessibility, one request, another customer
 the empty case).
 
 Not built: a link from the customer record to its statement.
+
+## 2026-12-14, oms reject a requested return
+
+Server (tpt-erp-rust d49e4cc): `POST /oms/returns/{id}/reject` (staff) moves a requested return to
+`Rejected` and its order to `ReturnRejected`. Only a requested return is accepted; an authorised or
+received one gets 409, because a reject there would have to undo stock or a refund and that rule is
+not decided. No stock moves and no refund is posted.
+
+App (tpt-app-erp-rust 0fe53da): the Returns queue offers Reject on a requested return only.
+
+Checks: `cargo test -p oms` in tpt-erp-rust passes (34 tests, 1 ignored); `cargo clippy -p oms
+--all-targets -- -D warnings` is clean. In this repo, `cargo test --all-features --test domain_modules
+return` passes (the state test covers the Reject step per state).
+
+Not built: rejecting an authorised or received return.

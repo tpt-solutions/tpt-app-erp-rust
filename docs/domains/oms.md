@@ -35,6 +35,7 @@ at `:129` and `:134` and below. The checkout handler checks no role (F8).
 | POST | /oms/orders/{id}/transition | staff | 200 order | 409, 422 | VERIFIED `operations.rs` (A31, tpt-erp-rust 2211ff1) |
 | POST | /oms/orders/{id}/returns | customer own, staff | 201 return | 409, 422 | VERIFIED `operations.rs` (A31, 2211ff1) |
 | POST | /oms/returns/{id}/authorize, `/receive`, `/refund` | staff | 200 return (refund adds `transaction_id`) | 404, 409, 500 | VERIFIED `operations.rs` (A31, tpt-erp-rust, this commit) |
+| POST | /oms/returns/{id}/reject | staff | 200 return | 404, 409 | VERIFIED `operations.rs` (tpt-erp-rust d49e4cc); requested returns only, a reject after authorisation is refused until stock and refund rules are decided |
 | POST | /oms/backorders/fulfill | staff | 200 outcome | 409 | VERIFIED `operations.rs` (A31, 2211ff1); engine in `saga.rs` |
 
 Checkout body (VERIFIED `checkout.rs:39`): a bare JSON array `[{"sku":"<id>","qty":2,"unit_price":{"amount":"10.00","currency":"USD"}}]`.
