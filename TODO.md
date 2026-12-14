@@ -231,7 +231,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A7 on master (7c5924f)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-mes` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the WIP board at `/mes/wip` (`board.rs`), and the unit detail at `/mes/wip/:id` with its advance, defect, rework and disposition actions (`unit.rs`); the OEE view is not built)
+  - [ ] screens built, states covered, accessibility check passes (built: the WIP board at `/mes/wip` (`board.rs`), which lists every unit from `GET /mes/wip`, and the unit detail at `/mes/wip/:id` with its advance, defect, rework and disposition actions (`unit.rs`); the OEE view is not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **qms**: Quality and compliance (server: new vertical; asks: A15)
   - [x] design doc ([qms.md](docs/domains/qms.md))
@@ -276,7 +276,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A20 on master (2526378)
   - [x] server routes live (2526378)
   - [x] module crate `tpt-app-erp-psa` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the timesheet approvals at `/psa/approvals` (`approvals.rs`); the weekly grid at `/psa/timesheet` (`timesheet.rs`); the project detail with the budget burn as text at `/psa/projects/:id` (`project.rs`); the budget figures at `/psa/projects/:id/budget` (`budget.rs`); still open: a budget burn chart, which needs a server series, and the ready-to-bill list, which needs a server list route for billing)
+  - [ ] screens built, states covered, accessibility check passes (built: the timesheet approvals at `/psa/approvals` (`approvals.rs`); the weekly grid at `/psa/timesheet` (`timesheet.rs`); the project detail with the budget burn as text and a cumulative cost chart from `/psa/projects/:id/budget/series` at `/psa/projects/:id` (`project.rs`); the budget figures at `/psa/projects/:id/budget` (`budget.rs`); the ready-to-bill list with a bill action per project at `/psa/billing` (`billing.rs`); no server gap is open for these screens)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 5: field, construction, property, rentals
@@ -332,7 +332,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A27 on master (a391d88)
   - [x] server routes live (a391d88; crate `aqua`, mounted at `/aqua`; sensor feed not wired, alarms recorded not delivered, merge not built)
   - [x] module crate `tpt-app-erp-aqua` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the daily round at `/aqua/daily` (`daily.rs`), the alarm rules and harvest, the unit board with alarms and a readings chart at `/aqua/units` (`board.rs`), and the batch detail with its performance ratios at `/aqua/batches/:id` (`batch.rs`); the growth and feed charts wait for a server series, and the daily round's handheld layout is not built)
+  - [ ] screens built, states covered, accessibility check passes (built: the daily round at `/aqua/daily` (`daily.rs`), the alarm rules and harvest, the unit board with alarms and a readings chart at `/aqua/units` (`board.rs`), and the batch detail with its growth and feed charts from `/aqua/batches/:id/series` and its performance ratios at `/aqua/batches/:id` (`batch.rs`); the daily round's handheld layout is not built)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **marina**: Marinas and boatyards (server: new vertical; asks: A28)
   - [x] design doc ([marina.md](docs/domains/marina.md))

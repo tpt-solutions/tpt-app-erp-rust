@@ -45,7 +45,7 @@ time as work done, not as pay (see the README, section 5).
 |------|--------|--------|
 | /psa/timesheet | Weekly grid for the current user (K3, K13) | SignedIn |
 | /psa/projects | Project table (K1, K2) | SignedIn |
-| /psa/projects/:id | Tasks, budget burn, team (K14) | SignedIn |
+| /psa/projects/:id | Tasks, budget burn (text bar and cumulative cost chart from `/budget/series`), team (K14) | SignedIn |
 | /psa/projects/:id/budget | Project budget: budget, used so far and remaining | viewer, consultant, finance, project_manager, admin |
 | /psa/approvals | Timesheet approvals | project_manager, admin |
 | /psa/billing | Ready to bill | finance, admin |
