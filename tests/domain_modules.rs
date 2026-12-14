@@ -1029,6 +1029,25 @@ fn the_payables_ageing_shows_each_vendor_by_bucket_and_the_totals() {
     assert!(empty.contains("Nothing is open"), "{empty}");
 }
 
+#[test]
+fn the_subscription_metrics_show_mrr_the_active_count_and_churn() {
+    use tpt_app_erp_subs::metrics::MetricsMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/subs/metrics",
+        200,
+        r#"{"mrr":{"amount":"120","currency":"USD"},"churn":"0.25","active":4}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["viewer"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(MetricsMsg::Load)));
+    let text = all_text(&render(&state, "/subs/metrics"));
+    assert!(text.contains("Monthly recurring revenue: 120.00 USD"), "{text}");
+    assert!(text.contains("Active subscriptions: 4"), "{text}");
+    assert!(text.contains("Churn: 25.0% of subscriptions cancelled."), "{text}");
+    assert_accessible(&render(&state, "/subs/metrics"));
+    assert_eq!(server.requests("GET /api/subs/metrics").len(), 1);
+}
+
 /// Whether the tree has a link to this href.
 fn has_link(ui: &UITree<Msg>, href: &str) -> bool {
     walk(ui).into_iter().any(|node| {

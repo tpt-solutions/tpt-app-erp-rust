@@ -1,9 +1,14 @@
 //! The subscriptions module (subs, wave 4): plans, subscriptions, usage and billing runs.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server runs the billing runs and the metrics. The metrics
-//! view and the billing run results are read-only summaries and are not built here.
+//! summary is built in [`metrics`]. The billing run results are not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod metrics;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Billing admins manage plans and run billing.
 const BILLING_ADMIN: &[&str] = &["billing_admin", "admin"];
@@ -112,6 +117,12 @@ const BILLING_RUNS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[PLANS, SUBSCRIPTIONS, USAGE, BILLING_RUNS];
 
 /// The subscriptions module. Its id is `subs`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("subs", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "subs",
+        vec![
+            Box::new(ResourceModule::new("subs", RESOURCES)) as Box<dyn Module>,
+            Box::new(metrics::MetricsModule),
+        ],
+    )
 }
