@@ -4,10 +4,12 @@
 //! stop scorer is a form built in [`scorer`]. The map view and the live position feed are not built
 //! here.
 
+pub mod overview;
 pub mod scorer;
+pub mod trip;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served};
 
 /// Dispatchers plan trips; admins do everything (tms.md section 2).
 const DISPATCH: &[&str] = &["dispatcher", "admin"];
@@ -106,8 +108,13 @@ const GEOFENCES: Resource = Resource {
     actions: &[],
 };
 
+/// The trip detail is the bespoke screen in [`trip`], so the trip's edit form moves to `/tms/trips/:id/edit`.
 const TRIPS: Resource = Resource {
-    routes: routes!("/tms/trips"),
+    routes: Routes {
+        list: "/tms/trips",
+        new: "/tms/trips/new",
+        detail: "/tms/trips/:id/edit",
+    },
     served: Served::ALL,
     api: "/tms/trips",
     title: "Trips",
@@ -139,6 +146,8 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("tms", RESOURCES)) as Box<dyn Module>,
             Box::new(scorer::ScorerModule),
+            Box::new(overview::OverviewModule),
+            Box::new(trip::TripModule),
         ],
     )
 }
