@@ -1258,6 +1258,46 @@ fn an_empty_backlog_says_so_and_a_viewer_is_refused() {
 }
 
 #[test]
+fn the_asset_register_shows_each_category_and_the_totals() {
+    use tpt_app_erp_fa::register::RegisterMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/fa/register",
+        200,
+        r#"{"categories":[{"category":"c1","name":"Vehicles","count":2,
+            "cost":{"amount":"1000","currency":"USD"},"accumulated":{"amount":"200","currency":"USD"},
+            "net":{"amount":"800","currency":"USD"}}],
+            "totals":{"cost":{"amount":"1000","currency":"USD"},"accumulated":{"amount":"200","currency":"USD"},"net":{"amount":"800","currency":"USD"}}}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(RegisterMsg::Load)));
+    let screen = render(&state, "/fa/register");
+    let text = all_text(&screen);
+    assert!(
+        text.contains("Cost 1,000.00 USD, accumulated depreciation 200.00 USD, net book value 800.00 USD."),
+        "{text}"
+    );
+    let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"Vehicles 2 1,000.00 USD 200.00 USD 800.00 USD".to_string()), "{rows:?}");
+    assert_accessible(&screen);
+    assert_eq!(server.requests("GET /api/fa/register").len(), 1);
+}
+
+#[test]
+fn an_asset_register_with_no_categories_says_so() {
+    use tpt_app_erp_fa::register::RegisterMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/fa/register",
+        200,
+        r#"{"categories":[],"totals":{"cost":{"amount":"0","currency":"USD"},"accumulated":{"amount":"0","currency":"USD"},"net":{"amount":"0","currency":"USD"}}}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["viewer"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(RegisterMsg::Load)));
+    assert!(all_text(&render(&state, "/fa/register")).contains("No categories yet."));
+}
+
+#[test]
 fn the_rent_write_roles_match_the_server_roles() {
     // The server's AGENT_ROLES (tpt-erp-rust examples/rent/src/lib.rs). The app once named "manager",
     // which the server never grants, and left out "rental_manager".

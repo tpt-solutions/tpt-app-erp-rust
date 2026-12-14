@@ -1,9 +1,13 @@
 //! The fixed assets module (fa, wave 4): categories, assets, depreciation runs and disposals.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server computes every depreciation period and posts the
-//! journal. The asset schedule and the register totals are read-only views and are not built here.
+//! journal. The asset register is a read-only summary, built in [`register`]. The asset schedule is
+//! not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod register;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Accountants own the register and run depreciation.
 const ACCOUNTANT: &[&str] = &["accountant", "admin"];
@@ -100,6 +104,12 @@ const DEPRECIATION_RUNS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[CATEGORIES, ASSETS, DEPRECIATION_RUNS];
 
 /// The fixed assets module. Its id is `fa`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("fa", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "fa",
+        vec![
+            Box::new(ResourceModule::new("fa", RESOURCES)) as Box<dyn Module>,
+            Box::new(register::RegisterModule),
+        ],
+    )
 }

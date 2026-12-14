@@ -12,5 +12,6 @@ pub mod links;
 pub mod money_wire;
 pub mod paging;
 pub mod picker;
+pub mod report;
 pub mod status;
 pub mod virtual_rows;
