@@ -12,7 +12,9 @@ pub const WINDOW_DAYS: i64 = 14;
 /// A window that starts on `from` (a `YYYY-MM-DD` text), with one label per day. `None` if the start is not a date.
 pub fn window(from: &str) -> Option<(i64, Vec<String>)> {
     let start = parse_ymd(from.trim())?;
-    let days = (0..WINDOW_DAYS).map(|n| format_ymd(add_days(start, n))).collect();
+    let days = (0..WINDOW_DAYS)
+        .map(|n| format_ymd(add_days(start, n)))
+        .collect();
     Some((start, days))
 }
 

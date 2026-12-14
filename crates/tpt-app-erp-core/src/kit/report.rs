@@ -40,7 +40,12 @@ impl<T: Clone + 'static> Default for Report<T> {
 impl<T: Clone + 'static> Report<T> {
     /// Load the report from `path` and decode the answer with `decode`. A load that finishes after a
     /// newer load has started is dropped, so the screen shows the latest request.
-    pub fn load(this: &Rc<Self>, state: &AppState, path: &str, decode: fn(&str) -> Result<T, ApiError>) {
+    pub fn load(
+        this: &Rc<Self>,
+        state: &AppState,
+        path: &str,
+        decode: fn(&str) -> Result<T, ApiError>,
+    ) {
         let generation = this.generation.get() + 1;
         this.generation.set(generation);
         this.slot.set(Slot::Loading(generation));
@@ -80,7 +85,9 @@ fn request(state: &AppState, path: String, done: impl FnOnce(Result<String, ApiE
     let diagnostics = state.diagnostics.clone();
     let now = now_unix();
     spawn(async move {
-        let result = api.call_session(&session, now, Method::Get, &path, None).await;
+        let result = api
+            .call_session(&session, now, Method::Get, &path, None)
+            .await;
         if let Err(error) = &result {
             record_failure(&diagnostics, now, error);
         }

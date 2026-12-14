@@ -146,7 +146,8 @@ pub fn board_of(state: &AppState) -> Rc<BoardState> {
 pub fn instant_of(text: &str) -> Option<i64> {
     let day = parse_ymd(text.get(0..10)?)?;
     let bytes = text.as_bytes();
-    if bytes.get(10) != Some(&b'T') || bytes.get(13) != Some(&b':') || bytes.get(16) != Some(&b':') {
+    if bytes.get(10) != Some(&b'T') || bytes.get(13) != Some(&b':') || bytes.get(16) != Some(&b':')
+    {
         return None;
     }
     let hour: i64 = text.get(11..13)?.parse().ok()?;
@@ -241,10 +242,11 @@ pub fn screen(st: &BoardState) -> UITree<Msg> {
                         }
                     }
                     for (metric, label) in METRICS {
-                        c.button(format!("Chart {label} for {}", unit.name)).on_click(msg(BoardMsg::Show {
-                            unit: id.clone(),
-                            metric: metric.to_string(),
-                        }));
+                        c.button(format!("Chart {label} for {}", unit.name))
+                            .on_click(msg(BoardMsg::Show {
+                                unit: id.clone(),
+                                metric: metric.to_string(),
+                            }));
                     }
                 }
             }
@@ -330,7 +332,10 @@ mod tests {
     fn a_timestamp_reads_as_its_epoch_second() {
         // 1970-01-02T00:00:00Z is 86400 seconds.
         assert_eq!(instant_of("1970-01-02T00:00:00Z"), Some(86_400));
-        assert_eq!(instant_of("1970-01-02T01:02:03+00:00"), Some(86_400 + 3_600 + 120 + 3));
+        assert_eq!(
+            instant_of("1970-01-02T01:02:03+00:00"),
+            Some(86_400 + 3_600 + 120 + 3)
+        );
         assert_eq!(instant_of("1970-01-02 00:00:00"), None);
         assert_eq!(instant_of("not a time"), None);
         assert_eq!(instant_of("1970-01-02T25:00:00Z"), None);
@@ -354,8 +359,14 @@ mod tests {
     #[test]
     fn a_metric_picks_its_own_reading_value() {
         let readings = vec![reading("1970-01-02T00:00:00Z", "10.0")];
-        assert_eq!(points_of(&readings, "Oxygen")[0].y, "7.5".parse::<Decimal>().unwrap());
-        assert_eq!(points_of(&readings, "Ph")[0].y, "7.1".parse::<Decimal>().unwrap());
+        assert_eq!(
+            points_of(&readings, "Oxygen")[0].y,
+            "7.5".parse::<Decimal>().unwrap()
+        );
+        assert_eq!(
+            points_of(&readings, "Ph")[0].y,
+            "7.1".parse::<Decimal>().unwrap()
+        );
     }
 
     #[test]
@@ -369,7 +380,10 @@ mod tests {
     fn the_readings_answer_decodes_the_server_shape() {
         let text = r#"{"readings":[{"unit":"u1","at":"2026-12-15T03:00:00Z","temperature":"12.4","oxygen":"7.9","ph":"7.2"}]}"#;
         let answer: Readings = serde_json::from_str(text).expect("the server shape decodes");
-        assert_eq!(answer.readings[0].temperature, "12.4".parse::<Decimal>().unwrap());
+        assert_eq!(
+            answer.readings[0].temperature,
+            "12.4".parse::<Decimal>().unwrap()
+        );
     }
 
     #[test]

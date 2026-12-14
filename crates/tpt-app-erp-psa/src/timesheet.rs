@@ -13,7 +13,9 @@ use serde_json::{json, Value};
 use tpt_app_erp_core::api::{ApiError, Method};
 use tpt_app_erp_core::app::{now_unix, Access, AppState, Module, Msg, Params, Screen, Update};
 use tpt_app_erp_core::auth::pkce::percent_encode;
-use tpt_app_erp_core::kit::dates::{add_days, day_of_unix, format_ymd, monday_on_or_before, parse_ymd};
+use tpt_app_erp_core::kit::dates::{
+    add_days, day_of_unix, format_ymd, monday_on_or_before, parse_ymd,
+};
 use tpt_app_erp_core::kit::report::{Report, Slot};
 use tpt_app_erp_core::ui;
 use tpt_app_erp_resource::call_server;
@@ -211,7 +213,9 @@ pub fn entry_for<'a>(entries: &'a Entries, task: &str, date: &str) -> Option<&'a
 
 /// The hours on a task and day as the server holds them, or empty when there is no entry.
 fn saved_hours(entries: &Entries, task: &str, date: &str) -> String {
-    entry_for(entries, task, date).map(|e| plain(&e.hours)).unwrap_or_default()
+    entry_for(entries, task, date)
+        .map(|e| plain(&e.hours))
+        .unwrap_or_default()
 }
 
 fn save(state: &AppState, task: &str, date: &str) {
@@ -233,19 +237,26 @@ fn save(state: &AppState, task: &str, date: &str) {
     let post = st.post.clone();
     let reload_state = state.clone();
     let done = format!("Saved {} hours on {date}.", typed.trim());
-    call_server(state, method, path, Some(body), move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(done));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        method,
+        path,
+        Some(body),
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(done));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 fn submit(state: &AppState) {
     let st = timesheet_of(state);
     let Some(monday) = week_start(&st.week.get()) else {
-        st.post.set(Post::Failed("Enter the week as a date, YYYY-MM-DD.".into()));
+        st.post
+            .set(Post::Failed("Enter the week as a date, YYYY-MM-DD.".into()));
         return;
     };
     let week = format_ymd(monday);
@@ -253,13 +264,19 @@ fn submit(state: &AppState) {
     let post = st.post.clone();
     let reload_state = state.clone();
     let path = format!("/psa/timesheets/{}/submit", percent_encode(&week));
-    call_server(state, Method::Post, path, None, move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(format!("Submitted the week of {week}.")));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        None,
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(format!("Submitted the week of {week}.")));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The weekly timesheet screen. A user who cannot record time sees the week but no boxes to change.
@@ -305,18 +322,21 @@ pub fn screen(st: &TimesheetState, can_record: bool) -> UITree<Msg> {
                             .unwrap_or_else(|| saved_hours(log, &id, date));
                         let label = format!("Hours on {} {date} for {}", DAY_NAMES[n], task.name);
                         if can_record {
-                            c.input(value)
-                                .aria("label", label.clone())
-                                .on_input({
-                                    let key = key.clone();
-                                    move |text| msg(TimesheetMsg::Typed { key: key.clone(), text })
-                                });
-                            let save = c.button(format!("Save {} {date} for {}", DAY_NAMES[n], task.name)).on_click(
-                                msg(TimesheetMsg::Save {
+                            c.input(value).aria("label", label.clone()).on_input({
+                                let key = key.clone();
+                                move |text| {
+                                    msg(TimesheetMsg::Typed {
+                                        key: key.clone(),
+                                        text,
+                                    })
+                                }
+                            });
+                            let save = c
+                                .button(format!("Save {} {date} for {}", DAY_NAMES[n], task.name))
+                                .on_click(msg(TimesheetMsg::Save {
                                     task: id.clone(),
                                     date: date.clone(),
-                                }),
-                            );
+                                }));
                             if in_flight {
                                 save.attr("disabled", "disabled");
                             }
@@ -326,7 +346,9 @@ pub fn screen(st: &TimesheetState, can_record: bool) -> UITree<Msg> {
                     }
                 }
                 if can_record {
-                    let submit = c.button("Submit this week").on_click(msg(TimesheetMsg::Submit));
+                    let submit = c
+                        .button("Submit this week")
+                        .on_click(msg(TimesheetMsg::Submit));
                     if in_flight {
                         submit.attr("disabled", "disabled");
                     }
@@ -403,12 +425,18 @@ mod tests {
         let (method, path, body) = cell_request("t1", "2026-12-14", " 7.5 ", None).expect("sent");
         assert_eq!(method, Method::Post);
         assert_eq!(path, "/psa/time-entries");
-        assert_eq!(serde_json::from_str::<Value>(&body).unwrap(), json!({ "task": "t1", "date": "2026-12-14", "hours": "7.5" }));
+        assert_eq!(
+            serde_json::from_str::<Value>(&body).unwrap(),
+            json!({ "task": "t1", "date": "2026-12-14", "hours": "7.5" })
+        );
 
         let (method, path, body) = cell_request("t1", "2026-12-14", "8", Some("e9")).expect("sent");
         assert_eq!(method, Method::Put);
         assert_eq!(path, "/psa/time-entries/e9");
-        assert_eq!(serde_json::from_str::<Value>(&body).unwrap(), json!({ "hours": "8" }));
+        assert_eq!(
+            serde_json::from_str::<Value>(&body).unwrap(),
+            json!({ "hours": "8" })
+        );
     }
 
     #[test]
@@ -426,7 +454,10 @@ mod tests {
         let list = decode_entries(text).expect("the server shape decodes");
         assert_eq!(saved_hours(&list, "t1", "2026-12-14"), "7.5");
         assert_eq!(saved_hours(&list, "t1", "2026-12-15"), "");
-        assert_eq!(plain(&entry_for(&list, "t1", "2026-12-14").unwrap().id), "e1");
+        assert_eq!(
+            plain(&entry_for(&list, "t1", "2026-12-14").unwrap().id),
+            "e1"
+        );
     }
 
     #[test]

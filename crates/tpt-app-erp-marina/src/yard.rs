@@ -109,9 +109,13 @@ pub fn holds_slot(status: &str) -> bool {
 
 /// Build the calendar for a window: one row per storage slot, and each haul-out on its scheduled day.
 pub fn grid_for(haulouts: &HaulOuts, from: &str) -> Result<(BookingGrid, String), String> {
-    let start_text = if from.trim().is_empty() { today() } else { from.trim().to_string() };
-    let (window_start, days) = window(&start_text)
-        .ok_or_else(|| "Enter the start date as YYYY-MM-DD.".to_string())?;
+    let start_text = if from.trim().is_empty() {
+        today()
+    } else {
+        from.trim().to_string()
+    };
+    let (window_start, days) =
+        window(&start_text).ok_or_else(|| "Enter the start date as YYYY-MM-DD.".to_string())?;
     let shown: Vec<(&HaulOut, String)> = haulouts
         .haulouts
         .iter()
@@ -120,7 +124,11 @@ pub fn grid_for(haulouts: &HaulOuts, from: &str) -> Result<(BookingGrid, String)
         .collect();
     // The storage slots in order, with the row for haul-outs not yet given a slot last.
     let slots: BTreeSet<String> = shown.iter().map(|(_, slot)| slot.clone()).collect();
-    let mut resources: Vec<String> = slots.iter().filter(|slot| slot.as_str() != NO_SLOT).cloned().collect();
+    let mut resources: Vec<String> = slots
+        .iter()
+        .filter(|slot| slot.as_str() != NO_SLOT)
+        .cloned()
+        .collect();
     if slots.contains(NO_SLOT) {
         resources.push(NO_SLOT.to_string());
     }
@@ -230,10 +238,21 @@ mod tests {
             ],
         };
         let (grid, _) = grid_for(&list, "2026-12-01").expect("the calendar builds");
-        assert_eq!(grid.resources, vec!["Slot A4".to_string(), NO_SLOT.to_string()]);
-        assert_eq!(grid.cell(0, 2).len(), 1, "the slot holds the vessel on the 3rd");
+        assert_eq!(
+            grid.resources,
+            vec!["Slot A4".to_string(), NO_SLOT.to_string()]
+        );
+        assert_eq!(
+            grid.cell(0, 2).len(),
+            1,
+            "the slot holds the vessel on the 3rd"
+        );
         assert!(grid.cell(0, 1).is_empty());
-        assert_eq!(grid.cell(1, 2).len(), 1, "a vessel with no slot yet is shown on its own row");
+        assert_eq!(
+            grid.cell(1, 2).len(),
+            1,
+            "a vessel with no slot yet is shown on its own row"
+        );
     }
 
     #[test]

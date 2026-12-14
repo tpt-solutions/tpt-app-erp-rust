@@ -89,7 +89,8 @@ pub fn screen(state: &HoursState, id: &str) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Driver hours".to_string());
-        c.button("Load hours").on_click(msg(HoursMsg::Load(id.clone())));
+        c.button("Load hours")
+            .on_click(msg(HoursMsg::Load(id.clone())));
         match &slot {
             // Hours for another driver are not shown under this route.
             Slot::Ready(hours) if hours.driver == id => {

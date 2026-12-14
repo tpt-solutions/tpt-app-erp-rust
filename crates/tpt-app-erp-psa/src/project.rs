@@ -122,7 +122,12 @@ impl Module for ProjectModule {
                 let base = format!("/psa/projects/{}", percent_encode(id));
                 Report::load(&st.project, state, &base, decode_project);
                 Report::load(&st.budget, state, &format!("{base}/budget"), decode_budget);
-                Report::load(&st.burn, state, &format!("{base}/budget/series"), decode_burn);
+                Report::load(
+                    &st.burn,
+                    state,
+                    &format!("{base}/budget/series"),
+                    decode_burn,
+                );
                 Report::load(&st.tasks, state, "/psa/tasks", decode_tasks);
             }
         }
@@ -147,7 +152,9 @@ pub fn burn_percent(budget: Decimal, actual: Decimal) -> Option<Decimal> {
 /// A bar of [`BAR_CELLS`] cells, filled for the share used, with the percentage in words beside it.
 pub fn burn_bar(percent: Decimal) -> String {
     let value: f64 = percent.to_string().parse().unwrap_or(0.0);
-    let filled = ((value / 100.0) * BAR_CELLS as f64).round().clamp(0.0, BAR_CELLS as f64) as usize;
+    let filled = ((value / 100.0) * BAR_CELLS as f64)
+        .round()
+        .clamp(0.0, BAR_CELLS as f64) as usize;
     format!(
         "[{}{}] {} percent used",
         "#".repeat(filled),
@@ -181,7 +188,12 @@ pub fn burn_line(budget: &Budget) -> String {
     );
     match parsed {
         (Ok(total), Ok(used)) => match burn_percent(total.amount(), used.amount()) {
-            Some(percent) => format!("{} of {} used. {}", money_text(&budget.actual), money_text(&budget.budget), burn_bar(percent)),
+            Some(percent) => format!(
+                "{} of {} used. {}",
+                money_text(&budget.actual),
+                money_text(&budget.budget),
+                burn_bar(percent)
+            ),
             None => "No budget is set, so there is no share to show.".to_string(),
         },
         _ => "The budget figures could not be read.".to_string(),
@@ -198,7 +210,8 @@ pub fn screen(st: &ProjectState, id: &str) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Project".to_string());
-        c.button("Load project").on_click(msg(ProjectMsg::Load(id.clone())));
+        c.button("Load project")
+            .on_click(msg(ProjectMsg::Load(id.clone())));
         match &project {
             Slot::Ready(record) if asked == id && plain(&record.id) == id => {
                 c.heading(3, record.name.clone());
@@ -206,7 +219,11 @@ pub fn screen(st: &ProjectState, id: &str) -> UITree<Msg> {
                     "Client {}, owner {}, {}.",
                     record.client,
                     record.owner,
-                    if record.active { "active" } else { "not active" }
+                    if record.active {
+                        "active"
+                    } else {
+                        "not active"
+                    }
                 ));
                 c.heading(3, "Team".to_string());
                 if record.members.is_empty() {
@@ -326,7 +343,10 @@ mod tests {
         );
         assert_eq!(burn_bar(dec("0")), "[....................] 0 percent used");
         // Over budget fills the whole bar and says so in the figure.
-        assert_eq!(burn_bar(dec("130")), "[####################] 130 percent used");
+        assert_eq!(
+            burn_bar(dec("130")),
+            "[####################] 130 percent used"
+        );
     }
 
     #[test]
@@ -334,7 +354,10 @@ mod tests {
         let text = r#"{"budget":{"amount":"10000","currency":"USD"},"actual":{"amount":"2500","currency":"USD"},"remaining":{"amount":"7500","currency":"USD"}}"#;
         let figures: Budget = serde_json::from_str(text).unwrap();
         let line = burn_line(&figures);
-        assert!(line.starts_with("2,500.00 USD of 10,000.00 USD used."), "{line}");
+        assert!(
+            line.starts_with("2,500.00 USD of 10,000.00 USD used."),
+            "{line}"
+        );
         assert!(line.contains("25 percent used"), "{line}");
     }
 
@@ -378,6 +401,9 @@ mod tests {
 
     #[test]
     fn a_malformed_project_is_a_decode_error_not_a_panic() {
-        assert!(matches!(decode_project("not json"), Err(ApiError::Decode(_))));
+        assert!(matches!(
+            decode_project("not json"),
+            Err(ApiError::Decode(_))
+        ));
     }
 }

@@ -114,7 +114,11 @@ pub fn run_request(period: &str) -> Result<String, String> {
         && bytes[4] == b'-'
         && bytes[..4].iter().all(u8::is_ascii_digit)
         && bytes[5..].iter().all(u8::is_ascii_digit);
-    let month: u32 = if shaped { period[5..].parse().unwrap_or(0) } else { 0 };
+    let month: u32 = if shaped {
+        period[5..].parse().unwrap_or(0)
+    } else {
+        0
+    };
     if !shaped || !(1..=12).contains(&month) {
         return Err("Enter the period as YYYY-MM, for example 2026-12.".into());
     }
@@ -132,7 +136,9 @@ pub fn screen(st: &DepreciationState) -> UITree<Msg> {
         c.input(period)
             .aria("label", "Period (YYYY-MM)")
             .on_input(|text| msg(DepreciationMsg::Typed(text)));
-        let run = c.button("Run depreciation").on_click(msg(DepreciationMsg::Run));
+        let run = c
+            .button("Run depreciation")
+            .on_click(msg(DepreciationMsg::Run));
         if in_flight {
             run.attr("disabled", "disabled");
         }
@@ -160,7 +166,15 @@ mod tests {
     fn a_period_is_a_year_and_a_month_and_nothing_else() {
         assert_eq!(run_request("2026-12").unwrap(), r#"{"period":"2026-12"}"#);
         assert_eq!(run_request(" 2026-01 ").unwrap(), r#"{"period":"2026-01"}"#);
-        for bad in ["2026-13", "2026-00", "2026-1", "26-12", "2026/12", "", "2026-12-01"] {
+        for bad in [
+            "2026-13",
+            "2026-00",
+            "2026-1",
+            "26-12",
+            "2026/12",
+            "",
+            "2026-12-01",
+        ] {
             assert!(run_request(bad).is_err(), "{bad} should be refused");
         }
     }

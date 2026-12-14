@@ -69,7 +69,11 @@ impl Module for BacklogModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Backlog", "/cmms/backlog", Access::Roles(BACKLOG_ROLES))]
+        vec![NavLink::new(
+            "Backlog",
+            "/cmms/backlog",
+            Access::Roles(BACKLOG_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -104,16 +108,22 @@ pub fn load(state: &AppState, backlog: &Rc<BacklogState>) {
     backlog.report.set(Slot::Loading(generation));
     let report = backlog.report.clone();
     let latest = Rc::clone(backlog);
-    request(state, Method::Get, "/cmms/backlog".into(), None, move |result| {
-        let outcome = result.and_then(|text| decode(&text));
-        if latest.generation.get() != generation {
-            return;
-        }
-        report.set(match outcome {
-            Ok(backlog) => Slot::Ready(backlog),
-            Err(error) => Slot::Failed(error),
-        });
-    });
+    request(
+        state,
+        Method::Get,
+        "/cmms/backlog".into(),
+        None,
+        move |result| {
+            let outcome = result.and_then(|text| decode(&text));
+            if latest.generation.get() != generation {
+                return;
+            }
+            report.set(match outcome {
+                Ok(backlog) => Slot::Ready(backlog),
+                Err(error) => Slot::Failed(error),
+            });
+        },
+    );
 }
 
 /// The backlog screen body.
@@ -192,7 +202,8 @@ mod tests {
 
     #[test]
     fn the_backlog_decodes_its_counts_and_ids() {
-        let text = r#"{"total":3,"by_priority":{"high":1,"normal":2},"work_orders":["w1","w2","w3"]}"#;
+        let text =
+            r#"{"total":3,"by_priority":{"high":1,"normal":2},"work_orders":["w1","w2","w3"]}"#;
         let backlog = decode(text).expect("the server shape decodes");
         assert_eq!(backlog.total, 3);
         assert_eq!(backlog.by_priority.get("normal"), Some(&2));

@@ -128,7 +128,8 @@ pub fn screen(st: &DealState, id: &str) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Deal".to_string());
-        c.button("Load deal").on_click(msg(DealMsg::Load(id.clone())));
+        c.button("Load deal")
+            .on_click(msg(DealMsg::Load(id.clone())));
         match &deal {
             Slot::Ready(deal) if asked == id && plain(&deal.id) == id => {
                 c.heading(3, deal.name.clone());
@@ -145,11 +146,16 @@ pub fn screen(st: &DealState, id: &str) -> UITree<Msg> {
                 });
                 match &activities {
                     Slot::Ready(list) => {
-                        let mine: Vec<&Activity> =
-                            list.activities.iter().filter(|a| plain(&a.deal) == id).collect();
+                        let mine: Vec<&Activity> = list
+                            .activities
+                            .iter()
+                            .filter(|a| plain(&a.deal) == id)
+                            .collect();
                         c.heading(3, "Activity".to_string());
                         if mine.is_empty() {
-                            c.text("No calls, notes or tasks logged against this deal.".to_string());
+                            c.text(
+                                "No calls, notes or tasks logged against this deal.".to_string(),
+                            );
                         }
                         for activity in mine {
                             c.text(format!(
@@ -227,6 +233,9 @@ mod tests {
     #[test]
     fn a_malformed_deal_is_a_decode_error_not_a_panic() {
         assert!(matches!(decode_deal("not json"), Err(ApiError::Decode(_))));
-        assert!(matches!(decode_activities("not json"), Err(ApiError::Decode(_))));
+        assert!(matches!(
+            decode_activities("not json"),
+            Err(ApiError::Decode(_))
+        ));
     }
 }

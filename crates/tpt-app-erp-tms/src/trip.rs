@@ -142,14 +142,14 @@ fn optimise(state: &AppState, id: &str) {
     let post = st.post.clone();
     let optimised = st.optimised.clone();
     let path = format!("/tms/trips/{}/optimise", percent_encode(id));
-    call_server(state, Method::Post, path, None, move |result| {
-        match result.and_then(|text| decode_optimised(&text)) {
-            Ok(answer) => {
-                optimised.set(Some(answer));
-                post.set(Post::Idle);
-            }
-            Err(error) => post.set(Post::Failed(error.user_message())),
+    call_server(state, Method::Post, path, None, move |result| match result
+        .and_then(|text| decode_optimised(&text))
+    {
+        Ok(answer) => {
+            optimised.set(Some(answer));
+            post.set(Post::Idle);
         }
+        Err(error) => post.set(Post::Failed(error.user_message())),
     });
 }
 
@@ -182,7 +182,8 @@ pub fn screen(st: &TripState, id: &str, can_optimise: bool) -> UITree<Msg> {
     };
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Trip".to_string());
-        c.button("Load trip").on_click(msg(TripMsg::Load(id.clone())));
+        c.button("Load trip")
+            .on_click(msg(TripMsg::Load(id.clone())));
         match &trip {
             Slot::Ready(record) if asked == id && plain(&record.id) == id => {
                 c.heading(3, record.name.clone());
@@ -200,14 +201,19 @@ pub fn screen(st: &TripState, id: &str, can_optimise: bool) -> UITree<Msg> {
                     c.text(format!("{}. {code}", n + 1));
                 }
                 if can_optimise {
-                    let optimise = c.button("Optimise route").on_click(msg(TripMsg::Optimise(id.clone())));
+                    let optimise = c
+                        .button("Optimise route")
+                        .on_click(msg(TripMsg::Optimise(id.clone())));
                     if in_flight {
                         optimise.attr("disabled", "disabled");
                     }
                 }
                 if let Some(answer) = &optimised {
                     c.heading(3, "Best order found".to_string());
-                    for (n, code) in codes_in_order(&answer.stops, stop_list.as_ref()).iter().enumerate() {
+                    for (n, code) in codes_in_order(&answer.stops, stop_list.as_ref())
+                        .iter()
+                        .enumerate()
+                    {
                         c.text(format!("{}. {code}", n + 1));
                     }
                     c.text(format!(
@@ -275,8 +281,14 @@ mod tests {
     fn stops_show_their_codes_in_the_given_order_and_an_unknown_one_by_its_id() {
         let stops = Stops {
             items: vec![
-                Stop { id: Value::String("s1".into()), code: "DEPOT".into() },
-                Stop { id: Value::String("s2".into()), code: "NORTH".into() },
+                Stop {
+                    id: Value::String("s1".into()),
+                    code: "DEPOT".into(),
+                },
+                Stop {
+                    id: Value::String("s2".into()),
+                    code: "NORTH".into(),
+                },
             ],
         };
         let order = vec![

@@ -105,11 +105,16 @@ pub fn screen(state: &TraceState, lot: &str) -> UITree<Msg> {
     let lot = lot.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Lot trace".to_string());
-        c.button("Load trace").on_click(msg(TraceMsg::Load(lot.clone())));
+        c.button("Load trace")
+            .on_click(msg(TraceMsg::Load(lot.clone())));
         match &slot {
             // A trace for another lot is not shown under this route.
             Slot::Ready(trace) if lot_code(&trace.lot) == lot => {
-                c.text(format!("Lot {lot}: batch {} ({}).", plain(&trace.batch.id), plain(&trace.batch.status)));
+                c.text(format!(
+                    "Lot {lot}: batch {} ({}).",
+                    plain(&trace.batch.id),
+                    plain(&trace.batch.status)
+                ));
                 let recipe_line = match &trace.recipe {
                     Some(recipe) => format!("Recipe: {}.", recipe.name),
                     None => "Recipe: none on record.".to_string(),
@@ -169,7 +174,10 @@ mod tests {
             "recipe":{"name":"Pale ale","ingredients":["malt"]},"vessels":["FV-1","BT-3"],"readings":[{"gravity":1.01}],"shipments":null}"#;
         let trace = decode(text).expect("the server shape decodes");
         assert_eq!(lot_code(&trace.lot), "L-42");
-        assert_eq!(trace.recipe.as_ref().map(|r| r.name.as_str()), Some("Pale ale"));
+        assert_eq!(
+            trace.recipe.as_ref().map(|r| r.name.as_str()),
+            Some("Pale ale")
+        );
         assert_eq!(list_or_none(&trace.vessels), "FV-1, BT-3");
     }
 

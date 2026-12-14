@@ -9,7 +9,9 @@
 pub mod availability;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Managers write the catalogue: varieties and locations.
 const MANAGER: &[&str] = &["manager", "admin"];

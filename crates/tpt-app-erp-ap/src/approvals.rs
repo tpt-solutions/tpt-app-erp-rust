@@ -80,7 +80,11 @@ impl Module for ApprovalModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Approvals", "/ap/approvals", Access::Roles(APPROVER_ROLES))]
+        vec![NavLink::new(
+            "Approvals",
+            "/ap/approvals",
+            Access::Roles(APPROVER_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -121,15 +125,26 @@ fn decide(state: &AppState, id: &str, approve: bool) {
     let path = format!("/ap/bills/{}/{verb}", percent_encode(id));
     let post = st.post.clone();
     let reload_state = state.clone();
-    call_server(state, Method::Post, path, None, move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(
-                if approve { "Approved the bill." } else { "Rejected the bill." }.into(),
-            ));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        None,
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(
+                    if approve {
+                        "Approved the bill."
+                    } else {
+                        "Rejected the bill."
+                    }
+                    .into(),
+                ));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The approval queue body: the bills pending approval, each with approve and reject.
@@ -162,7 +177,10 @@ pub fn screen(st: &ApprovalState) -> UITree<Msg> {
                     ));
                     let approve = c
                         .button(format!("Approve bill {}", bill.vendor_ref))
-                        .on_click(msg(ApprovalMsg::Decide { id: id.clone(), approve: true }));
+                        .on_click(msg(ApprovalMsg::Decide {
+                            id: id.clone(),
+                            approve: true,
+                        }));
                     if in_flight {
                         approve.attr("disabled", "disabled");
                     }

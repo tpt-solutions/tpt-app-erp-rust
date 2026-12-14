@@ -69,7 +69,11 @@ pub enum ReceiveMsg {
     /// Load the orders (`GET /proc/orders`).
     Load,
     /// A box changed for one order: `field` is `"line"`, `"qty"` or `"lot"`.
-    Typed { order: String, field: String, text: String },
+    Typed {
+        order: String,
+        field: String,
+        text: String,
+    },
     /// Receive the typed line into this order.
     Receive(String),
 }
@@ -100,7 +104,11 @@ impl Module for ReceiveModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Receive", "/proc/receive", Access::Roles(RECEIVER_ROLES))]
+        vec![NavLink::new(
+            "Receive",
+            "/proc/receive",
+            Access::Roles(RECEIVER_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -186,13 +194,19 @@ fn receive(state: &AppState, order: &str) {
     let path = format!("/proc/orders/{}/receipts", percent_encode(order));
     let post = st.post.clone();
     let reload_state = state.clone();
-    call_server(state, Method::Post, path, Some(body.to_string()), move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done("Received the goods.".into()));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        Some(body.to_string()),
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done("Received the goods.".into()));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The receiving screen body: the open orders, each with its line, quantity and lot boxes.
@@ -207,14 +221,25 @@ pub fn screen(st: &ReceiveState) -> UITree<Msg> {
         c.button("Load orders").on_click(msg(ReceiveMsg::Load));
         match &slot {
             Slot::Ready(list) => {
-                let open: Vec<&Order> = list.orders.iter().filter(|o| open_for_receipt(&o.status)).collect();
+                let open: Vec<&Order> = list
+                    .orders
+                    .iter()
+                    .filter(|o| open_for_receipt(&o.status))
+                    .collect();
                 if open.is_empty() {
                     c.text("No orders are open for receipt.".to_string());
                 }
                 for order in open {
                     let id = plain(&order.id);
                     let mine = typed.get(&id).cloned().unwrap_or_default();
-                    c.heading(3, format!("Order {id} from {}, expected {}", plain(&order.supplier), plain(&order.expected)));
+                    c.heading(
+                        3,
+                        format!(
+                            "Order {id} from {}, expected {}",
+                            plain(&order.supplier),
+                            plain(&order.expected)
+                        ),
+                    );
                     for line in &order.lines {
                         c.text(format!(
                             "Line {}: {} ordered {}, received {}.",
@@ -301,19 +326,40 @@ mod tests {
 
     #[test]
     fn a_receipt_names_its_line_and_quantity_and_carries_a_lot_when_given() {
-        let typed = Typed { line: "2".into(), qty: "5".into(), lot: "L-9".into() };
+        let typed = Typed {
+            line: "2".into(),
+            qty: "5".into(),
+            lot: "L-9".into(),
+        };
         assert_eq!(
             receipt_for(&typed).expect("sent"),
             json!({ "lines": [{ "line": 2, "qty": "5", "lot": "L-9" }] })
         );
-        let typed = Typed { line: "2".into(), qty: "5".into(), lot: "".into() };
-        assert_eq!(receipt_for(&typed).expect("sent"), json!({ "lines": [{ "line": 2, "qty": "5" }] }));
+        let typed = Typed {
+            line: "2".into(),
+            qty: "5".into(),
+            lot: "".into(),
+        };
+        assert_eq!(
+            receipt_for(&typed).expect("sent"),
+            json!({ "lines": [{ "line": 2, "qty": "5" }] })
+        );
     }
 
     #[test]
     fn a_line_or_quantity_that_is_not_a_number_is_refused_before_sending() {
-        assert!(receipt_for(&Typed { line: "two".into(), qty: "5".into(), lot: "".into() }).is_err());
-        assert!(receipt_for(&Typed { line: "2".into(), qty: "".into(), lot: "".into() }).is_err());
+        assert!(receipt_for(&Typed {
+            line: "two".into(),
+            qty: "5".into(),
+            lot: "".into()
+        })
+        .is_err());
+        assert!(receipt_for(&Typed {
+            line: "2".into(),
+            qty: "".into(),
+            lot: "".into()
+        })
+        .is_err());
     }
 
     #[test]

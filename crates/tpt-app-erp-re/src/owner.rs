@@ -90,14 +90,19 @@ pub fn screen(state: &OwnerState, id: &str) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Owner statement".to_string());
-        c.button("Load statement").on_click(msg(OwnerMsg::Load(id.clone())));
+        c.button("Load statement")
+            .on_click(msg(OwnerMsg::Load(id.clone())));
         match &slot {
             // A statement for another owner is not shown under this route.
             Slot::Ready(statement) if statement.owner == id => {
                 c.text(format!(
                     "{} propert{}: charged {}, received {}, balance owed {}.",
                     statement.properties,
-                    if statement.properties == 1 { "y" } else { "ies" },
+                    if statement.properties == 1 {
+                        "y"
+                    } else {
+                        "ies"
+                    },
                     money_text(&statement.charged),
                     money_text(&statement.received),
                     money_text(&statement.balance)

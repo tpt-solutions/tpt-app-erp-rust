@@ -78,7 +78,11 @@ pub enum DailyMsg {
     /// Load the batches (`GET /aqua/batches`).
     Load,
     /// A box changed.
-    Typed { batch: String, entry: Entry, text: String },
+    Typed {
+        batch: String,
+        entry: Entry,
+        text: String,
+    },
     /// Send one record for a batch.
     Record { batch: String, record: Record },
 }
@@ -109,7 +113,11 @@ impl Module for DailyModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Daily round", "/aqua/daily", Access::Roles(DAILY_ROLES))]
+        vec![NavLink::new(
+            "Daily round",
+            "/aqua/daily",
+            Access::Roles(DAILY_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -184,7 +192,10 @@ pub fn request_for(batch: &str, record: Record, typed: &Typed) -> Result<(String
             if mean.is_empty() || mean.parse::<f64>().is_err() {
                 return Err("Enter the sample mean weight in grams as a number.".into());
             }
-            Ok((format!("{base}/sample"), json!({ "count": count, "mean_weight_g": mean })))
+            Ok((
+                format!("{base}/sample"),
+                json!({ "count": count, "mean_weight_g": mean }),
+            ))
         }
     }
 }
@@ -207,13 +218,19 @@ fn record_for(state: &AppState, batch: &str, record: Record) {
         Record::Mortality => "deaths",
         Record::Sample => "sample",
     };
-    call_server(state, Method::Post, path, Some(body.to_string()), move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(format!("Recorded the {label}.")));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        Some(body.to_string()),
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(format!("Recorded the {label}.")));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The daily round body: each batch with its three entries.
@@ -224,7 +241,9 @@ pub fn screen(st: &DailyState) -> UITree<Msg> {
     let in_flight = matches!(post, Post::InFlight);
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Daily round".to_string());
-        c.text("Feed, deaths and samples for each batch. Each entry is sent on its own.".to_string());
+        c.text(
+            "Feed, deaths and samples for each batch. Each entry is sent on its own.".to_string(),
+        );
         c.button("Load batches").on_click(msg(DailyMsg::Load));
         match &slot {
             Slot::Ready(list) if list.batches.is_empty() => {
@@ -242,27 +261,45 @@ pub fn screen(st: &DailyState) -> UITree<Msg> {
                         plain(&batch.status)
                     ));
                     field(c, &id, Entry::Feed, "Feed (kg)", &mine.feed);
-                    let feed = c.button(format!("Record feed for batch {id}")).on_click(msg(DailyMsg::Record {
-                        batch: id.clone(),
-                        record: Record::Feed,
-                    }));
+                    let feed = c
+                        .button(format!("Record feed for batch {id}"))
+                        .on_click(msg(DailyMsg::Record {
+                            batch: id.clone(),
+                            record: Record::Feed,
+                        }));
                     if in_flight {
                         feed.attr("disabled", "disabled");
                     }
                     field(c, &id, Entry::Mortality, "Deaths", &mine.mortality);
-                    let deaths = c.button(format!("Record deaths for batch {id}")).on_click(msg(DailyMsg::Record {
-                        batch: id.clone(),
-                        record: Record::Mortality,
-                    }));
+                    let deaths = c
+                        .button(format!("Record deaths for batch {id}"))
+                        .on_click(msg(DailyMsg::Record {
+                            batch: id.clone(),
+                            record: Record::Mortality,
+                        }));
                     if in_flight {
                         deaths.attr("disabled", "disabled");
                     }
-                    field(c, &id, Entry::SampleCount, "Sample count", &mine.sample_count);
-                    field(c, &id, Entry::SampleMean, "Sample mean weight (g)", &mine.sample_mean);
-                    let sample = c.button(format!("Record sample for batch {id}")).on_click(msg(DailyMsg::Record {
-                        batch: id.clone(),
-                        record: Record::Sample,
-                    }));
+                    field(
+                        c,
+                        &id,
+                        Entry::SampleCount,
+                        "Sample count",
+                        &mine.sample_count,
+                    );
+                    field(
+                        c,
+                        &id,
+                        Entry::SampleMean,
+                        "Sample mean weight (g)",
+                        &mine.sample_mean,
+                    );
+                    let sample = c
+                        .button(format!("Record sample for batch {id}"))
+                        .on_click(msg(DailyMsg::Record {
+                            batch: id.clone(),
+                            record: Record::Sample,
+                        }));
                     if in_flight {
                         sample.attr("disabled", "disabled");
                     }
@@ -332,7 +369,10 @@ mod tests {
 
     #[test]
     fn a_feed_entry_is_sent_to_the_feed_route_as_kilograms() {
-        let typed = Typed { feed: " 12.5 ".into(), ..Typed::default() };
+        let typed = Typed {
+            feed: " 12.5 ".into(),
+            ..Typed::default()
+        };
         let (path, body) = request_for("b1", Record::Feed, &typed).expect("a number is sent");
         assert_eq!(path, "/aqua/batches/b1/feed");
         assert_eq!(body, json!({ "kilograms": "12.5" }));
@@ -340,9 +380,15 @@ mod tests {
 
     #[test]
     fn a_mortality_must_be_a_whole_number_and_nothing_is_sent_otherwise() {
-        let typed = Typed { mortality: "two".into(), ..Typed::default() };
+        let typed = Typed {
+            mortality: "two".into(),
+            ..Typed::default()
+        };
         assert!(request_for("b1", Record::Mortality, &typed).is_err());
-        let typed = Typed { mortality: "2".into(), ..Typed::default() };
+        let typed = Typed {
+            mortality: "2".into(),
+            ..Typed::default()
+        };
         let (path, body) = request_for("b1", Record::Mortality, &typed).expect("sent");
         assert_eq!(path, "/aqua/batches/b1/mortality");
         assert_eq!(body, json!({ "count": 2 }));
@@ -350,9 +396,17 @@ mod tests {
 
     #[test]
     fn a_sample_needs_a_count_and_a_mean_weight() {
-        let typed = Typed { sample_count: "30".into(), sample_mean: "".into(), ..Typed::default() };
+        let typed = Typed {
+            sample_count: "30".into(),
+            sample_mean: "".into(),
+            ..Typed::default()
+        };
         assert!(request_for("b1", Record::Sample, &typed).is_err());
-        let typed = Typed { sample_count: "30".into(), sample_mean: "310".into(), ..Typed::default() };
+        let typed = Typed {
+            sample_count: "30".into(),
+            sample_mean: "310".into(),
+            ..Typed::default()
+        };
         let (path, body) = request_for("b1", Record::Sample, &typed).expect("sent");
         assert_eq!(path, "/aqua/batches/b1/sample");
         assert_eq!(body, json!({ "count": 30, "mean_weight_g": "310" }));

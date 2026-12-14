@@ -10,7 +10,9 @@ pub mod scorer;
 pub mod trip;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served,
+};
 
 /// Dispatchers plan trips; admins do everything (tms.md section 2).
 const DISPATCH: &[&str] = &["dispatcher", "admin"];

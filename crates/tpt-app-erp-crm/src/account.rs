@@ -127,7 +127,8 @@ pub fn screen(st: &AccountState, id: &str, mounted: &[&str]) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Account".to_string());
-        c.button("Load account").on_click(msg(AccountMsg::Load(id.clone())));
+        c.button("Load account")
+            .on_click(msg(AccountMsg::Load(id.clone())));
         match &account {
             Slot::Ready(record) if asked == id && plain(&record.id) == id => {
                 c.heading(3, record.name.clone());
@@ -163,7 +164,10 @@ pub fn screen(st: &AccountState, id: &str, mounted: &[&str]) -> UITree<Msg> {
                 }
                 c.heading(3, "Related records".to_string());
                 let mut any = false;
-                for (route, label) in [("/ar/customers/:id", "Customer record"), ("/oms/orders", "Orders")] {
+                for (route, label) in [
+                    ("/ar/customers/:id", "Customer record"),
+                    ("/oms/orders", "Orders"),
+                ] {
                     let target = if route.contains(":id") {
                         link_to(mounted, route, &[("id", id.as_str())])
                     } else {
@@ -217,7 +221,8 @@ mod tests {
 
     #[test]
     fn an_account_decodes_its_name_owner_and_website() {
-        let text = r#"{"id":"a1","name":"Acme Pumps","website":"https://acme.example","owner":"ana"}"#;
+        let text =
+            r#"{"id":"a1","name":"Acme Pumps","website":"https://acme.example","owner":"ana"}"#;
         let account = decode_account(text).expect("the server shape decodes");
         assert_eq!(account.name, "Acme Pumps");
         assert_eq!(account.owner, "ana");
@@ -232,13 +237,19 @@ mod tests {
             {"id":"c3","account":"a1","name":"Dee","email":null}
         ]}"#;
         let list: Contacts = decode_contacts(text).expect("the server shape decodes");
-        let mine: Vec<&str> = contacts_of(&list, "a1").iter().map(|c| c.name.as_str()).collect();
+        let mine: Vec<&str> = contacts_of(&list, "a1")
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect();
         assert_eq!(mine, vec!["Ben", "Dee"]);
         assert!(contacts_of(&list, "a9").is_empty());
     }
 
     #[test]
     fn a_malformed_account_is_a_decode_error_not_a_panic() {
-        assert!(matches!(decode_account("not json"), Err(ApiError::Decode(_))));
+        assert!(matches!(
+            decode_account("not json"),
+            Err(ApiError::Decode(_))
+        ));
     }
 }

@@ -85,7 +85,11 @@ impl Module for TraceModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Lot trace", "/qms/trace", Access::Roles(TRACE_ROLES))]
+        vec![NavLink::new(
+            "Lot trace",
+            "/qms/trace",
+            Access::Roles(TRACE_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -107,8 +111,9 @@ impl Module for TraceModule {
             TraceMsg::Load => {
                 let lot = st.lot.get().trim().to_string();
                 if lot.is_empty() {
-                    st.report
-                        .fail(ApiError::BadRequest("Enter the lot or subject to trace.".into()));
+                    st.report.fail(ApiError::BadRequest(
+                        "Enter the lot or subject to trace.".into(),
+                    ));
                 } else {
                     Report::load(
                         &st.report,
@@ -163,7 +168,15 @@ pub fn screen(state: &TraceState) -> UITree<Msg> {
                     );
                     t.heading(3, "Non-conformances".to_string());
                     t.data_grid(
-                        ["Id", "Source", "Severity", "Status", "Description", "Raised by", "Created"],
+                        [
+                            "Id",
+                            "Source",
+                            "Severity",
+                            "Status",
+                            "Description",
+                            "Raised by",
+                            "Created",
+                        ],
                         trace.nonconformances.iter().map(|n| {
                             [
                                 plain(&n.id),
@@ -219,7 +232,10 @@ mod tests {
         let trace = decode(text).expect("the server shape decodes");
         assert_eq!(trace.subject, "LOT-1");
         assert_eq!(plain(&trace.nonconformances[0].description), "Dent");
-        assert_eq!(trace.inspections[0].outcome.as_ref().map(plain).as_deref(), Some("pass"));
+        assert_eq!(
+            trace.inspections[0].outcome.as_ref().map(plain).as_deref(),
+            Some("pass")
+        );
     }
 
     #[test]

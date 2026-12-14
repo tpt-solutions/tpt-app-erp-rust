@@ -60,7 +60,11 @@ impl Module for RegisterModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Register", "/fa/register", Access::Roles(REGISTER_ROLES))]
+        vec![NavLink::new(
+            "Register",
+            "/fa/register",
+            Access::Roles(REGISTER_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {

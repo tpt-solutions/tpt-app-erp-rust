@@ -97,13 +97,21 @@ impl Module for PackagingModule {
                 Ok(body) => {
                     st.post.set(Post::InFlight);
                     let post = st.post.clone();
-                    let done = format!("Packaged {} units from batch {}.", st.draft.get().count.trim(), st.draft.get().batch.trim());
-                    call_server(state, Method::Post, "/brew/packaging-runs".to_string(), Some(body), move |result| {
-                        match result {
+                    let done = format!(
+                        "Packaged {} units from batch {}.",
+                        st.draft.get().count.trim(),
+                        st.draft.get().batch.trim()
+                    );
+                    call_server(
+                        state,
+                        Method::Post,
+                        "/brew/packaging-runs".to_string(),
+                        Some(body),
+                        move |result| match result {
                             Ok(_) => post.set(Post::Done(done)),
                             Err(error) => post.set(Post::Failed(error.user_message())),
-                        }
-                    });
+                        },
+                    );
                 }
                 Err(message) => st.post.set(Post::Failed(message)),
             },
@@ -161,7 +169,11 @@ pub fn screen(st: &PackagingState) -> UITree<Msg> {
         let fields: [(&'static str, &str, &str); 5] = [
             ("batch", "Batch id", draft.batch.as_str()),
             ("vessel", "Vessel id", draft.vessel.as_str()),
-            ("format", "Format (for example 330 ml bottle)", draft.format.as_str()),
+            (
+                "format",
+                "Format (for example 330 ml bottle)",
+                draft.format.as_str(),
+            ),
             ("count", "Units", draft.count.as_str()),
             ("litres", "Litres packaged", draft.litres.as_str()),
         ];
@@ -170,7 +182,9 @@ pub fn screen(st: &PackagingState) -> UITree<Msg> {
                 .aria("label", label)
                 .on_input(move |text| msg(PackagingMsg::Typed { field, text }));
         }
-        let send = c.button("Record packaging run").on_click(msg(PackagingMsg::Send));
+        let send = c
+            .button("Record packaging run")
+            .on_click(msg(PackagingMsg::Send));
         if in_flight {
             send.attr("disabled", "disabled");
         }
@@ -207,7 +221,8 @@ mod tests {
 
     #[test]
     fn a_run_sends_the_batch_vessel_count_and_litres() {
-        let body: Value = serde_json::from_str(&packaging_request(&draft("240", "79.2")).expect("sent")).unwrap();
+        let body: Value =
+            serde_json::from_str(&packaging_request(&draft("240", "79.2")).expect("sent")).unwrap();
         assert_eq!(body["batch"], json!("b1"));
         assert_eq!(body["vessel"], json!("v1"));
         assert_eq!(body["count"], json!(240));
@@ -232,7 +247,8 @@ mod tests {
     fn a_blank_format_is_left_out() {
         let mut no_format = draft("10", "5");
         no_format.format = " ".into();
-        let body: Value = serde_json::from_str(&packaging_request(&no_format).expect("sent")).unwrap();
+        let body: Value =
+            serde_json::from_str(&packaging_request(&no_format).expect("sent")).unwrap();
         assert!(body.get("format").is_none());
     }
 }

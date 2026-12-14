@@ -77,7 +77,11 @@ impl Module for ScorerModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Stop scorer", "/tms/score", Access::Roles(SCORE_ROLES))]
+        vec![NavLink::new(
+            "Stop scorer",
+            "/tms/score",
+            Access::Roles(SCORE_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -113,9 +117,9 @@ pub fn scorer_of(state: &AppState) -> Rc<ScorerState> {
 pub fn submit(state: &AppState, scorer: &Rc<ScorerState>) {
     let stop = scorer.stop.get().trim().to_string();
     if stop.is_empty() {
-        scorer
-            .result
-            .set(Slot::Failed(ApiError::BadRequest("Enter a stop id.".into())));
+        scorer.result.set(Slot::Failed(ApiError::BadRequest(
+            "Enter a stop id.".into(),
+        )));
         return;
     }
     let Ok(weight) = scorer.weight.get().trim().parse::<i64>() else {
@@ -125,14 +129,24 @@ pub fn submit(state: &AppState, scorer: &Rc<ScorerState>) {
         return;
     };
     scorer.result.set(Slot::Scoring);
-    let body = serde_json::to_string(&ScoreBody { stop: &stop, weight }).unwrap_or_default();
+    let body = serde_json::to_string(&ScoreBody {
+        stop: &stop,
+        weight,
+    })
+    .unwrap_or_default();
     let result = scorer.result.clone();
-    request(state, Method::Post, "/tms/dispatch/score".into(), Some(body), move |outcome| {
-        result.set(match outcome.and_then(|text| decode(&text)) {
-            Ok(score) => Slot::Ready(score),
-            Err(error) => Slot::Failed(error),
-        });
-    });
+    request(
+        state,
+        Method::Post,
+        "/tms/dispatch/score".into(),
+        Some(body),
+        move |outcome| {
+            result.set(match outcome.and_then(|text| decode(&text)) {
+                Ok(score) => Slot::Ready(score),
+                Err(error) => Slot::Failed(error),
+            });
+        },
+    );
 }
 
 /// The scorer screen: a stop id, a weight, the submit button, and the reply.

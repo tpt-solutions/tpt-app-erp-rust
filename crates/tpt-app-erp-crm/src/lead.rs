@@ -109,7 +109,11 @@ impl Module for LeadModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Leads", "/crm/leads", Access::Roles(LEAD_ROLES))]
+        vec![NavLink::new(
+            "Leads",
+            "/crm/leads",
+            Access::Roles(LEAD_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -178,15 +182,21 @@ fn send(state: &AppState, path: String, body: String, done: String, reload: bool
     st.post.set(Post::InFlight);
     let post = st.post.clone();
     let reload_state = state.clone();
-    call_server(state, Method::Post, path, Some(body), move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(done));
-            if reload {
-                load(&reload_state);
+    call_server(
+        state,
+        Method::Post,
+        path,
+        Some(body),
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(done));
+                if reload {
+                    load(&reload_state);
+                }
             }
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// Check the convert form and build the request. A number that is not one, or a date that is not `YYYY-MM-DD`, is
@@ -249,10 +259,12 @@ pub fn screen(st: &LeadState) -> UITree<Msg> {
                         lead.name, lead.company, lead.source, lead.status
                     ));
                     for to in moves_from(&lead.status) {
-                        let button = c.button(format!("Move {} to {to}", lead.name)).on_click(msg(LeadMsg::Move {
-                            id: id.clone(),
-                            to: to.to_string(),
-                        }));
+                        let button = c
+                            .button(format!("Move {} to {to}", lead.name))
+                            .on_click(msg(LeadMsg::Move {
+                                id: id.clone(),
+                                to: to.to_string(),
+                            }));
                         if in_flight {
                             button.attr("disabled", "disabled");
                         }
@@ -290,16 +302,26 @@ fn convert_form(c: &mut ContainerBuilder<Msg>, id: &str, draft: &ConvertDraft, i
     c.heading(4, "Convert to a deal".to_string());
     let fields: [(&'static str, &str, &str); 4] = [
         ("amount", "Deal amount", draft.amount.as_str()),
-        ("probability", "Probability (0 to 1)", draft.probability.as_str()),
+        (
+            "probability",
+            "Probability (0 to 1)",
+            draft.probability.as_str(),
+        ),
         ("deal_name", "Deal name", draft.deal_name.as_str()),
-        ("close_date", "Close date (YYYY-MM-DD)", draft.close_date.as_str()),
+        (
+            "close_date",
+            "Close date (YYYY-MM-DD)",
+            draft.close_date.as_str(),
+        ),
     ];
     for (field, label, value) in fields {
         c.input(value.to_string())
             .aria("label", label)
             .on_input(move |text| msg(LeadMsg::Typed { field, text }));
     }
-    let convert = c.button("Convert lead").on_click(msg(LeadMsg::Convert(id.to_string())));
+    let convert = c
+        .button("Convert lead")
+        .on_click(msg(LeadMsg::Convert(id.to_string())));
     if in_flight {
         convert.attr("disabled", "disabled");
     }
@@ -352,10 +374,14 @@ mod tests {
 
     #[test]
     fn a_conversion_sends_the_amount_as_money_and_the_optional_fields_when_given() {
-        let (path, body) = convert_request("l1", &draft("5000", "0.4", "2027-01-31")).expect("sent");
+        let (path, body) =
+            convert_request("l1", &draft("5000", "0.4", "2027-01-31")).expect("sent");
         assert_eq!(path, "/crm/leads/l1/convert");
         let body: Value = serde_json::from_str(&body).unwrap();
-        assert_eq!(body["amount"], json!({ "amount": "5000", "currency": "USD" }));
+        assert_eq!(
+            body["amount"],
+            json!({ "amount": "5000", "currency": "USD" })
+        );
         assert_eq!(body["probability"], json!("0.4"));
         assert_eq!(body["deal_name"], json!("Pump order"));
         assert_eq!(body["close_date"], json!("2027-01-31"));

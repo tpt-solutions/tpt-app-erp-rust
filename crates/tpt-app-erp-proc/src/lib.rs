@@ -9,7 +9,9 @@ pub mod approvals;
 pub mod receive;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Buyers manage suppliers and purchase orders.
 const BUYER: &[&str] = &["buyer", "admin"];

@@ -93,7 +93,11 @@ impl Module for BillingModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Ready to bill", "/psa/billing", Access::Roles(FINANCE_ROLES))]
+        vec![NavLink::new(
+            "Ready to bill",
+            "/psa/billing",
+            Access::Roles(FINANCE_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -134,13 +138,19 @@ fn bill(state: &AppState, id: &str, name: &str) {
     let post = st.post.clone();
     let reload_state = state.clone();
     let name = name.to_string();
-    call_server(state, Method::Post, path, None, move |result| match result {
-        Ok(_) => {
-            post.set(BillPost::Done(format!("Raised the bill for {name}.")));
-            load(&reload_state);
-        }
-        Err(error) => post.set(BillPost::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        None,
+        move |result| match result {
+            Ok(_) => {
+                post.set(BillPost::Done(format!("Raised the bill for {name}.")));
+                load(&reload_state);
+            }
+            Err(error) => post.set(BillPost::Failed(error.user_message())),
+        },
+    );
 }
 
 /// One ready project as its row text: the name, the amount and what the bill takes.
@@ -162,7 +172,8 @@ pub fn screen(st: &BillingState) -> UITree<Msg> {
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Ready to bill".to_string());
         c.text("Projects that could be billed now. Raise a bill to take each one's time and expenses, or its budget.".to_string());
-        c.button("Load ready projects").on_click(msg(BillingMsg::Load));
+        c.button("Load ready projects")
+            .on_click(msg(BillingMsg::Load));
         match &slot {
             Slot::Ready(list) => {
                 if list.ready.is_empty() {
@@ -171,9 +182,12 @@ pub fn screen(st: &BillingState) -> UITree<Msg> {
                 for project in &list.ready {
                     c.text(ready_line(project));
                     let id = plain(&project.project);
-                    let bill = c
-                        .button(format!("Bill {}", project.name))
-                        .on_click(msg(BillingMsg::Bill { id, name: project.name.clone() }));
+                    let bill = c.button(format!("Bill {}", project.name)).on_click(msg(
+                        BillingMsg::Bill {
+                            id,
+                            name: project.name.clone(),
+                        },
+                    ));
                     if in_flight {
                         bill.attr("disabled", "disabled");
                     }

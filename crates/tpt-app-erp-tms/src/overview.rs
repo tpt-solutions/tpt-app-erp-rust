@@ -83,11 +83,9 @@ impl Module for OverviewModule {
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
         let screen_state = state.clone();
-        vec![Screen::new(
-            "/tms",
-            Access::SignedIn,
-            move |_: &Params| screen(&overview_of(&screen_state), now_unix()),
-        )]
+        vec![Screen::new("/tms", Access::SignedIn, move |_: &Params| {
+            screen(&overview_of(&screen_state), now_unix())
+        })]
     }
 
     fn update(&self, state: &AppState, payload: &dyn Any) -> Update {
@@ -126,7 +124,10 @@ pub fn age_text(now_seconds: u64, ts_ms: i64) -> String {
 
 /// The map of the positions as an SVG image, as a data URI. See [`map_markup`] for the layout.
 pub fn map_svg(points: &[(String, LatLng)], width: u32, height: u32) -> String {
-    format!("data:image/svg+xml;charset=utf-8,{}", percent_encode(&map_markup(points, width, height)))
+    format!(
+        "data:image/svg+xml;charset=utf-8,{}",
+        percent_encode(&map_markup(points, width, height))
+    )
 }
 
 /// The map's SVG markup. Latitude runs up the page and longitude across it. A single position, or positions that
@@ -141,7 +142,9 @@ pub fn map_markup(points: &[(String, LatLng)], width: u32, height: u32) -> Strin
     let mut svg = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\">"
     );
-    svg.push_str(&format!("<rect width=\"{width}\" height=\"{height}\" fill=\"#fff\"/>"));
+    svg.push_str(&format!(
+        "<rect width=\"{width}\" height=\"{height}\" fill=\"#fff\"/>"
+    ));
     svg.push_str(&format!(
         "<path d=\"M{margin},{margin} V{} H{}\" stroke=\"#555\" fill=\"none\"/>",
         h - margin,
@@ -150,7 +153,9 @@ pub fn map_markup(points: &[(String, LatLng)], width: u32, height: u32) -> Strin
     for (label, point) in points {
         let x = place(point.lng, lng_lo, lng_hi, margin, w - margin);
         let y = h - place(point.lat, lat_lo, lat_hi, margin, h - margin);
-        svg.push_str(&format!("<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"#1d4ed8\"/>"));
+        svg.push_str(&format!(
+            "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"5\" fill=\"#1d4ed8\"/>"
+        ));
         svg.push_str(&format!(
             "<text x=\"{:.1}\" y=\"{:.1}\" font-size=\"11\">{}</text>",
             x + 7.0,
@@ -174,7 +179,9 @@ fn place(value: f64, lo: f64, hi: f64, start: f64, end: f64) -> f64 {
 fn bounds(values: &[f64]) -> (f64, f64) {
     values
         .iter()
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(*v), hi.max(*v)))
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
+            (lo.min(*v), hi.max(*v))
+        })
 }
 
 fn xml_escape(text: &str) -> String {
@@ -189,7 +196,9 @@ fn percent_encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(byte as char),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(byte as char)
+            }
             _ => out.push_str(&format!("%{byte:02X}")),
         }
     }
@@ -216,7 +225,8 @@ pub fn screen(st: &OverviewState, now_seconds: u64) -> UITree<Msg> {
         c.heading(2, "Fleet".to_string());
         c.text("Each vehicle's newest position. The feed is read when you refresh it.".to_string());
         c.button("Load fleet").on_click(msg(OverviewMsg::Load));
-        c.button("Refresh positions").on_click(msg(OverviewMsg::Refresh));
+        c.button("Refresh positions")
+            .on_click(msg(OverviewMsg::Refresh));
         match &vehicles {
             Slot::Ready(list) if list.items.is_empty() => {
                 c.text("No vehicles yet.".to_string());
@@ -247,7 +257,8 @@ pub fn screen(st: &OverviewState, now_seconds: u64) -> UITree<Msg> {
                 for position in &newest {
                     let plate = plate_of(vehicle_list.as_ref(), &position.vehicle);
                     let age = age_text(now_seconds, position.ts);
-                    let stale = now_seconds.saturating_sub((position.ts / 1000).max(0) as u64) > STALE_AFTER_SECONDS;
+                    let stale = now_seconds.saturating_sub((position.ts / 1000).max(0) as u64)
+                        > STALE_AFTER_SECONDS;
                     c.text(format!(
                         "{plate}: {:.5}, {:.5}, {} km/h, last seen {age}{}.",
                         position.pos.lat,
@@ -257,7 +268,10 @@ pub fn screen(st: &OverviewState, now_seconds: u64) -> UITree<Msg> {
                     ));
                     points.push((plate, position.pos));
                 }
-                let alt = format!("Map of {} vehicles by latitude and longitude, listed above.", points.len());
+                let alt = format!(
+                    "Map of {} vehicles by latitude and longitude, listed above.",
+                    points.len()
+                );
                 c.image(map_svg(&points, 480, 320), alt);
             }
             Slot::Loading(_) => {
@@ -329,7 +343,10 @@ mod tests {
 
     #[test]
     fn a_single_position_sits_in_the_middle_of_the_map() {
-        let (x, y) = (place(5.0, 5.0, 5.0, 24.0, 176.0), place(5.0, 5.0, 5.0, 24.0, 76.0));
+        let (x, y) = (
+            place(5.0, 5.0, 5.0, 24.0, 176.0),
+            place(5.0, 5.0, 5.0, 24.0, 76.0),
+        );
         assert_eq!((x, y), (100.0, 50.0));
     }
 
@@ -349,6 +366,9 @@ mod tests {
 
     #[test]
     fn a_malformed_feed_is_a_decode_error_not_a_panic() {
-        assert!(matches!(decode_positions("not json"), Err(ApiError::Decode(_))));
+        assert!(matches!(
+            decode_positions("not json"),
+            Err(ApiError::Decode(_))
+        ));
     }
 }

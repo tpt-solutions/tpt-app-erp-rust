@@ -143,11 +143,15 @@ pub fn screen(state: &AvailabilityState) -> UITree<Msg> {
     let from = state.from.get();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Availability".to_string());
-        c.text("Saleable plants ready by the date, by batch. Each figure is unreserved plants.".to_string());
+        c.text(
+            "Saleable plants ready by the date, by batch. Each figure is unreserved plants."
+                .to_string(),
+        );
         c.input(from)
             .aria("label", "Ready by (YYYY-MM-DD)")
             .on_input(|v| msg(AvailabilityMsg::From(v)));
-        c.button("Load availability").on_click(msg(AvailabilityMsg::Load));
+        c.button("Load availability")
+            .on_click(msg(AvailabilityMsg::Load));
         match &slot {
             Slot::Ready(report) if report.availability.is_empty() => {
                 c.text("Nothing is ready by that date.".to_string());

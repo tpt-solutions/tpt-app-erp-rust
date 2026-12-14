@@ -142,18 +142,28 @@ fn send(state: &AppState, body: String) {
     let post = st.post.clone();
     let reload_state = state.clone();
     let done = "Recorded the payment.".to_string();
-    call_server(state, Method::Post, "/ap/payments".to_string(), Some(body), move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(done));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        "/ap/payments".to_string(),
+        Some(body),
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(done));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The approved bills a payment may be made against.
 pub fn payable(bills: &Bills) -> Vec<&Bill> {
-    bills.bills.iter().filter(|b| b.status == "approved").collect()
+    bills
+        .bills
+        .iter()
+        .filter(|b| b.status == "approved")
+        .collect()
 }
 
 /// Check the payment form and build the body. The bill must be chosen, the amount a positive money figure, the date a
@@ -163,8 +173,9 @@ pub fn payment_request(draft: &PaymentDraft) -> Result<String, String> {
     if bill.is_empty() {
         return Err("Choose the bill to pay.".into());
     }
-    let amount = check_amount(&draft.amount)
-        .map_err(|_| "Enter the amount to pay as a money figure, for example 480.00.".to_string())?;
+    let amount = check_amount(&draft.amount).map_err(|_| {
+        "Enter the amount to pay as a money figure, for example 480.00.".to_string()
+    })?;
     if amount.is_zero() || amount.is_sign_negative() {
         return Err("The amount to pay must be more than zero.".into());
     }
@@ -195,21 +206,29 @@ pub fn screen(st: &PaymentState) -> UITree<Msg> {
     let in_flight = matches!(post, Post::InFlight);
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Pay a bill".to_string());
-        c.button("Load approved bills").on_click(msg(PaymentMsg::Load));
+        c.button("Load approved bills")
+            .on_click(msg(PaymentMsg::Load));
         match &bills {
             Slot::Ready(list) => {
                 let choices = payable(list);
                 if choices.is_empty() {
                     c.text("No approved bills are waiting to be paid.".to_string());
                 } else {
-                    let options = std::iter::once(("".to_string(), "Choose a bill".to_string())).chain(
-                        choices.iter().map(|b| {
-                            (plain(&b.id), format!("{} ({})", b.vendor_ref, crate::bill::total_text(&b.total)))
-                        }),
-                    );
+                    let options = std::iter::once(("".to_string(), "Choose a bill".to_string()))
+                        .chain(choices.iter().map(|b| {
+                            (
+                                plain(&b.id),
+                                format!("{} ({})", b.vendor_ref, crate::bill::total_text(&b.total)),
+                            )
+                        }));
                     c.select(options, draft.bill.clone())
                         .aria("label", "Bill to pay")
-                        .on_input(|text| msg(PaymentMsg::Typed { field: "bill", text }));
+                        .on_input(|text| {
+                            msg(PaymentMsg::Typed {
+                                field: "bill",
+                                text,
+                            })
+                        });
                 }
             }
             Slot::Loading(_) => {
@@ -222,7 +241,11 @@ pub fn screen(st: &PaymentState) -> UITree<Msg> {
         }
         let fields: [(&'static str, &str, &str); 3] = [
             ("amount", "Amount to pay", draft.amount.as_str()),
-            ("method", "Method (as the server names it)", draft.method.as_str()),
+            (
+                "method",
+                "Method (as the server names it)",
+                draft.method.as_str(),
+            ),
             ("date", "Payment date (YYYY-MM-DD)", draft.date.as_str()),
         ];
         for (field, label, value) in fields {
@@ -283,7 +306,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(body["allocations"][0]["bill"], json!("b1"));
-        assert_eq!(body["allocations"][0]["amount"], json!({ "amount": "480.00", "currency": "USD" }));
+        assert_eq!(
+            body["allocations"][0]["amount"],
+            json!({ "amount": "480.00", "currency": "USD" })
+        );
         assert_eq!(body["method"], json!("bank_transfer"));
         assert_eq!(body["date"], json!("2026-12-15"));
     }
@@ -305,7 +331,10 @@ mod tests {
             {"id":"b3","vendor":"v2","vendor_ref":"INV-3","status":"paid","total":{"amount":"30","currency":"USD"}}
         ]}"#;
         let list = decode(text).expect("the server shape decodes");
-        let offered: Vec<&str> = payable(&list).iter().map(|b| b.vendor_ref.as_str()).collect();
+        let offered: Vec<&str> = payable(&list)
+            .iter()
+            .map(|b| b.vendor_ref.as_str())
+            .collect();
         assert_eq!(offered, vec!["INV-1"]);
     }
 

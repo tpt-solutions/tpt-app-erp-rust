@@ -91,7 +91,11 @@ impl Module for BillingModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Billing", "/subs/billing", Access::Roles(BILLING_ROLES))]
+        vec![NavLink::new(
+            "Billing",
+            "/subs/billing",
+            Access::Roles(BILLING_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -114,7 +118,8 @@ impl Module for BillingModule {
             BillingMsg::Load => {
                 let id = st.id.get().trim().to_string();
                 if id.is_empty() {
-                    st.post.set(Post::Failed("Enter the billing run id.".into()));
+                    st.post
+                        .set(Post::Failed("Enter the billing run id.".into()));
                 } else {
                     st.post.set(Post::Idle);
                     load_run(state, &id);
@@ -145,19 +150,25 @@ fn start(state: &AppState) {
     st.post.set(Post::InFlight);
     let post = st.post.clone();
     let loader = state.clone();
-    call_server(state, Method::Post, "/subs/billing-runs".into(), None, move |result| match result {
-        Ok(text) => match serde_json::from_str::<Value>(&text)
-            .ok()
-            .and_then(|v| v.get("id").map(plain))
-        {
-            Some(id) if !id.is_empty() => {
-                post.set(Post::Idle);
-                load_run(&loader, &id);
-            }
-            _ => post.set(Post::Failed("The server did not name the run.".into())),
+    call_server(
+        state,
+        Method::Post,
+        "/subs/billing-runs".into(),
+        None,
+        move |result| match result {
+            Ok(text) => match serde_json::from_str::<Value>(&text)
+                .ok()
+                .and_then(|v| v.get("id").map(plain))
+            {
+                Some(id) if !id.is_empty() => {
+                    post.set(Post::Idle);
+                    load_run(&loader, &id);
+                }
+                _ => post.set(Post::Failed("The server did not name the run.".into())),
+            },
+            Err(error) => post.set(Post::Failed(error.user_message())),
         },
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    );
 }
 
 /// The billing screen body.
@@ -169,7 +180,9 @@ pub fn screen(st: &BillingState) -> UITree<Msg> {
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Billing".to_string());
         c.text("Start a billing run for today, or load an earlier run by its id.".to_string());
-        let start = c.button("Start billing run").on_click(msg(BillingMsg::Start));
+        let start = c
+            .button("Start billing run")
+            .on_click(msg(BillingMsg::Start));
         if in_flight {
             start.attr("disabled", "disabled");
         }
@@ -209,7 +222,9 @@ pub fn screen(st: &BillingState) -> UITree<Msg> {
                         t.heading(3, "Not billed".to_string());
                         t.data_grid(
                             ["Subscription", "Reason"],
-                            run.failures.iter().map(|f| [plain(&f.subscription), f.reason.clone()]),
+                            run.failures
+                                .iter()
+                                .map(|f| [plain(&f.subscription), f.reason.clone()]),
                         );
                     }))
                     .class("table-scroll");

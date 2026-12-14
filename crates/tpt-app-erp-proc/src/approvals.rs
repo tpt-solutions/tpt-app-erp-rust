@@ -82,7 +82,11 @@ impl Module for ApprovalModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Approvals", "/proc/approvals", Access::Roles(APPROVER_ROLES))]
+        vec![NavLink::new(
+            "Approvals",
+            "/proc/approvals",
+            Access::Roles(APPROVER_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -112,7 +116,12 @@ pub fn approvals_of(state: &AppState) -> Rc<ApprovalState> {
 }
 
 fn load(state: &AppState) {
-    Report::load(&approvals_of(state).list, state, "/proc/requisitions", decode);
+    Report::load(
+        &approvals_of(state).list,
+        state,
+        "/proc/requisitions",
+        decode,
+    );
 }
 
 /// Approve or reject one requisition, then reload the queue. The reload happens only when the server accepts.
@@ -123,15 +132,26 @@ fn decide(state: &AppState, id: &str, approve: bool) {
     let path = format!("/proc/requisitions/{}/{verb}", percent_encode(id));
     let post = st.post.clone();
     let reload_state = state.clone();
-    call_server(state, Method::Post, path, None, move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(
-                if approve { "Approved the requisition." } else { "Rejected the requisition." }.into(),
-            ));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        None,
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(
+                    if approve {
+                        "Approved the requisition."
+                    } else {
+                        "Rejected the requisition."
+                    }
+                    .into(),
+                ));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The approval queue body: the submitted requisitions, each with approve and reject.
@@ -155,15 +175,21 @@ pub fn screen(st: &ApprovalState) -> UITree<Msg> {
                 }
                 for req in waiting {
                     let id = plain(&req.id);
-                    let who = req.requester.clone().unwrap_or_else(|| "no requester".into());
+                    let who = req
+                        .requester
+                        .clone()
+                        .unwrap_or_else(|| "no requester".into());
                     c.text(format!(
                         "Requisition {id} from {who}, needed by {}, estimate {}.",
                         plain(&req.needed_by),
                         money_text(&req.estimate)
                     ));
-                    let approve = c
-                        .button(format!("Approve requisition {id}"))
-                        .on_click(msg(ApprovalMsg::Decide { id: id.clone(), approve: true }));
+                    let approve = c.button(format!("Approve requisition {id}")).on_click(msg(
+                        ApprovalMsg::Decide {
+                            id: id.clone(),
+                            approve: true,
+                        },
+                    ));
                     if in_flight {
                         approve.attr("disabled", "disabled");
                     }

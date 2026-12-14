@@ -73,7 +73,11 @@ impl Module for ArrearsModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Arrears", "/re/arrears", Access::Roles(ARREARS_ROLES))]
+        vec![NavLink::new(
+            "Arrears",
+            "/re/arrears",
+            Access::Roles(ARREARS_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -108,16 +112,22 @@ pub fn load(state: &AppState, arrears: &Rc<ArrearsState>) {
     arrears.report.set(Slot::Loading(generation));
     let report = arrears.report.clone();
     let latest = Rc::clone(arrears);
-    request(state, Method::Get, "/re/arrears".into(), None, move |result| {
-        let outcome = result.and_then(|text| decode(&text));
-        if latest.generation.get() != generation {
-            return;
-        }
-        report.set(match outcome {
-            Ok(rows) => Slot::Ready(rows),
-            Err(error) => Slot::Failed(error),
-        });
-    });
+    request(
+        state,
+        Method::Get,
+        "/re/arrears".into(),
+        None,
+        move |result| {
+            let outcome = result.and_then(|text| decode(&text));
+            if latest.generation.get() != generation {
+                return;
+            }
+            report.set(match outcome {
+                Ok(rows) => Slot::Ready(rows),
+                Err(error) => Slot::Failed(error),
+            });
+        },
+    );
 }
 
 /// The arrears screen body.
@@ -136,7 +146,8 @@ pub fn screen(arrears: &ArrearsState) -> UITree<Msg> {
                 c.with(UITree::container(|t: &mut ContainerBuilder<Msg>| {
                     t.data_grid(
                         ["Lease", "Balance owed"],
-                        rows.iter().map(|r| [r.lease.clone(), money_text(&r.balance)]),
+                        rows.iter()
+                            .map(|r| [r.lease.clone(), money_text(&r.balance)]),
                     );
                 }))
                 .class("table-scroll");

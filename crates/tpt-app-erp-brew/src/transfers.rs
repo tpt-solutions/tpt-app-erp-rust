@@ -126,7 +126,12 @@ pub fn transfer_of(state: &AppState) -> Rc<TransferState> {
 }
 
 fn load(state: &AppState) {
-    Report::load(&transfer_of(state).transfers, state, "/brew/transfers", decode);
+    Report::load(
+        &transfer_of(state).transfers,
+        state,
+        "/brew/transfers",
+        decode,
+    );
 }
 
 /// Post the transfer, then reload the list. The reload happens only when the server accepts it.
@@ -142,13 +147,19 @@ fn send(state: &AppState, body: String) {
         draft.from.trim(),
         draft.to.trim()
     );
-    call_server(state, Method::Post, "/brew/transfers".to_string(), Some(body), move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(done));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        "/brew/transfers".to_string(),
+        Some(body),
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(done));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// Check the transfer form and build the body. The vessel ids must be filled in and the litres a positive number. The
@@ -282,7 +293,8 @@ mod tests {
 
     #[test]
     fn the_transfer_list_decodes_each_transfer() {
-        let text = r#"{"transfers":[{"id":"t1","from":"v1","to":"v2","litres":"100","batch":"b1"}]}"#;
+        let text =
+            r#"{"transfers":[{"id":"t1","from":"v1","to":"v2","litres":"100","batch":"b1"}]}"#;
         let list = decode(text).expect("the server shape decodes");
         assert_eq!(plain(&list.transfers[0].litres), "100");
     }

@@ -23,7 +23,14 @@ pub const BOARD_ROLES: &[&str] = &["viewer", "rep", "sales_manager", "admin"];
 pub const MOVE_ROLES: &[&str] = &["rep", "sales_manager", "admin"];
 
 /// The stages in pipeline order, as the server names them.
-pub const STAGES: &[&str] = &["Prospecting", "Qualification", "Proposal", "Negotiation", "Won", "Lost"];
+pub const STAGES: &[&str] = &[
+    "Prospecting",
+    "Qualification",
+    "Proposal",
+    "Negotiation",
+    "Won",
+    "Lost",
+];
 
 /// One deal on the board. Only the fields the board shows are read.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -85,7 +92,11 @@ impl Module for BoardModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Deal board", "/crm/board", Access::Roles(BOARD_ROLES))]
+        vec![NavLink::new(
+            "Deal board",
+            "/crm/board",
+            Access::Roles(BOARD_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -133,13 +144,19 @@ fn move_deal(state: &AppState, id: &str, to: &str) {
     let post = st.post.clone();
     let reload_state = state.clone();
     let target = to.to_string();
-    call_server(state, Method::Post, path, Some(body), move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(format!("Moved the deal to {target}.")));
-            load(&reload_state);
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        Some(body),
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(format!("Moved the deal to {target}.")));
+                load(&reload_state);
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The board body: one column per stage, each deal with the stages it may move to.
@@ -154,7 +171,8 @@ pub fn screen(st: &BoardState, can_move: bool) -> UITree<Msg> {
         match &slot {
             Slot::Ready(deals) => {
                 for stage in STAGES {
-                    let in_stage: Vec<&Deal> = deals.deals.iter().filter(|d| d.stage == *stage).collect();
+                    let in_stage: Vec<&Deal> =
+                        deals.deals.iter().filter(|d| d.stage == *stage).collect();
                     c.heading(3, format!("{stage} ({})", in_stage.len()));
                     if in_stage.is_empty() {
                         c.text("No deals.".to_string());

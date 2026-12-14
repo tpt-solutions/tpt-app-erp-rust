@@ -17,7 +17,13 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
 /// Who may read a project's budget. Mirrors the server's `VIEW_ROLES` for `psa`.
-pub const BUDGET_ROLES: &[&str] = &["viewer", "consultant", "finance", "project_manager", "admin"];
+pub const BUDGET_ROLES: &[&str] = &[
+    "viewer",
+    "consultant",
+    "finance",
+    "project_manager",
+    "admin",
+];
 
 /// A project's budget figures, as money on the wire.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -101,7 +107,8 @@ pub fn screen(st: &BudgetState, id: &str) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Project budget".to_string());
-        c.button("Load budget").on_click(msg(BudgetMsg::Load(id.clone())));
+        c.button("Load budget")
+            .on_click(msg(BudgetMsg::Load(id.clone())));
         match &slot {
             Slot::Ready(budget) if asked == id => {
                 c.text(format!("Budget {}.", money_text(&budget.budget)));

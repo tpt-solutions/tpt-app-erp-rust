@@ -8,7 +8,9 @@ pub mod depreciation;
 pub mod register;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Accountants own the register and run depreciation.
 const ACCOUNTANT: &[&str] = &["accountant", "admin"];

@@ -76,7 +76,11 @@ impl Module for ApprovalModule {
     }
 
     fn nav(&self) -> Vec<NavLink> {
-        vec![NavLink::new("Approvals", "/psa/approvals", Access::Roles(APPROVER_ROLES))]
+        vec![NavLink::new(
+            "Approvals",
+            "/psa/approvals",
+            Access::Roles(APPROVER_ROLES),
+        )]
     }
 
     fn screens(&self, state: &AppState) -> Vec<Screen> {
@@ -115,20 +119,31 @@ fn decide(state: &AppState, id: &str, approve: bool) {
     let path = format!("/psa/timesheets/{}/{verb}", percent_encode(id));
     let post = st.post.clone();
     let reload_state = state.clone();
-    call_server(state, Method::Post, path, None, move |result| match result {
-        Ok(_) => {
-            post.set(Post::Done(
-                if approve { "Approved the timesheet." } else { "Rejected the timesheet." }.into(),
-            ));
-            Report::load(
-                &approvals_of(&reload_state).list,
-                &reload_state,
-                "/psa/timesheets",
-                decode,
-            );
-        }
-        Err(error) => post.set(Post::Failed(error.user_message())),
-    });
+    call_server(
+        state,
+        Method::Post,
+        path,
+        None,
+        move |result| match result {
+            Ok(_) => {
+                post.set(Post::Done(
+                    if approve {
+                        "Approved the timesheet."
+                    } else {
+                        "Rejected the timesheet."
+                    }
+                    .into(),
+                ));
+                Report::load(
+                    &approvals_of(&reload_state).list,
+                    &reload_state,
+                    "/psa/timesheets",
+                    decode,
+                );
+            }
+            Err(error) => post.set(Post::Failed(error.user_message())),
+        },
+    );
 }
 
 /// The approvals screen body.
@@ -138,7 +153,9 @@ pub fn screen(st: &ApprovalState) -> UITree<Msg> {
     let in_flight = matches!(post, Post::InFlight);
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Timesheet approvals".to_string());
-        c.text("Submitted timesheets, by consultant and week. Approve or reject each one.".to_string());
+        c.text(
+            "Submitted timesheets, by consultant and week. Approve or reject each one.".to_string(),
+        );
         c.button("Load timesheets").on_click(msg(ApprovalMsg::Load));
         match &slot {
             Slot::Ready(sheets) => {
@@ -154,9 +171,12 @@ pub fn screen(st: &ApprovalState) -> UITree<Msg> {
                     let id = plain(&sheet.id);
                     let who = format!("{} week of {}", sheet.consultant, plain(&sheet.week));
                     c.text(who.clone());
-                    let approve = c
-                        .button(format!("Approve {who}"))
-                        .on_click(msg(ApprovalMsg::Decide { id: id.clone(), approve: true }));
+                    let approve =
+                        c.button(format!("Approve {who}"))
+                            .on_click(msg(ApprovalMsg::Decide {
+                                id: id.clone(),
+                                approve: true,
+                            }));
                     if in_flight {
                         approve.attr("disabled", "disabled");
                     }

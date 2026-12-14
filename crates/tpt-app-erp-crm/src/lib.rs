@@ -12,7 +12,9 @@ pub mod lead;
 pub mod pipeline;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Routes, Served,
+};
 
 /// Reps work accounts, leads and deals; sales managers also move deals and win them. Mirrors the
 /// server's `REP_ROLES` and `MANAGER_ROLES` in tpt-erp-rust (`examples/crm/src/lib.rs`).

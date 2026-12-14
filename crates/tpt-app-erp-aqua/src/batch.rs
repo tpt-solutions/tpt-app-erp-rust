@@ -124,7 +124,12 @@ impl Module for BatchModule {
                 let base = format!("/aqua/batches/{}", percent_encode(id));
                 Report::load(&st.batch, state, &base, decode_batch);
                 Report::load(&st.series, state, &format!("{base}/series"), decode_series);
-                Report::load(&st.performance, state, &format!("{base}/performance"), decode_performance);
+                Report::load(
+                    &st.performance,
+                    state,
+                    &format!("{base}/performance"),
+                    decode_performance,
+                );
             }
         }
         Update::Stay
@@ -194,17 +199,23 @@ fn series_block(c: &mut ContainerBuilder<Msg>, slot: &Slot<BatchSeries>) {
             chart_block(
                 c,
                 "Mean weight",
-                series_of("Mean weight (g)", &data.points, |p| decimal_of(&p.mean_weight_g)),
+                series_of("Mean weight (g)", &data.points, |p| {
+                    decimal_of(&p.mean_weight_g)
+                }),
             );
             chart_block(
                 c,
                 "Feed given",
-                series_of("Feed given (kg, cumulative)", &data.points, |p| decimal_of(&p.feed_kg)),
+                series_of("Feed given (kg, cumulative)", &data.points, |p| {
+                    decimal_of(&p.feed_kg)
+                }),
             );
             chart_block(
                 c,
                 "Deaths",
-                series_of("Deaths (cumulative)", &data.points, |p| decimal_of(&p.deaths)),
+                series_of("Deaths (cumulative)", &data.points, |p| {
+                    decimal_of(&p.deaths)
+                }),
             );
         }
         Slot::Loading(_) => {
@@ -226,7 +237,8 @@ pub fn screen(st: &BatchState, id: &str) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Batch".to_string());
-        c.button("Load batch").on_click(msg(BatchMsg::Load(id.clone())));
+        c.button("Load batch")
+            .on_click(msg(BatchMsg::Load(id.clone())));
         match &batch {
             Slot::Ready(record) if asked == id && plain(&record.id) == id => {
                 c.heading(3, format!("{}, batch {id}", record.species));
@@ -246,8 +258,14 @@ pub fn screen(st: &BatchState, id: &str) -> UITree<Msg> {
                 c.heading(3, "Performance".to_string());
                 match &performance {
                     Slot::Ready(p) => {
-                        c.text(format!("Survival {}.", ratio_text(&p.survival, "", "no stocked count")));
-                        c.text(format!("Biomass {}.", ratio_text(&p.biomass_kg, " kg", "no weight yet")));
+                        c.text(format!(
+                            "Survival {}.",
+                            ratio_text(&p.survival, "", "no stocked count")
+                        ));
+                        c.text(format!(
+                            "Biomass {}.",
+                            ratio_text(&p.biomass_kg, " kg", "no weight yet")
+                        ));
                         c.text(format!("Feed given {} kg.", plain(&p.feed_kg)));
                         c.text(format!(
                             "Feed conversion {}.",
@@ -255,7 +273,11 @@ pub fn screen(st: &BatchState, id: &str) -> UITree<Msg> {
                         ));
                         c.text(format!(
                             "Specific growth {}.",
-                            ratio_text(&p.specific_growth_pct_per_day, " percent a day", "needs a day and a weight gain")
+                            ratio_text(
+                                &p.specific_growth_pct_per_day,
+                                " percent a day",
+                                "needs a day and a weight gain"
+                            )
                         ));
                     }
                     Slot::Loading(_) => {
@@ -316,7 +338,10 @@ mod tests {
     #[test]
     fn the_growth_chart_leaves_out_a_day_with_no_weight() {
         let data = decode_series(SERIES).expect("the server shape decodes");
-        let growth = series_of("Mean weight (g)", &data.points, |p| decimal_of(&p.mean_weight_g)).unwrap();
+        let growth = series_of("Mean weight (g)", &data.points, |p| {
+            decimal_of(&p.mean_weight_g)
+        })
+        .unwrap();
         assert_eq!(growth.points().len(), 2);
         assert_eq!(growth.points()[1].y, "8.25".parse::<Decimal>().unwrap());
     }
@@ -338,19 +363,27 @@ mod tests {
             feed_kg: Value::Null,
             deaths: Value::Null,
         }];
-        assert!(series_of("Mean weight", &points, |p| decimal_of(&p.mean_weight_g))
-            .unwrap_err()
-            .contains("not a day"));
+        assert!(
+            series_of("Mean weight", &points, |p| decimal_of(&p.mean_weight_g))
+                .unwrap_err()
+                .contains("not a day")
+        );
     }
 
     #[test]
     fn a_malformed_series_is_a_decode_error_not_a_panic() {
-        assert!(matches!(decode_series("not json"), Err(ApiError::Decode(_))));
+        assert!(matches!(
+            decode_series("not json"),
+            Err(ApiError::Decode(_))
+        ));
     }
 
     #[test]
     fn a_null_ratio_says_it_is_not_yet_with_the_reason() {
-        assert_eq!(ratio_text(&Value::Null, "", "no weight gain yet"), "not yet (no weight gain yet)");
+        assert_eq!(
+            ratio_text(&Value::Null, "", "no weight gain yet"),
+            "not yet (no weight gain yet)"
+        );
         assert_eq!(ratio_text(&serde_json::json!(1.25), " kg", "x"), "1.25 kg");
     }
 

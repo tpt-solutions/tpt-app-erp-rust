@@ -115,13 +115,26 @@ pub fn map_of(state: &AppState) -> Rc<MapState> {
 
 /// Build the grid for a window: one row per berth in dock order, and each holding stay placed on its days. The window
 /// start is the typed date, or today when it is blank or not a date (the screen says which it used).
-pub fn grid_for(berths: &Berths, stays: &Stays, from: &str) -> Result<(BookingGrid, String), String> {
-    let start_text = if from.trim().is_empty() { today() } else { from.trim().to_string() };
-    let (window_start, days) = window(&start_text)
-        .ok_or_else(|| "Enter the start date as YYYY-MM-DD.".to_string())?;
+pub fn grid_for(
+    berths: &Berths,
+    stays: &Stays,
+    from: &str,
+) -> Result<(BookingGrid, String), String> {
+    let start_text = if from.trim().is_empty() {
+        today()
+    } else {
+        from.trim().to_string()
+    };
+    let (window_start, days) =
+        window(&start_text).ok_or_else(|| "Enter the start date as YYYY-MM-DD.".to_string())?;
     let mut ordered: Vec<&Berth> = berths.berths.iter().collect();
-    ordered.sort_by(|a, b| (a.dock.as_str(), a.name.as_str()).cmp(&(b.dock.as_str(), b.name.as_str())));
-    let resources: Vec<String> = ordered.iter().map(|b| format!("{}, {}", b.dock, b.name)).collect();
+    ordered.sort_by(|a, b| {
+        (a.dock.as_str(), a.name.as_str()).cmp(&(b.dock.as_str(), b.name.as_str()))
+    });
+    let resources: Vec<String> = ordered
+        .iter()
+        .map(|b| format!("{}, {}", b.dock, b.name))
+        .collect();
     let mut bookings = Vec::new();
     for stay in stays.bookings.iter().filter(|s| holds_berth(&s.status)) {
         let berth = plain(&stay.berth);
@@ -150,7 +163,10 @@ pub fn screen(st: &MapState) -> UITree<Msg> {
     let from = st.from.get();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Berth map".to_string());
-        c.text("Berths by dock for fourteen days. Each cell names the vessel in the berth that day.".to_string());
+        c.text(
+            "Berths by dock for fourteen days. Each cell names the vessel in the berth that day."
+                .to_string(),
+        );
         c.input(from.clone())
             .aria("label", "Start date (YYYY-MM-DD)")
             .on_input(|text| msg(MapMsg::Typed(text)));
@@ -233,7 +249,10 @@ mod tests {
         };
         let (grid, used) = grid_for(&berths, &stays, "2026-12-01").expect("the grid builds");
         assert_eq!(used, "2026-12-01");
-        assert_eq!(grid.resources, vec!["East, B2".to_string(), "West, A1".to_string()]);
+        assert_eq!(
+            grid.resources,
+            vec!["East, B2".to_string(), "West, A1".to_string()]
+        );
         // The stay is in row 0 (East, B2) on the 2nd and 3rd.
         assert_eq!(grid.cell(0, 1).len(), 1);
         assert_eq!(grid.cell(0, 2).len(), 1);

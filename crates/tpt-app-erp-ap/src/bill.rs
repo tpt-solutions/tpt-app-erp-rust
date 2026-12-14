@@ -137,7 +137,8 @@ pub fn screen(st: &BillState, id: &str, mounted: &[&str]) -> UITree<Msg> {
     let id = id.to_string();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Bill and match".to_string());
-        c.button("Load bill").on_click(msg(BillMsg::Load(id.clone())));
+        c.button("Load bill")
+            .on_click(msg(BillMsg::Load(id.clone())));
         match &bill {
             Slot::Ready(record) if asked == id && plain(&record.id) == id => {
                 c.heading(3, format!("Bill {}", record.vendor_ref));
@@ -148,7 +149,8 @@ pub fn screen(st: &BillState, id: &str, mounted: &[&str]) -> UITree<Msg> {
                     plain(&record.status)
                 ));
                 if let Some(href) = link_to(mounted, "/ap/bills/:id/edit", &[("id", id.as_str())]) {
-                    c.button("Open the bill editor").on_click(Msg::Navigate(href));
+                    c.button("Open the bill editor")
+                        .on_click(Msg::Navigate(href));
                 }
                 c.heading(3, "Match".to_string());
                 match &matched {
@@ -222,7 +224,10 @@ mod tests {
     fn a_matched_bill_says_so_without_a_reason() {
         let text = r#"{"bill":"b1","po":"po1","receipt":"r1","variances":[],"matched":true}"#;
         let answer = decode_match(text).expect("the server shape decodes");
-        assert_eq!(match_line(&answer), "Matched to the purchase order and the receipt.");
+        assert_eq!(
+            match_line(&answer),
+            "Matched to the purchase order and the receipt."
+        );
     }
 
     #[test]

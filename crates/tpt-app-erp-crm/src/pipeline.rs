@@ -158,7 +158,8 @@ pub fn load_stages(state: &AppState, pipeline: &Rc<PipelineState>) {
     let generation = pipeline.stages.start();
     let held = Rc::clone(pipeline);
     request(state, "/crm/pipeline".into(), move |result| {
-        held.stages.settle(generation, result.and_then(|text| decode_stages(&text)));
+        held.stages
+            .settle(generation, result.and_then(|text| decode_stages(&text)));
     });
 }
 
@@ -167,7 +168,8 @@ pub fn load_forecast(state: &AppState, pipeline: &Rc<PipelineState>) {
     let generation = pipeline.forecast.start();
     let held = Rc::clone(pipeline);
     request(state, "/crm/forecast".into(), move |result| {
-        held.forecast.settle(generation, result.and_then(|text| decode_forecast(&text)));
+        held.forecast
+            .settle(generation, result.and_then(|text| decode_forecast(&text)));
     });
 }
 
@@ -177,7 +179,8 @@ pub fn pipeline_screen(pipeline: &PipelineState) -> UITree<Msg> {
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Pipeline".to_string());
         c.text("Deals by stage. The server computes every figure.".to_string());
-        c.button("Load pipeline").on_click(msg(PipelineMsg::LoadStages));
+        c.button("Load pipeline")
+            .on_click(msg(PipelineMsg::LoadStages));
         match &slot {
             Slot::Ready(stages) if stages.iter().all(|s| s.count == 0) => {
                 c.text("No deals in the pipeline.".to_string());
@@ -209,12 +212,22 @@ pub fn forecast_screen(pipeline: &PipelineState) -> UITree<Msg> {
     let slot = pipeline.forecast.slot.get();
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.heading(2, "Forecast".to_string());
-        c.text("Open deals weighted by their probability. The server computes every figure.".to_string());
-        c.button("Load forecast").on_click(msg(PipelineMsg::LoadForecast));
+        c.text(
+            "Open deals weighted by their probability. The server computes every figure."
+                .to_string(),
+        );
+        c.button("Load forecast")
+            .on_click(msg(PipelineMsg::LoadForecast));
         match &slot {
             Slot::Ready(forecast) => {
-                c.text(format!("Weighted forecast: {}", money_text(&forecast.forecast)));
-                c.text(format!("Open amount: {}", money_text(&forecast.open_amount)));
+                c.text(format!(
+                    "Weighted forecast: {}",
+                    money_text(&forecast.forecast)
+                ));
+                c.text(format!(
+                    "Open amount: {}",
+                    money_text(&forecast.open_amount)
+                ));
                 c.text(format!("Open deals: {}", forecast.open_deals));
             }
             Slot::Loading => {
@@ -250,17 +263,15 @@ fn decode_forecast(text: &str) -> Result<Forecast, ApiError> {
     serde_json::from_str(text).map_err(|e| ApiError::Decode(e.to_string()))
 }
 
-fn request(
-    state: &AppState,
-    path: String,
-    done: impl FnOnce(Result<String, ApiError>) + 'static,
-) {
+fn request(state: &AppState, path: String, done: impl FnOnce(Result<String, ApiError>) + 'static) {
     let api = ApiClient::new(config::API_BASE, state.transport.clone());
     let session = state.session.clone();
     let diagnostics = state.diagnostics.clone();
     let now = now_unix();
     spawn(async move {
-        let result = api.call_session(&session, now, Method::Get, &path, None).await;
+        let result = api
+            .call_session(&session, now, Method::Get, &path, None)
+            .await;
         if let Err(error) = &result {
             record_failure(&diagnostics, now, error);
         }
@@ -295,7 +306,13 @@ mod tests {
 
     #[test]
     fn malformed_reports_are_decode_errors_not_panics() {
-        assert!(matches!(decode_stages("not json"), Err(ApiError::Decode(_))));
-        assert!(matches!(decode_forecast("not json"), Err(ApiError::Decode(_))));
+        assert!(matches!(
+            decode_stages("not json"),
+            Err(ApiError::Decode(_))
+        ));
+        assert!(matches!(
+            decode_forecast("not json"),
+            Err(ApiError::Decode(_))
+        ));
     }
 }

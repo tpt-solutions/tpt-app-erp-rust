@@ -10,7 +10,9 @@ pub mod arrears;
 pub mod owner;
 
 use tpt_app_erp_core::app::Module;
-use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Property managers run the portfolio, leases and charges.
 const MANAGER: &[&str] = &["property_manager", "admin"];
