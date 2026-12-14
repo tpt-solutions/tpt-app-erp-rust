@@ -1224,6 +1224,40 @@ fn a_tenant_is_refused_the_arrears_and_sends_nothing() {
 }
 
 #[test]
+fn a_planner_reads_the_maintenance_backlog_by_priority_and_order() {
+    use tpt_app_erp_cmms::backlog::BacklogMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/cmms/backlog",
+        200,
+        r#"{"total":3,"by_priority":{"high":1,"normal":2},"work_orders":["w1","w2","w3"]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"p","tenant":"acme","roles":["planner"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(BacklogMsg::Load)));
+    let screen = render(&state, "/cmms/backlog");
+    assert!(all_text(&screen).contains("3 open work orders."), "{}", all_text(&screen));
+    let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"high 1".to_string()), "{rows:?}");
+    assert!(rows.contains(&"normal 2".to_string()), "{rows:?}");
+    assert!(rows.contains(&"w2".to_string()), "{rows:?}");
+    assert_accessible(&screen);
+}
+
+#[test]
+fn an_empty_backlog_says_so_and_a_viewer_is_refused() {
+    use tpt_app_erp_cmms::backlog::BacklogMsg;
+    let server = FakeServer::new();
+    server.answer("GET /api/cmms/backlog", 200, r#"{"total":0,"by_priority":{},"work_orders":[]}"#);
+    let planner = signed_in(&server, r#"{"sub":"p","tenant":"acme","roles":["planner"]}"#);
+    apply(&planner, &modules(), Msg::Module(Rc::new(BacklogMsg::Load)));
+    assert!(all_text(&render(&planner, "/cmms/backlog")).contains("No open work orders."));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    let refused = all_text(&render(&viewer, "/cmms/backlog"));
+    assert!(refused.contains("Not allowed"), "{refused}");
+}
+
+#[test]
 fn the_rent_write_roles_match_the_server_roles() {
     // The server's AGENT_ROLES (tpt-erp-rust examples/rent/src/lib.rs). The app once named "manager",
     // which the server never grants, and left out "rental_manager".

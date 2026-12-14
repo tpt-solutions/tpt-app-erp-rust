@@ -2,10 +2,13 @@
 //! meter readings.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the work order states, the parts stock issue
-//! and the cost totals. The technician's list (a handheld layout) and the backlog view are not
-//! built here.
+//! and the cost totals. The backlog is a read-only summary, built in [`backlog`]. The technician's
+//! list (a handheld layout) is not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod backlog;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Planners own assets, schedules and work orders.
 const PLANNER: &[&str] = &["planner", "admin"];
@@ -148,6 +151,12 @@ const WORK_ORDERS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[ASSETS, SCHEDULES, WORK_ORDERS];
 
 /// The maintenance module. Its id is `cmms`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("cmms", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "cmms",
+        vec![
+            Box::new(ResourceModule::new("cmms", RESOURCES)) as Box<dyn Module>,
+            Box::new(backlog::BacklogModule),
+        ],
+    )
 }
