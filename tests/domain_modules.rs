@@ -1054,9 +1054,15 @@ fn the_subscription_metrics_show_mrr_the_active_count_and_churn() {
     let state = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["viewer"]}"#);
     apply(&state, &modules(), Msg::Module(Rc::new(MetricsMsg::Load)));
     let text = all_text(&render(&state, "/subs/metrics"));
-    assert!(text.contains("Monthly recurring revenue: 120.00 USD"), "{text}");
+    assert!(
+        text.contains("Monthly recurring revenue: 120.00 USD"),
+        "{text}"
+    );
     assert!(text.contains("Active subscriptions: 4"), "{text}");
-    assert!(text.contains("Churn: 25.0% of subscriptions cancelled."), "{text}");
+    assert!(
+        text.contains("Churn: 25.0% of subscriptions cancelled."),
+        "{text}"
+    );
     assert_accessible(&render(&state, "/subs/metrics"));
     assert_eq!(server.requests("GET /api/subs/metrics").len(), 1);
 }
@@ -1076,17 +1082,37 @@ fn a_sales_manager_reads_the_pipeline_by_stage_and_the_forecast() {
         200,
         r#"{"forecast":{"amount":"120","currency":"USD"},"open_amount":{"amount":"400","currency":"USD"},"open_deals":3}"#,
     );
-    let state = signed_in(&server, r#"{"sub":"m","tenant":"acme","roles":["sales_manager"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(PipelineMsg::LoadStages)));
+    let state = signed_in(
+        &server,
+        r#"{"sub":"m","tenant":"acme","roles":["sales_manager"]}"#,
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(PipelineMsg::LoadStages)),
+    );
     let pipeline = render(&state, "/crm/pipeline");
-    let rows: Vec<String> = grid_rows(&pipeline).iter().map(|row| row.join(" ")).collect();
-    assert!(rows.contains(&"Prospecting 2 300.00 USD".to_string()), "{rows:?}");
+    let rows: Vec<String> = grid_rows(&pipeline)
+        .iter()
+        .map(|row| row.join(" "))
+        .collect();
+    assert!(
+        rows.contains(&"Prospecting 2 300.00 USD".to_string()),
+        "{rows:?}"
+    );
     assert!(rows.contains(&"Won 1 50.00 USD".to_string()), "{rows:?}");
     assert_accessible(&pipeline);
 
-    apply(&state, &modules(), Msg::Module(Rc::new(PipelineMsg::LoadForecast)));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(PipelineMsg::LoadForecast)),
+    );
     let forecast = all_text(&render(&state, "/crm/forecast"));
-    assert!(forecast.contains("Weighted forecast: 120.00 USD"), "{forecast}");
+    assert!(
+        forecast.contains("Weighted forecast: 120.00 USD"),
+        "{forecast}"
+    );
     assert!(forecast.contains("Open amount: 400.00 USD"), "{forecast}");
     assert!(forecast.contains("Open deals: 3"), "{forecast}");
     assert_accessible(&render(&state, "/crm/forecast"));
@@ -1102,7 +1128,11 @@ fn a_pipeline_with_no_deals_says_so() {
         r#"{"stages":[{"name":"Prospecting","count":0,"amount":{"amount":"0","currency":"USD"}}]}"#,
     );
     let state = signed_in(&server, r#"{"sub":"m","tenant":"acme","roles":["admin"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(PipelineMsg::LoadStages)));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(PipelineMsg::LoadStages)),
+    );
     assert!(all_text(&render(&state, "/crm/pipeline")).contains("No deals in the pipeline."));
 }
 
@@ -1127,7 +1157,10 @@ fn a_dispatcher_scores_a_stop_and_sees_the_reply() {
         200,
         r#"{"stop":"s1","score":42,"plugin_loaded":true}"#,
     );
-    let state = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#,
+    );
     for msg in [
         ScorerMsg::Stop("s1".into()),
         ScorerMsg::Weight("10".into()),
@@ -1140,7 +1173,8 @@ fn a_dispatcher_scores_a_stop_and_sees_the_reply() {
     assert_accessible(&render(&state, "/tms/score"));
     let sent = server.requests("POST /api/tms/dispatch/score");
     assert_eq!(sent.len(), 1);
-    let body: serde_json::Value = serde_json::from_str(sent[0].body.as_deref().expect("a body")).unwrap();
+    let body: serde_json::Value =
+        serde_json::from_str(sent[0].body.as_deref().expect("a body")).unwrap();
     assert_eq!(body["stop"], "s1");
     assert_eq!(body["weight"], 10, "the weight is sent as a whole number");
 }
@@ -1155,8 +1189,16 @@ fn a_missing_dispatch_plugin_shows_the_servers_message() {
         r#"{"error":"no dispatch plugin loaded"}"#,
     );
     let state = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["admin"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Stop("s1".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Weight("10".into()))));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(ScorerMsg::Stop("s1".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(ScorerMsg::Weight("10".into()))),
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Submit)));
     let text = all_text(&render(&state, "/tms/score"));
     assert!(text.contains("no dispatch plugin loaded"), "{text}");
@@ -1166,9 +1208,20 @@ fn a_missing_dispatch_plugin_shows_the_servers_message() {
 fn a_weight_that_is_not_a_whole_number_is_refused_without_a_request() {
     use tpt_app_erp_tms::scorer::ScorerMsg;
     let server = FakeServer::new();
-    let state = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Stop("s1".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Weight("ten".into()))));
+    let state = signed_in(
+        &server,
+        r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#,
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(ScorerMsg::Stop("s1".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(ScorerMsg::Weight("ten".into()))),
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(ScorerMsg::Submit)));
     let text = all_text(&render(&state, "/tms/score"));
     assert!(text.contains("Weight must be a whole number."), "{text}");
@@ -1193,7 +1246,10 @@ fn the_arrears_list_the_leases_and_what_each_owes() {
         r#"{"arrears":[{"lease":"l1","balance":{"amount":"120","currency":"USD"}},
             {"lease":"l2","balance":{"amount":"5.5","currency":"USD"}}]}"#,
     );
-    let state = signed_in(&server, r#"{"sub":"p","tenant":"acme","roles":["property_manager"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"p","tenant":"acme","roles":["property_manager"]}"#,
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(ArrearsMsg::Load)));
     let screen = render(&state, "/re/arrears");
     let text = all_text(&screen);
@@ -1209,7 +1265,10 @@ fn an_empty_arrears_list_says_no_lease_is_in_arrears() {
     use tpt_app_erp_re::arrears::ArrearsMsg;
     let server = FakeServer::new();
     server.answer("GET /api/re/arrears", 200, r#"{"arrears":[]}"#);
-    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["bookkeeper"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"b","tenant":"acme","roles":["bookkeeper"]}"#,
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(ArrearsMsg::Load)));
     assert!(all_text(&render(&state, "/re/arrears")).contains("No leases are in arrears."));
 }
@@ -1232,10 +1291,17 @@ fn a_planner_reads_the_maintenance_backlog_by_priority_and_order() {
         200,
         r#"{"total":3,"by_priority":{"high":1,"normal":2},"work_orders":["w1","w2","w3"]}"#,
     );
-    let state = signed_in(&server, r#"{"sub":"p","tenant":"acme","roles":["planner"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"p","tenant":"acme","roles":["planner"]}"#,
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(BacklogMsg::Load)));
     let screen = render(&state, "/cmms/backlog");
-    assert!(all_text(&screen).contains("3 open work orders."), "{}", all_text(&screen));
+    assert!(
+        all_text(&screen).contains("3 open work orders."),
+        "{}",
+        all_text(&screen)
+    );
     let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
     assert!(rows.contains(&"high 1".to_string()), "{rows:?}");
     assert!(rows.contains(&"normal 2".to_string()), "{rows:?}");
@@ -1247,8 +1313,15 @@ fn a_planner_reads_the_maintenance_backlog_by_priority_and_order() {
 fn an_empty_backlog_says_so_and_a_viewer_is_refused() {
     use tpt_app_erp_cmms::backlog::BacklogMsg;
     let server = FakeServer::new();
-    server.answer("GET /api/cmms/backlog", 200, r#"{"total":0,"by_priority":{},"work_orders":[]}"#);
-    let planner = signed_in(&server, r#"{"sub":"p","tenant":"acme","roles":["planner"]}"#);
+    server.answer(
+        "GET /api/cmms/backlog",
+        200,
+        r#"{"total":0,"by_priority":{},"work_orders":[]}"#,
+    );
+    let planner = signed_in(
+        &server,
+        r#"{"sub":"p","tenant":"acme","roles":["planner"]}"#,
+    );
     apply(&planner, &modules(), Msg::Module(Rc::new(BacklogMsg::Load)));
     assert!(all_text(&render(&planner, "/cmms/backlog")).contains("No open work orders."));
 
@@ -1267,25 +1340,57 @@ fn the_availability_view_lists_each_batch_for_the_typed_date() {
         r#"{"availability":[{"batch":"b1","variety":"Lavender","ready_on":"2026-12-10","available":40}]}"#,
     );
     let state = signed_in(&server, r#"{"sub":"g","tenant":"acme","roles":["grower"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::From("2026-12-15".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Load)));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::From("2026-12-15".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::Load)),
+    );
     let screen = render(&state, "/nurs/availability");
     let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
-    assert!(rows.contains(&"b1 Lavender 2026-12-10 40".to_string()), "{rows:?}");
+    assert!(
+        rows.contains(&"b1 Lavender 2026-12-10 40".to_string()),
+        "{rows:?}"
+    );
     assert_accessible(&screen);
-    assert_eq!(server.requests("GET /api/nurs/availability?from=2026-12-15").len(), 1);
+    assert_eq!(
+        server
+            .requests("GET /api/nurs/availability?from=2026-12-15")
+            .len(),
+        1
+    );
 }
 
 #[test]
 fn a_bad_availability_date_is_refused_without_a_request_and_a_role_outside_the_list_is_refused() {
     use tpt_app_erp_nurs::availability::AvailabilityMsg;
     let server = FakeServer::new();
-    server.answer("GET /api/nurs/availability?from=15/12/2026", 200, r#"{"availability":[]}"#);
+    server.answer(
+        "GET /api/nurs/availability?from=15/12/2026",
+        200,
+        r#"{"availability":[]}"#,
+    );
     let state = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::From("15/12/2026".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Load)));
-    assert!(all_text(&render(&state, "/nurs/availability")).contains("Enter the date as YYYY-MM-DD."));
-    assert!(server.requests("GET /api/nurs/availability?from=15/12/2026").is_empty());
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::From("15/12/2026".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::Load)),
+    );
+    assert!(
+        all_text(&render(&state, "/nurs/availability")).contains("Enter the date as YYYY-MM-DD.")
+    );
+    assert!(server
+        .requests("GET /api/nurs/availability?from=15/12/2026")
+        .is_empty());
 
     let outsider = signed_in(&server, r#"{"sub":"x","tenant":"acme","roles":["buyer"]}"#);
     let refused = all_text(&render(&outsider, "/nurs/availability"));
@@ -1305,7 +1410,10 @@ fn the_scrap_stock_lists_each_material_and_says_when_there_is_none() {
     apply(&state, &modules(), Msg::Module(Rc::new(StockMsg::Load)));
     let screen = render(&state, "/scrap/stock");
     let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
-    assert!(rows.contains(&"Copper 120.5 300.00 USD".to_string()), "{rows:?}");
+    assert!(
+        rows.contains(&"Copper 120.5 300.00 USD".to_string()),
+        "{rows:?}"
+    );
     assert_accessible(&screen);
 
     server.answer("GET /api/scrap/stock", 200, r#"{"stock":[]}"#);
@@ -1328,22 +1436,47 @@ fn the_lot_trace_lists_its_inspections_and_nonconformances_and_says_when_nothing
             "inspections":[{"id":"i1","status":"completed","outcome":"pass","inspector":"Ana","created_at":"2026-12-01T09:00:00Z"}],
             "nonconformances":[{"id":"n1","source":"inspection","severity":"major","status":"open","description":"Dent","raised_by":"Ana","created_at":"2026-12-02T09:00:00Z"}]}"#,
     );
-    let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["auditor"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Lot("LOT-1".into()))));
+    let state = signed_in(
+        &server,
+        r#"{"sub":"a","tenant":"acme","roles":["auditor"]}"#,
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(TraceMsg::Lot("LOT-1".into()))),
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Load)));
     let screen = render(&state, "/qms/trace");
     let text = all_text(&screen);
-    assert!(text.contains("LOT-1: 1 inspections, 1 non-conformances."), "{text}");
+    assert!(
+        text.contains("LOT-1: 1 inspections, 1 non-conformances."),
+        "{text}"
+    );
     let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
-    assert!(rows.contains(&"n1 inspection major open Dent Ana 2026-12-02T09:00:00Z".to_string()), "{rows:?}");
+    assert!(
+        rows.contains(&"n1 inspection major open Dent Ana 2026-12-02T09:00:00Z".to_string()),
+        "{rows:?}"
+    );
     assert_accessible(&screen);
 
-    server.answer("GET /api/qms/trace?lot=LOT-9", 404, r#"{"error":"nothing is recorded against this subject"}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Lot("LOT-9".into()))));
+    server.answer(
+        "GET /api/qms/trace?lot=LOT-9",
+        404,
+        r#"{"error":"nothing is recorded against this subject"}"#,
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(TraceMsg::Lot("LOT-9".into()))),
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Load)));
     assert!(all_text(&render(&state, "/qms/trace")).contains("That item was not found."));
 
-    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Lot("  ".into()))));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(TraceMsg::Lot("  ".into()))),
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Load)));
     assert!(all_text(&render(&state, "/qms/trace")).contains("Enter the lot or subject to trace."));
 
@@ -1361,14 +1494,35 @@ fn the_rent_availability_check_says_free_or_lists_the_overlapping_bookings() {
         r#"{"free":false,"conflicts":[{"id":"b1","customer":"c1","start":"2026-12-20T10:00:00Z","end":"2026-12-21T10:00:00Z","status":"booked"}]}"#,
     );
     let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["agent"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Resource("van-1".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::From("2026-12-20T09:00:00Z".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::To("2026-12-21T09:00:00Z".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Check)));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::Resource("van-1".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::From(
+            "2026-12-20T09:00:00Z".into(),
+        ))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::To("2026-12-21T09:00:00Z".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::Check)),
+    );
     let screen = render(&state, "/rent/availability");
     assert!(all_text(&screen).contains("1 booking(s) overlap that window."));
     let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
-    assert!(rows.contains(&"b1 c1 2026-12-20T10:00:00Z 2026-12-21T10:00:00Z booked".to_string()), "{rows:?}");
+    assert!(
+        rows.contains(&"b1 c1 2026-12-20T10:00:00Z 2026-12-21T10:00:00Z booked".to_string()),
+        "{rows:?}"
+    );
     assert_accessible(&screen);
 
     server.answer(
@@ -1376,10 +1530,24 @@ fn the_rent_availability_check_says_free_or_lists_the_overlapping_bookings() {
         422,
         r#"{"error":"the window ends after it starts"}"#,
     );
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Resource("van-2".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::To("2026-12-20T08:00:00Z".into()))));
-    apply(&state, &modules(), Msg::Module(Rc::new(AvailabilityMsg::Check)));
-    assert!(all_text(&render(&state, "/rent/availability")).contains("the window ends after it starts"));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::Resource("van-2".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::To("2026-12-20T08:00:00Z".into()))),
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(AvailabilityMsg::Check)),
+    );
+    assert!(
+        all_text(&render(&state, "/rent/availability")).contains("the window ends after it starts")
+    );
 
     let outsider = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["buyer"]}"#);
     assert!(all_text(&render(&outsider, "/rent/availability")).contains("Not allowed"));
@@ -1395,10 +1563,16 @@ fn an_owner_sees_their_statement_and_another_owners_is_not_shown_under_the_route
         r#"{"owner":"o1","properties":2,"charged":{"amount":"1200","currency":"USD"},"received":{"amount":"1000","currency":"USD"},"balance":{"amount":"200","currency":"USD"}}"#,
     );
     let state = signed_in(&server, r#"{"sub":"o1","tenant":"acme","roles":["owner"]}"#);
-    apply(&state, &modules(), Msg::Module(Rc::new(OwnerMsg::Load("o1".into()))));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(OwnerMsg::Load("o1".into()))),
+    );
     let text = all_text(&render(&state, "/re/owners/o1/statement"));
     assert!(
-        text.contains("2 properties: charged 1,200.00 USD, received 1,000.00 USD, balance owed 200.00 USD."),
+        text.contains(
+            "2 properties: charged 1,200.00 USD, received 1,000.00 USD, balance owed 200.00 USD."
+        ),
         "{text}"
     );
     assert!(!all_text(&render(&state, "/re/owners/o2/statement")).contains("balance owed"));
@@ -1408,8 +1582,13 @@ fn an_owner_sees_their_statement_and_another_owners_is_not_shown_under_the_route
         403,
         r#"{"error":"an owner reads only their own statement"}"#,
     );
-    apply(&state, &modules(), Msg::Module(Rc::new(OwnerMsg::Load("o3".into()))));
-    assert!(all_text(&render(&state, "/re/owners/o3/statement")).contains("Your role does not allow this action."));
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(OwnerMsg::Load("o3".into()))),
+    );
+    assert!(all_text(&render(&state, "/re/owners/o3/statement"))
+        .contains("Your role does not allow this action."));
 
     let outsider = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["tenant"]}"#);
     assert!(all_text(&render(&outsider, "/re/owners/o1/statement")).contains("Not allowed"));
@@ -1424,23 +1603,42 @@ fn a_project_manager_approves_a_submitted_timesheet_and_the_list_reloads() {
         200,
         r#"{"timesheets":[{"id":"t1","consultant":"ana","week":"2026-12-07","status":"submitted"},{"id":"t2","consultant":"ben","week":"2026-12-07","status":"draft"}]}"#,
     );
-    server.answer("POST /api/psa/timesheets/t1/approve", 200, r#"{"status":"approved"}"#);
-    let state = signed_in(&server, r#"{"sub":"pm","tenant":"acme","roles":["project_manager"]}"#);
+    server.answer(
+        "POST /api/psa/timesheets/t1/approve",
+        200,
+        r#"{"status":"approved"}"#,
+    );
+    let state = signed_in(
+        &server,
+        r#"{"sub":"pm","tenant":"acme","roles":["project_manager"]}"#,
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(ApprovalMsg::Load)));
     let text = all_text(&render(&state, "/psa/approvals"));
     assert!(text.contains("ana week of 2026-12-07"), "{text}");
-    assert!(!text.contains("ben week of"), "a draft is not waiting for approval: {text}");
+    assert!(
+        !text.contains("ben week of"),
+        "a draft is not waiting for approval: {text}"
+    );
 
     apply(
         &state,
         &modules(),
-        Msg::Module(Rc::new(ApprovalMsg::Decide { id: "t1".into(), approve: true })),
+        Msg::Module(Rc::new(ApprovalMsg::Decide {
+            id: "t1".into(),
+            approve: true,
+        })),
     );
-    assert_eq!(server.requests("POST /api/psa/timesheets/t1/approve").len(), 1);
+    assert_eq!(
+        server.requests("POST /api/psa/timesheets/t1/approve").len(),
+        1
+    );
     assert_eq!(server.requests("GET /api/psa/timesheets").len(), 2);
     assert!(all_text(&render(&state, "/psa/approvals")).contains("Approved the timesheet."));
 
-    let consultant = signed_in(&server, r#"{"sub":"ana","tenant":"acme","roles":["consultant"]}"#);
+    let consultant = signed_in(
+        &server,
+        r#"{"sub":"ana","tenant":"acme","roles":["consultant"]}"#,
+    );
     assert!(all_text(&render(&consultant, "/psa/approvals")).contains("Not allowed"));
 }
 
@@ -1454,17 +1652,35 @@ fn office_invoices_a_completed_job_and_a_technician_sees_only_their_own_jobs() {
         200,
         r#"{"jobs":[{"id":"j1","description":"Pump service","window_start":"2026-12-16T09:00:00","window_end":"2026-12-16T11:00:00","technician":"tom","status":"completed"},{"id":"j2","description":"Boiler check","window_start":"2026-12-17T09:00:00","window_end":"2026-12-17T10:00:00","technician":"tom","status":"assigned"}]}"#,
     );
-    server.answer("POST /api/fsm/jobs/j1/invoice", 201, r#"{"invoice":"inv-1"}"#);
+    server.answer(
+        "POST /api/fsm/jobs/j1/invoice",
+        201,
+        r#"{"invoice":"inv-1"}"#,
+    );
     let office = signed_in(&server, r#"{"sub":"o","tenant":"acme","roles":["office"]}"#);
-    apply(&office, &modules(), Msg::Module(Rc::new(InvoicingMsg::Load)));
+    apply(
+        &office,
+        &modules(),
+        Msg::Module(Rc::new(InvoicingMsg::Load)),
+    );
     let text = all_text(&render(&office, "/fsm/invoicing"));
     assert!(text.contains("Pump service"), "{text}");
-    assert!(!text.contains("Boiler check"), "an assigned job is not ready to invoice: {text}");
-    apply(&office, &modules(), Msg::Module(Rc::new(InvoicingMsg::Invoice("j1".into()))));
+    assert!(
+        !text.contains("Boiler check"),
+        "an assigned job is not ready to invoice: {text}"
+    );
+    apply(
+        &office,
+        &modules(),
+        Msg::Module(Rc::new(InvoicingMsg::Invoice("j1".into()))),
+    );
     assert_eq!(server.requests("POST /api/fsm/jobs/j1/invoice").len(), 1);
     assert!(all_text(&render(&office, "/fsm/invoicing")).contains("Invoiced the job."));
 
-    let tech = signed_in(&server, r#"{"sub":"tom","tenant":"acme","roles":["technician"]}"#);
+    let tech = signed_in(
+        &server,
+        r#"{"sub":"tom","tenant":"acme","roles":["technician"]}"#,
+    );
     apply(&tech, &modules(), Msg::Module(Rc::new(MyJobsMsg::Load)));
     let mine = all_text(&render(&tech, "/fsm/my-jobs"));
     assert!(mine.contains("Boiler check"), "{mine}");
@@ -1480,23 +1696,48 @@ fn an_approver_approves_a_submitted_requisition_and_a_requester_is_refused_the_q
         200,
         r#"{"requisitions":[{"id":"r1","requester":"ana","status":"submitted","needed_by":"2026-12-20","estimate":{"amount":"250","currency":"USD"}},{"id":"r2","requester":"ben","status":"draft","needed_by":"2026-12-21","estimate":{"amount":"90","currency":"USD"}}]}"#,
     );
-    server.answer("POST /api/proc/requisitions/r1/approve", 200, r#"{"status":"approved"}"#);
-    let approver = signed_in(&server, r#"{"sub":"ap","tenant":"acme","roles":["approver"]}"#);
-    apply(&approver, &modules(), Msg::Module(Rc::new(ApprovalMsg::Load)));
+    server.answer(
+        "POST /api/proc/requisitions/r1/approve",
+        200,
+        r#"{"status":"approved"}"#,
+    );
+    let approver = signed_in(
+        &server,
+        r#"{"sub":"ap","tenant":"acme","roles":["approver"]}"#,
+    );
+    apply(
+        &approver,
+        &modules(),
+        Msg::Module(Rc::new(ApprovalMsg::Load)),
+    );
     let text = all_text(&render(&approver, "/proc/approvals"));
     assert!(text.contains("Requisition r1 from ana"), "{text}");
-    assert!(!text.contains("Requisition r2"), "a draft is not waiting for approval: {text}");
+    assert!(
+        !text.contains("Requisition r2"),
+        "a draft is not waiting for approval: {text}"
+    );
 
     apply(
         &approver,
         &modules(),
-        Msg::Module(Rc::new(ApprovalMsg::Decide { id: "r1".into(), approve: true })),
+        Msg::Module(Rc::new(ApprovalMsg::Decide {
+            id: "r1".into(),
+            approve: true,
+        })),
     );
-    assert_eq!(server.requests("POST /api/proc/requisitions/r1/approve").len(), 1);
+    assert_eq!(
+        server
+            .requests("POST /api/proc/requisitions/r1/approve")
+            .len(),
+        1
+    );
     assert_eq!(server.requests("GET /api/proc/requisitions").len(), 2);
     assert!(all_text(&render(&approver, "/proc/approvals")).contains("Approved the requisition."));
 
-    let requester = signed_in(&server, r#"{"sub":"ana","tenant":"acme","roles":["requester"]}"#);
+    let requester = signed_in(
+        &server,
+        r#"{"sub":"ana","tenant":"acme","roles":["requester"]}"#,
+    );
     assert!(all_text(&render(&requester, "/proc/approvals")).contains("Not allowed"));
 }
 
@@ -1509,22 +1750,45 @@ fn an_approver_approves_a_pending_bill_and_a_clerk_is_refused_the_queue() {
         200,
         r#"{"bills":[{"id":"b1","vendor":"v1","vendor_ref":"INV-9","status":"pending_approval","due":"2026-12-30","total":{"amount":"480","currency":"USD"}},{"id":"b2","vendor":"v2","vendor_ref":"INV-10","status":"draft","due":"2026-12-31","total":{"amount":"90","currency":"USD"}}]}"#,
     );
-    server.answer("POST /api/ap/bills/b1/approve", 200, r#"{"status":"approved"}"#);
-    let approver = signed_in(&server, r#"{"sub":"ap","tenant":"acme","roles":["approver"]}"#);
-    apply(&approver, &modules(), Msg::Module(Rc::new(ApprovalMsg::Load)));
+    server.answer(
+        "POST /api/ap/bills/b1/approve",
+        200,
+        r#"{"status":"approved"}"#,
+    );
+    let approver = signed_in(
+        &server,
+        r#"{"sub":"ap","tenant":"acme","roles":["approver"]}"#,
+    );
+    apply(
+        &approver,
+        &modules(),
+        Msg::Module(Rc::new(ApprovalMsg::Load)),
+    );
     let text = all_text(&render(&approver, "/ap/approvals"));
-    assert!(text.contains("Bill INV-9 from vendor v1, due 2026-12-30, total 480.00 USD."), "{text}");
-    assert!(!text.contains("INV-10"), "a draft is not waiting for approval: {text}");
+    assert!(
+        text.contains("Bill INV-9 from vendor v1, due 2026-12-30, total 480.00 USD."),
+        "{text}"
+    );
+    assert!(
+        !text.contains("INV-10"),
+        "a draft is not waiting for approval: {text}"
+    );
 
     apply(
         &approver,
         &modules(),
-        Msg::Module(Rc::new(ApprovalMsg::Decide { id: "b1".into(), approve: true })),
+        Msg::Module(Rc::new(ApprovalMsg::Decide {
+            id: "b1".into(),
+            approve: true,
+        })),
     );
     assert_eq!(server.requests("POST /api/ap/bills/b1/approve").len(), 1);
     assert!(all_text(&render(&approver, "/ap/approvals")).contains("Approved the bill."));
 
-    let clerk = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["ap_clerk"]}"#);
+    let clerk = signed_in(
+        &server,
+        r#"{"sub":"c","tenant":"acme","roles":["ap_clerk"]}"#,
+    );
     assert!(all_text(&render(&clerk, "/ap/approvals")).contains("Not allowed"));
 }
 
@@ -1542,13 +1806,19 @@ fn a_rep_moves_a_deal_to_another_stage_and_a_viewer_sees_the_board_without_moves
     apply(&rep, &modules(), Msg::Module(Rc::new(BoardMsg::Load)));
     let text = all_text(&render(&rep, "/crm/board"));
     assert!(text.contains("Proposal (1)"), "{text}");
-    assert!(text.contains("Pump order: 5,000.00 USD, owner ana"), "{text}");
+    assert!(
+        text.contains("Pump order: 5,000.00 USD, owner ana"),
+        "{text}"
+    );
     assert!(text.contains("Move Pump order to Won"), "{text}");
 
     apply(
         &rep,
         &modules(),
-        Msg::Module(Rc::new(BoardMsg::Move { id: "d1".into(), to: "Won".into() })),
+        Msg::Module(Rc::new(BoardMsg::Move {
+            id: "d1".into(),
+            to: "Won".into(),
+        })),
     );
     let sent = server.requests("POST /api/crm/deals/d1/stage");
     assert_eq!(sent.len(), 1);
@@ -1560,7 +1830,10 @@ fn a_rep_moves_a_deal_to_another_stage_and_a_viewer_sees_the_board_without_moves
     apply(&viewer, &modules(), Msg::Module(Rc::new(BoardMsg::Load)));
     let watched = all_text(&render(&viewer, "/crm/board"));
     assert!(watched.contains("Pump order"), "{watched}");
-    assert!(!watched.contains("Move Pump order"), "a viewer cannot move a deal: {watched}");
+    assert!(
+        !watched.contains("Move Pump order"),
+        "a viewer cannot move a deal: {watched}"
+    );
 }
 
 #[test]
@@ -1573,21 +1846,34 @@ fn a_technician_records_feed_and_a_bad_death_count_sends_nothing() {
         r#"{"batches":[{"id":"b1","species":"Atlantic salmon","count":4800,"mean_weight_g":"312.5","status":"growing"}]}"#,
     );
     server.answer("POST /api/aqua/batches/b1/feed", 201, r#"{"ok":true}"#);
-    let tech = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#);
+    let tech = signed_in(
+        &server,
+        r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#,
+    );
     apply(&tech, &modules(), Msg::Module(Rc::new(DailyMsg::Load)));
     let text = all_text(&render(&tech, "/aqua/daily"));
     assert!(text.contains("Batch b1, Atlantic salmon"), "{text}");
-    assert!(text.contains("4800 fish alive, mean 312.5 g, growing."), "{text}");
+    assert!(
+        text.contains("4800 fish alive, mean 312.5 g, growing."),
+        "{text}"
+    );
 
     apply(
         &tech,
         &modules(),
-        Msg::Module(Rc::new(DailyMsg::Typed { batch: "b1".into(), entry: Entry::Feed, text: "12.5".into() })),
+        Msg::Module(Rc::new(DailyMsg::Typed {
+            batch: "b1".into(),
+            entry: Entry::Feed,
+            text: "12.5".into(),
+        })),
     );
     apply(
         &tech,
         &modules(),
-        Msg::Module(Rc::new(DailyMsg::Record { batch: "b1".into(), record: Record::Feed })),
+        Msg::Module(Rc::new(DailyMsg::Record {
+            batch: "b1".into(),
+            record: Record::Feed,
+        })),
     );
     let sent = server.requests("POST /api/aqua/batches/b1/feed");
     assert_eq!(sent.len(), 1);
@@ -1598,15 +1884,25 @@ fn a_technician_records_feed_and_a_bad_death_count_sends_nothing() {
     apply(
         &tech,
         &modules(),
-        Msg::Module(Rc::new(DailyMsg::Typed { batch: "b1".into(), entry: Entry::Mortality, text: "two".into() })),
+        Msg::Module(Rc::new(DailyMsg::Typed {
+            batch: "b1".into(),
+            entry: Entry::Mortality,
+            text: "two".into(),
+        })),
     );
     apply(
         &tech,
         &modules(),
-        Msg::Module(Rc::new(DailyMsg::Record { batch: "b1".into(), record: Record::Mortality })),
+        Msg::Module(Rc::new(DailyMsg::Record {
+            batch: "b1".into(),
+            record: Record::Mortality,
+        })),
     );
-    assert!(server.requests("POST /api/aqua/batches/b1/mortality").is_empty());
-    assert!(all_text(&render(&tech, "/aqua/daily")).contains("Enter the number of deaths as a whole number."));
+    assert!(server
+        .requests("POST /api/aqua/batches/b1/mortality")
+        .is_empty());
+    assert!(all_text(&render(&tech, "/aqua/daily"))
+        .contains("Enter the number of deaths as a whole number."));
 
     let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
     assert!(all_text(&render(&viewer, "/aqua/daily")).contains("Not allowed"));
@@ -1621,9 +1917,17 @@ fn a_brew_lot_trace_shows_its_batch_and_recipe_only_under_its_own_route() {
         200,
         r#"{"lot":{"lot_code":"L-42"},"batch":{"id":"b7","status":"packaged"},"recipe":{"name":"Pale ale","ingredients":["malt"]},"vessels":["FV-1","BT-3"],"readings":[{"gravity":1.01}],"shipments":null}"#,
     );
-    server.answer("GET /api/brew/lots/L-99/trace", 404, r#"{"error":"lot not found"}"#);
+    server.answer(
+        "GET /api/brew/lots/L-99/trace",
+        404,
+        r#"{"error":"lot not found"}"#,
+    );
     let cellar = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["cellar"]}"#);
-    apply(&cellar, &modules(), Msg::Module(Rc::new(TraceMsg::Load("L-42".into()))));
+    apply(
+        &cellar,
+        &modules(),
+        Msg::Module(Rc::new(TraceMsg::Load("L-42".into()))),
+    );
     let text = all_text(&render(&cellar, "/brew/lots/L-42"));
     assert!(text.contains("Lot L-42: batch b7 (packaged)."), "{text}");
     assert!(text.contains("Recipe: Pale ale."), "{text}");
@@ -1632,7 +1936,11 @@ fn a_brew_lot_trace_shows_its_batch_and_recipe_only_under_its_own_route() {
     assert!(!all_text(&render(&cellar, "/brew/lots/L-7")).contains("Lot L-42"));
     assert_accessible(&render(&cellar, "/brew/lots/L-42"));
 
-    apply(&cellar, &modules(), Msg::Module(Rc::new(TraceMsg::Load("L-99".into()))));
+    apply(
+        &cellar,
+        &modules(),
+        Msg::Module(Rc::new(TraceMsg::Load("L-99".into()))),
+    );
     assert!(all_text(&render(&cellar, "/brew/lots/L-99")).contains("That item was not found."));
 
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
@@ -1649,8 +1957,15 @@ fn a_mes_unit_shows_its_state_and_defects_only_under_its_own_route() {
         r#"{"id":"u1","state":"reworking","rework_count":2,"defects":["scratch"],"terminal":false}"#,
     );
     server.answer("GET /api/mes/wip/u9", 404, r#"{"error":"unit not found"}"#);
-    let operator = signed_in(&server, r#"{"sub":"o","tenant":"acme","roles":["operator"]}"#);
-    apply(&operator, &modules(), Msg::Module(Rc::new(UnitMsg::Load("u1".into()))));
+    let operator = signed_in(
+        &server,
+        r#"{"sub":"o","tenant":"acme","roles":["operator"]}"#,
+    );
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(UnitMsg::Load("u1".into()))),
+    );
     let text = all_text(&render(&operator, "/mes/wip/u1"));
     assert!(text.contains("Unit u1: reworking."), "{text}");
     assert!(text.contains("Rework cycles: 2."), "{text}");
@@ -1659,7 +1974,11 @@ fn a_mes_unit_shows_its_state_and_defects_only_under_its_own_route() {
     assert!(!all_text(&render(&operator, "/mes/wip/u2")).contains("Unit u1"));
     assert_accessible(&render(&operator, "/mes/wip/u1"));
 
-    apply(&operator, &modules(), Msg::Module(Rc::new(UnitMsg::Load("u9".into()))));
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(UnitMsg::Load("u9".into()))),
+    );
     assert!(all_text(&render(&operator, "/mes/wip/u9")).contains("That item was not found."));
 
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
@@ -1670,27 +1989,47 @@ fn a_mes_unit_shows_its_state_and_defects_only_under_its_own_route() {
 fn a_billing_admin_starts_a_run_and_sees_its_invoices_and_failures() {
     use tpt_app_erp_subs::billing::BillingMsg;
     let server = FakeServer::new();
-    server.answer("POST /api/subs/billing-runs", 202, r#"{"id":"r1","status":"done"}"#);
+    server.answer(
+        "POST /api/subs/billing-runs",
+        202,
+        r#"{"id":"r1","status":"done"}"#,
+    );
     server.answer(
         "GET /api/subs/billing-runs/r1",
         200,
         r#"{"id":"r1","as_of":"2026-12-15","status":"done","invoices_created":1,"failures":[{"subscription":"s2","reason":"no payment method"}],"invoices":[{"subscription":"s1","amount":{"amount":"40","currency":"USD"},"period_start":"2026-12-01","period_end":"2026-12-31"}]}"#,
     );
-    let admin = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["billing_admin"]}"#);
+    let admin = signed_in(
+        &server,
+        r#"{"sub":"b","tenant":"acme","roles":["billing_admin"]}"#,
+    );
     apply(&admin, &modules(), Msg::Module(Rc::new(BillingMsg::Start)));
     assert_eq!(server.requests("POST /api/subs/billing-runs").len(), 1);
     let text = all_text(&render(&admin, "/subs/billing"));
-    assert!(text.contains("Run r1 as of 2026-12-15: 1 invoices raised, 1 could not be billed (done)."), "{text}");
-    let rows: Vec<String> = grid_rows(&render(&admin, "/subs/billing")).iter().map(|r| r.join(" ")).collect();
-    assert!(rows.contains(&"s2 no payment method".to_string()), "{rows:?}");
+    assert!(
+        text.contains("Run r1 as of 2026-12-15: 1 invoices raised, 1 could not be billed (done)."),
+        "{text}"
+    );
+    let rows: Vec<String> = grid_rows(&render(&admin, "/subs/billing"))
+        .iter()
+        .map(|r| r.join(" "))
+        .collect();
+    assert!(
+        rows.contains(&"s2 no payment method".to_string()),
+        "{rows:?}"
+    );
     assert_accessible(&render(&admin, "/subs/billing"));
 
-    let support = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["support"]}"#);
+    let support = signed_in(
+        &server,
+        r#"{"sub":"s","tenant":"acme","roles":["support"]}"#,
+    );
     assert!(all_text(&render(&support, "/subs/billing")).contains("Not allowed"));
 }
 
 #[test]
-fn a_dispatcher_sees_a_drivers_hours_only_under_that_driver_and_a_refused_driver_sees_the_refusal() {
+fn a_dispatcher_sees_a_drivers_hours_only_under_that_driver_and_a_refused_driver_sees_the_refusal()
+{
     use tpt_app_erp_tms::hours::HoursMsg;
     let server = FakeServer::new();
     server.answer(
@@ -1698,18 +2037,43 @@ fn a_dispatcher_sees_a_drivers_hours_only_under_that_driver_and_a_refused_driver
         200,
         r#"{"driver":"d1","driving_used_s":11100,"driving_left_s":3600,"on_duty_used_s":36000,"on_duty_left_s":14400,"break_required":true,"compliant":false}"#,
     );
-    server.answer("GET /api/tms/drivers/d2/hours", 403, r#"{"error":"forbidden"}"#);
-    let dispatcher = signed_in(&server, r#"{"sub":"disp","tenant":"acme","roles":["dispatcher"]}"#);
-    apply(&dispatcher, &modules(), Msg::Module(Rc::new(HoursMsg::Load("d1".into()))));
+    server.answer(
+        "GET /api/tms/drivers/d2/hours",
+        403,
+        r#"{"error":"forbidden"}"#,
+    );
+    let dispatcher = signed_in(
+        &server,
+        r#"{"sub":"disp","tenant":"acme","roles":["dispatcher"]}"#,
+    );
+    apply(
+        &dispatcher,
+        &modules(),
+        Msg::Module(Rc::new(HoursMsg::Load("d1".into()))),
+    );
     let text = all_text(&render(&dispatcher, "/tms/drivers/d1"));
-    assert!(text.contains("Driving: 3h 05m used, 1h 00m left in the window."), "{text}");
-    assert!(text.contains("A rest break is due before more driving."), "{text}");
-    assert!(text.contains("Not compliant with the hours-of-service rules."), "{text}");
+    assert!(
+        text.contains("Driving: 3h 05m used, 1h 00m left in the window."),
+        "{text}"
+    );
+    assert!(
+        text.contains("A rest break is due before more driving."),
+        "{text}"
+    );
+    assert!(
+        text.contains("Not compliant with the hours-of-service rules."),
+        "{text}"
+    );
     assert!(!all_text(&render(&dispatcher, "/tms/drivers/d9")).contains("Driving:"));
     assert_accessible(&render(&dispatcher, "/tms/drivers/d1"));
 
-    apply(&dispatcher, &modules(), Msg::Module(Rc::new(HoursMsg::Load("d2".into()))));
-    assert!(all_text(&render(&dispatcher, "/tms/drivers/d2")).contains("Your role does not allow this action."));
+    apply(
+        &dispatcher,
+        &modules(),
+        Msg::Module(Rc::new(HoursMsg::Load("d2".into()))),
+    );
+    assert!(all_text(&render(&dispatcher, "/tms/drivers/d2"))
+        .contains("Your role does not allow this action."));
 }
 
 #[test]
@@ -1727,9 +2091,20 @@ fn the_returns_list_shows_only_checked_out_bookings_due_today() {
     let agent = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["agent"]}"#);
     apply(&agent, &modules(), Msg::Module(Rc::new(ReturnsMsg::Load)));
     let text = all_text(&render(&agent, "/rent/returns"));
-    assert!(text.contains(&format!("Booking b1: resource van-1, customer c1, due back {day}T17:00:00Z.")), "{text}");
-    assert!(!text.contains("Booking b2"), "a return due on another day is not listed: {text}");
-    assert!(!text.contains("Booking b3"), "a booking not out is not listed: {text}");
+    assert!(
+        text.contains(&format!(
+            "Booking b1: resource van-1, customer c1, due back {day}T17:00:00Z."
+        )),
+        "{text}"
+    );
+    assert!(
+        !text.contains("Booking b2"),
+        "a return due on another day is not listed: {text}"
+    );
+    assert!(
+        !text.contains("Booking b3"),
+        "a booking not out is not listed: {text}"
+    );
     assert_accessible(&render(&agent, "/rent/returns"));
 
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
@@ -1745,8 +2120,15 @@ fn a_project_budget_shows_its_figures_only_under_its_own_route() {
         200,
         r#"{"budget":{"amount":"10000","currency":"USD"},"actual":{"amount":"2500","currency":"USD"},"remaining":{"amount":"7500","currency":"USD"}}"#,
     );
-    let finance = signed_in(&server, r#"{"sub":"f","tenant":"acme","roles":["finance"]}"#);
-    apply(&finance, &modules(), Msg::Module(Rc::new(BudgetMsg::Load("p1".into()))));
+    let finance = signed_in(
+        &server,
+        r#"{"sub":"f","tenant":"acme","roles":["finance"]}"#,
+    );
+    apply(
+        &finance,
+        &modules(),
+        Msg::Module(Rc::new(BudgetMsg::Load("p1".into()))),
+    );
     let text = all_text(&render(&finance, "/psa/projects/p1/budget"));
     assert!(text.contains("Budget 10,000.00 USD."), "{text}");
     assert!(text.contains("Used so far 2,500.00 USD."), "{text}");
@@ -1767,26 +2149,84 @@ fn a_receiver_receives_a_line_of_an_open_order_and_a_bad_line_sends_nothing() {
         200,
         r#"{"orders":[{"id":"o1","status":"Approved","supplier":"Acme Parts","expected":"2026-12-20","lines":[{"line":1,"item":"Bolt M8","qty":"100","received":"0"},{"line":2,"item":"Washer","qty":"50","received":"0"}]},{"id":"o2","status":"Closed","supplier":"Other","expected":"2026-12-01","lines":[]}]}"#,
     );
-    server.answer("POST /api/proc/orders/o1/receipts", 201, r#"{"receipt":"r1"}"#);
-    let receiver = signed_in(&server, r#"{"sub":"w","tenant":"acme","roles":["receiver"]}"#);
-    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Load)));
+    server.answer(
+        "POST /api/proc/orders/o1/receipts",
+        201,
+        r#"{"receipt":"r1"}"#,
+    );
+    let receiver = signed_in(
+        &server,
+        r#"{"sub":"w","tenant":"acme","roles":["receiver"]}"#,
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Load)),
+    );
     let text = all_text(&render(&receiver, "/proc/receive"));
-    assert!(text.contains("Order o1 from Acme Parts, expected 2026-12-20"), "{text}");
-    assert!(text.contains("Line 2: Washer ordered 50, received 0."), "{text}");
-    assert!(!text.contains("Order o2"), "a closed order is not open for receipt: {text}");
+    assert!(
+        text.contains("Order o1 from Acme Parts, expected 2026-12-20"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Line 2: Washer ordered 50, received 0."),
+        "{text}"
+    );
+    assert!(
+        !text.contains("Order o2"),
+        "a closed order is not open for receipt: {text}"
+    );
 
-    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Typed { order: "o1".into(), field: "line".into(), text: "two".into() })));
-    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Typed { order: "o1".into(), field: "qty".into(), text: "5".into() })));
-    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Receive("o1".into()))));
-    assert!(server.requests("POST /api/proc/orders/o1/receipts").is_empty());
-    assert!(all_text(&render(&receiver, "/proc/receive")).contains("Enter the order line number as a whole number."));
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Typed {
+            order: "o1".into(),
+            field: "line".into(),
+            text: "two".into(),
+        })),
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Typed {
+            order: "o1".into(),
+            field: "qty".into(),
+            text: "5".into(),
+        })),
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Receive("o1".into()))),
+    );
+    assert!(server
+        .requests("POST /api/proc/orders/o1/receipts")
+        .is_empty());
+    assert!(all_text(&render(&receiver, "/proc/receive"))
+        .contains("Enter the order line number as a whole number."));
 
-    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Typed { order: "o1".into(), field: "line".into(), text: "2".into() })));
-    apply(&receiver, &modules(), Msg::Module(Rc::new(ReceiveMsg::Receive("o1".into()))));
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Typed {
+            order: "o1".into(),
+            field: "line".into(),
+            text: "2".into(),
+        })),
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Receive("o1".into()))),
+    );
     let sent = server.requests("POST /api/proc/orders/o1/receipts");
     assert_eq!(sent.len(), 1);
     let body = sent[0].body.clone().unwrap_or_default();
-    assert!(body.contains("\"line\":2") && body.contains("\"qty\":\"5\""), "{body}");
+    assert!(
+        body.contains("\"line\":2") && body.contains("\"qty\":\"5\""),
+        "{body}"
+    );
     assert!(all_text(&render(&receiver, "/proc/receive")).contains("Received the goods."));
 
     let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
@@ -1802,25 +2242,49 @@ fn a_deal_detail_shows_its_activities_only_under_its_own_route() {
         200,
         r#"{"id":"d1","account":"a1","name":"Pump order","stage":"Proposal","amount":{"amount":"5000","currency":"USD"},"probability":"0.4","close_date":"2026-12-31","owner":"ana"}"#,
     );
-    server.answer("GET /api/crm/deals/d9", 404, r#"{"error":"deal not found"}"#);
+    server.answer(
+        "GET /api/crm/deals/d9",
+        404,
+        r#"{"error":"deal not found"}"#,
+    );
     server.answer(
         "GET /api/crm/activities",
         200,
         r#"{"activities":[{"id":"x1","kind":"call","subject":"Chase quote","deal":"d1","due":"2026-12-20","done":false,"owner":"ana"},{"id":"x2","kind":"note","subject":"Other deal note","deal":"d2","due":null,"done":true,"owner":"ben"}]}"#,
     );
     let rep = signed_in(&server, r#"{"sub":"ana","tenant":"acme","roles":["rep"]}"#);
-    apply(&rep, &modules(), Msg::Module(Rc::new(DealMsg::Load("d1".into()))));
+    apply(
+        &rep,
+        &modules(),
+        Msg::Module(Rc::new(DealMsg::Load("d1".into()))),
+    );
     let text = all_text(&render(&rep, "/crm/deals/d1"));
-    assert!(text.contains("Stage Proposal, amount 5,000.00 USD, probability 0.4, owner ana."), "{text}");
+    assert!(
+        text.contains("Stage Proposal, amount 5,000.00 USD, probability 0.4, owner ana."),
+        "{text}"
+    );
     assert!(text.contains("Close date 2026-12-31."), "{text}");
-    assert!(text.contains("call 2026-12-20: Chase quote (open), owner ana."), "{text}");
-    assert!(!text.contains("Other deal note"), "another deal's activity is not shown: {text}");
+    assert!(
+        text.contains("call 2026-12-20: Chase quote (open), owner ana."),
+        "{text}"
+    );
+    assert!(
+        !text.contains("Other deal note"),
+        "another deal's activity is not shown: {text}"
+    );
     assert_accessible(&render(&rep, "/crm/deals/d1"));
 
-    apply(&rep, &modules(), Msg::Module(Rc::new(DealMsg::Load("d9".into()))));
+    apply(
+        &rep,
+        &modules(),
+        Msg::Module(Rc::new(DealMsg::Load("d9".into()))),
+    );
     assert!(all_text(&render(&rep, "/crm/deals/d9")).contains("That item was not found."));
 
-    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["finance"]}"#);
+    let viewer = signed_in(
+        &server,
+        r#"{"sub":"v","tenant":"acme","roles":["finance"]}"#,
+    );
     assert!(all_text(&render(&viewer, "/crm/deals/d1")).contains("Not allowed"));
 }
 
@@ -1836,16 +2300,24 @@ fn the_asset_register_shows_each_category_and_the_totals() {
             "net":{"amount":"800","currency":"USD"}}],
             "totals":{"cost":{"amount":"1000","currency":"USD"},"accumulated":{"amount":"200","currency":"USD"},"net":{"amount":"800","currency":"USD"}}}"#,
     );
-    let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#);
+    let state = signed_in(
+        &server,
+        r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#,
+    );
     apply(&state, &modules(), Msg::Module(Rc::new(RegisterMsg::Load)));
     let screen = render(&state, "/fa/register");
     let text = all_text(&screen);
     assert!(
-        text.contains("Cost 1,000.00 USD, accumulated depreciation 200.00 USD, net book value 800.00 USD."),
+        text.contains(
+            "Cost 1,000.00 USD, accumulated depreciation 200.00 USD, net book value 800.00 USD."
+        ),
         "{text}"
     );
     let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
-    assert!(rows.contains(&"Vehicles 2 1,000.00 USD 200.00 USD 800.00 USD".to_string()), "{rows:?}");
+    assert!(
+        rows.contains(&"Vehicles 2 1,000.00 USD 200.00 USD 800.00 USD".to_string()),
+        "{rows:?}"
+    );
     assert_accessible(&screen);
     assert_eq!(server.requests("GET /api/fa/register").len(), 1);
 }
@@ -1875,8 +2347,14 @@ fn the_rent_write_roles_match_the_server_roles() {
             .expect("rent declares this resource")
             .write
     };
-    assert_eq!(write("/rent/bookings"), &["agent", "rental_manager", "admin"]);
-    assert_eq!(write("/rent/customers"), &["agent", "rental_manager", "admin"]);
+    assert_eq!(
+        write("/rent/bookings"),
+        &["agent", "rental_manager", "admin"]
+    );
+    assert_eq!(
+        write("/rent/customers"),
+        &["agent", "rental_manager", "admin"]
+    );
 }
 
 #[test]
@@ -2194,27 +2672,42 @@ fn a_technician_moves_a_job_through_the_handheld_steps_and_a_dispatcher_is_refus
         r#"{"jobs":[{"id":"j1","description":"Pump service","site":"Dock 3","window_start":"2026-12-16T09:00:00","window_end":"2026-12-16T11:00:00","technician":"tom","status":"Assigned"}]}"#,
     );
     server.answer("POST /api/fsm/jobs/j1/transition", 200, "{}");
-    let tech = signed_in(&server, r#"{"sub":"tom","tenant":"acme","roles":["technician"]}"#);
+    let tech = signed_in(
+        &server,
+        r#"{"sub":"tom","tenant":"acme","roles":["technician"]}"#,
+    );
     apply(&tech, &modules(), Msg::Module(Rc::new(MyJobsMsg::Load)));
     let text = all_text(&render(&tech, "/fsm/my-jobs"));
     assert!(text.contains("Pump service (j1)"), "{text}");
     assert!(text.contains("Status: Assigned"), "{text}");
-    assert!(text.contains("Start travel"), "the next step is offered: {text}");
+    assert!(
+        text.contains("Start travel"),
+        "the next step is offered: {text}"
+    );
 
     apply(
         &tech,
         &modules(),
-        Msg::Module(Rc::new(MyJobsMsg::Move { id: "j1".into(), to: "EnRoute" })),
+        Msg::Module(Rc::new(MyJobsMsg::Move {
+            id: "j1".into(),
+            to: "EnRoute",
+        })),
     );
     let sent = server.requests("POST /api/fsm/jobs/j1/transition");
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].body.as_deref(), Some(r#"{"to":"EnRoute"}"#));
     let text = all_text(&render(&tech, "/fsm/my-jobs"));
     assert!(text.contains("Job j1 is now EnRoute."), "{text}");
-    assert!(text.contains("Status: EnRoute"), "the card shows the new status at once: {text}");
+    assert!(
+        text.contains("Status: EnRoute"),
+        "the card shows the new status at once: {text}"
+    );
     assert_accessible(&render(&tech, "/fsm/my-jobs"));
 
-    let dispatcher = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
+    let dispatcher = signed_in(
+        &server,
+        r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#,
+    );
     assert!(all_text(&render(&dispatcher, "/fsm/my-jobs")).contains("Not allowed"));
 }
 
@@ -2227,14 +2720,31 @@ fn the_yard_calendar_places_each_haul_out_in_its_slot_and_hides_a_launched_one()
         200,
         r#"{"haulouts":[{"id":"h1","vessel":"Sea Breeze","scheduled_on":"2026-12-03","storage_slot":"A4","status":"Scheduled"},{"id":"h2","vessel":"Tern","scheduled_on":"2026-12-03","storage_slot":null,"status":"LiftedOut"},{"id":"h3","vessel":"Gull","scheduled_on":"2026-12-03","storage_slot":"B1","status":"Launched"}]}"#,
     );
-    let yard = signed_in(&server, r#"{"sub":"y","tenant":"acme","roles":["yard_manager"]}"#);
-    apply(&yard, &modules(), Msg::Module(Rc::new(YardMsg::Typed("2026-12-01".into()))));
+    let yard = signed_in(
+        &server,
+        r#"{"sub":"y","tenant":"acme","roles":["yard_manager"]}"#,
+    );
+    apply(
+        &yard,
+        &modules(),
+        Msg::Module(Rc::new(YardMsg::Typed("2026-12-01".into()))),
+    );
     apply(&yard, &modules(), Msg::Module(Rc::new(YardMsg::Load)));
     let ui = render(&yard, "/marina/yard");
-    let text = grid_rows(&ui).into_iter().flatten().collect::<Vec<_>>().join(" | ");
+    let text = grid_rows(&ui)
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" | ");
     assert!(text.contains("Vessel Sea Breeze"), "{text}");
-    assert!(text.contains("Vessel Tern"), "a haul-out with no slot is still shown: {text}");
-    assert!(!text.contains("Vessel Gull"), "a launched haul-out holds no slot: {text}");
+    assert!(
+        text.contains("Vessel Tern"),
+        "a haul-out with no slot is still shown: {text}"
+    );
+    assert!(
+        !text.contains("Vessel Gull"),
+        "a launched haul-out holds no slot: {text}"
+    );
     assert_accessible(&render(&yard, "/marina/yard"));
 
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
@@ -2248,20 +2758,31 @@ fn a_transfer_is_sent_only_between_two_different_vessels() {
     server.answer("POST /api/brew/transfers", 201, r#"{"id":"t9"}"#);
     let cellar = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["cellar"]}"#);
     let typed = |field: &'static str, text: &str| {
-        Msg::Module(Rc::new(TransferMsg::Typed { field, text: text.to_string() }))
+        Msg::Module(Rc::new(TransferMsg::Typed {
+            field,
+            text: text.to_string(),
+        }))
     };
     apply(&cellar, &modules(), typed("from", "v1"));
     apply(&cellar, &modules(), typed("to", "v1"));
     apply(&cellar, &modules(), typed("litres", "100"));
     apply(&cellar, &modules(), Msg::Module(Rc::new(TransferMsg::Send)));
-    assert!(server.requests("POST /api/brew/transfers").is_empty(), "the same vessel is refused without a request");
+    assert!(
+        server.requests("POST /api/brew/transfers").is_empty(),
+        "the same vessel is refused without a request"
+    );
 
     apply(&cellar, &modules(), typed("to", "v2"));
     apply(&cellar, &modules(), Msg::Module(Rc::new(TransferMsg::Send)));
     let sent = server.requests("POST /api/brew/transfers");
     assert_eq!(sent.len(), 1);
     let body = sent[0].body.clone().unwrap_or_default();
-    assert!(body.contains("\"from\":\"v1\"") && body.contains("\"to\":\"v2\"") && body.contains("\"litres\":\"100\""), "{body}");
+    assert!(
+        body.contains("\"from\":\"v1\"")
+            && body.contains("\"to\":\"v2\"")
+            && body.contains("\"litres\":\"100\""),
+        "{body}"
+    );
     assert_accessible(&render(&cellar, "/brew/transfers/new"));
 }
 
@@ -2275,21 +2796,38 @@ fn a_payment_allocates_an_approved_bill_and_a_clerk_is_refused() {
         r#"{"bills":[{"id":"b1","vendor":"v1","vendor_ref":"INV-1","status":"approved","total":{"amount":"480","currency":"USD"}}]}"#,
     );
     server.answer("POST /api/ap/payments", 201, r#"{"id":"p1"}"#);
-    let treasurer = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["treasurer"]}"#);
-    apply(&treasurer, &modules(), Msg::Module(Rc::new(PaymentMsg::Load)));
+    let treasurer = signed_in(
+        &server,
+        r#"{"sub":"t","tenant":"acme","roles":["treasurer"]}"#,
+    );
+    apply(
+        &treasurer,
+        &modules(),
+        Msg::Module(Rc::new(PaymentMsg::Load)),
+    );
     let typed = |field: &'static str, text: &str| {
-        Msg::Module(Rc::new(PaymentMsg::Typed { field, text: text.to_string() }))
+        Msg::Module(Rc::new(PaymentMsg::Typed {
+            field,
+            text: text.to_string(),
+        }))
     };
     apply(&treasurer, &modules(), typed("bill", "b1"));
     apply(&treasurer, &modules(), typed("amount", "480.00"));
     apply(&treasurer, &modules(), typed("method", "bank_transfer"));
     apply(&treasurer, &modules(), typed("date", "2026-12-15"));
-    apply(&treasurer, &modules(), Msg::Module(Rc::new(PaymentMsg::Send)));
+    apply(
+        &treasurer,
+        &modules(),
+        Msg::Module(Rc::new(PaymentMsg::Send)),
+    );
     let sent = server.requests("POST /api/ap/payments");
     assert_eq!(sent.len(), 1);
     let body = sent[0].body.clone().unwrap_or_default();
     assert!(body.contains("\"bill\":\"b1\""), "{body}");
-    assert!(body.contains("\"amount\":\"480.00\""), "the amount is sent to the cent: {body}");
+    assert!(
+        body.contains("\"amount\":\"480.00\""),
+        "the amount is sent to the cent: {body}"
+    );
     assert!(body.contains("\"date\":\"2026-12-15\""), "{body}");
 
     let clerk = signed_in(&server, r#"{"sub":"k","tenant":"acme","roles":["clerk"]}"#);
@@ -2315,19 +2853,34 @@ fn a_dispatcher_optimises_a_trip_and_the_order_is_shown_but_not_saved() {
         200,
         r#"{"trip":{"id":"t1","name":"North run","vehicle":"v1","stop_ids":["s2","s1"]},"stops":["s2","s1"],"distance_km":12.5}"#,
     );
-    let dispatcher = signed_in(&server, r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#);
-    apply(&dispatcher, &modules(), Msg::Module(Rc::new(TripMsg::Load("t1".into()))));
+    let dispatcher = signed_in(
+        &server,
+        r#"{"sub":"d","tenant":"acme","roles":["dispatcher"]}"#,
+    );
+    apply(
+        &dispatcher,
+        &modules(),
+        Msg::Module(Rc::new(TripMsg::Load("t1".into()))),
+    );
     assert!(all_text(&render(&dispatcher, "/tms/trips/t1")).contains("North run"));
 
-    apply(&dispatcher, &modules(), Msg::Module(Rc::new(TripMsg::Optimise("t1".into()))));
+    apply(
+        &dispatcher,
+        &modules(),
+        Msg::Module(Rc::new(TripMsg::Optimise("t1".into()))),
+    );
     assert_eq!(server.requests("POST /api/tms/trips/t1/optimise").len(), 1);
     let text = all_text(&render(&dispatcher, "/tms/trips/t1"));
-    assert!(text.contains("12.5"), "the optimiser's distance is shown: {text}");
+    assert!(
+        text.contains("12.5"),
+        "the optimiser's distance is shown: {text}"
+    );
     assert_accessible(&render(&dispatcher, "/tms/trips/t1"));
 }
 
 #[test]
-fn the_fleet_overview_lists_each_vehicle_with_its_newest_position_and_refresh_reads_the_feed_again() {
+fn the_fleet_overview_lists_each_vehicle_with_its_newest_position_and_refresh_reads_the_feed_again()
+{
     use tpt_app_erp_tms::overview::OverviewMsg;
     let server = FakeServer::new();
     server.answer(
@@ -2346,14 +2899,32 @@ fn the_fleet_overview_lists_each_vehicle_with_its_newest_position_and_refresh_re
     let text = all_text(&ui);
     assert!(text.contains("AB12 CDE, Active."), "{text}");
     assert!(text.contains("FG34 HIJ, Idle."), "{text}");
-    assert!(text.contains("AB12 CDE: 51.50000, -0.12000, 42 km/h, last seen"), "{text}");
-    assert!(text.contains("stale"), "a position from the epoch is marked stale: {text}");
+    assert!(
+        text.contains("AB12 CDE: 51.50000, -0.12000, 42 km/h, last seen"),
+        "{text}"
+    );
+    assert!(
+        text.contains("stale"),
+        "a position from the epoch is marked stale: {text}"
+    );
     assert_accessible(&ui);
     assert_eq!(server.requests("GET /api/tms/positions").len(), 1);
 
-    apply(&viewer, &modules(), Msg::Module(Rc::new(OverviewMsg::Refresh)));
-    assert_eq!(server.requests("GET /api/tms/positions").len(), 2, "refresh reads the feed again");
-    assert_eq!(server.requests("GET /api/tms/vehicles").len(), 1, "refresh does not reload the vehicles");
+    apply(
+        &viewer,
+        &modules(),
+        Msg::Module(Rc::new(OverviewMsg::Refresh)),
+    );
+    assert_eq!(
+        server.requests("GET /api/tms/positions").len(),
+        2,
+        "refresh reads the feed again"
+    );
+    assert_eq!(
+        server.requests("GET /api/tms/vehicles").len(),
+        1,
+        "refresh does not reload the vehicles"
+    );
 }
 
 #[test]
@@ -2376,11 +2947,21 @@ fn a_project_draws_its_burn_chart_from_the_series_under_its_own_route() {
         r#"{"budget":{"amount":"10000","currency":"USD"},"points":[{"date":"2026-12-01","actual":{"amount":"400.00","currency":"USD"}},{"date":"2026-12-02","actual":{"amount":"1000.00","currency":"USD"}}]}"#,
     );
     server.answer("GET /api/psa/tasks", 200, r#"{"tasks":[]}"#);
-    let consultant = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["consultant"]}"#);
-    apply(&consultant, &modules(), Msg::Module(Rc::new(ProjectMsg::Load("p1".into()))));
+    let consultant = signed_in(
+        &server,
+        r#"{"sub":"c","tenant":"acme","roles":["consultant"]}"#,
+    );
+    apply(
+        &consultant,
+        &modules(),
+        Msg::Module(Rc::new(ProjectMsg::Load("p1".into()))),
+    );
     let text = all_text(&render(&consultant, "/psa/projects/p1"));
     assert!(text.contains("Cumulative cost"), "{text}");
-    assert!(text.contains("1000.00"), "the last cumulative cost is in the chart's table: {text}");
+    assert!(
+        text.contains("1000.00"),
+        "the last cumulative cost is in the chart's table: {text}"
+    );
     assert!(text.contains("10.0 percent used"), "{text}");
     assert_accessible(&render(&consultant, "/psa/projects/p1"));
 
@@ -2400,8 +2981,14 @@ fn a_project_draws_its_burn_chart_from_the_series_under_its_own_route() {
         200,
         r#"{"budget":{"amount":"5","currency":"USD"},"points":[]}"#,
     );
-    apply(&consultant, &modules(), Msg::Module(Rc::new(ProjectMsg::Load("p2".into()))));
-    assert!(all_text(&render(&consultant, "/psa/projects/p2")).contains("No cost has been recorded"));
+    apply(
+        &consultant,
+        &modules(),
+        Msg::Module(Rc::new(ProjectMsg::Load("p2".into()))),
+    );
+    assert!(
+        all_text(&render(&consultant, "/psa/projects/p2")).contains("No cost has been recorded")
+    );
 }
 
 #[test]
@@ -2414,20 +3001,36 @@ fn a_finance_user_sees_the_ready_projects_and_bills_one_then_the_list_reloads() 
         r#"{"ready":[{"project":"p1","name":"Refit","billing":"TimeAndMaterials","amount":{"amount":"480.00","currency":"USD"},"entries":3,"expenses":1}],"blocked":[{"project":"p3","name":"Dock","reason":"ben has no rate on this project"}]}"#,
     );
     server.answer("POST /api/psa/projects/p1/bill", 201, r#"{"id":"i1"}"#);
-    let finance = signed_in(&server, r#"{"sub":"f","tenant":"acme","roles":["finance"]}"#);
+    let finance = signed_in(
+        &server,
+        r#"{"sub":"f","tenant":"acme","roles":["finance"]}"#,
+    );
     apply(&finance, &modules(), Msg::Module(Rc::new(BillingMsg::Load)));
     let text = all_text(&render(&finance, "/psa/billing"));
-    assert!(text.contains("Refit: 480.00 USD for 3 time entries and 1 expenses."), "{text}");
-    assert!(text.contains("Dock: ben has no rate on this project"), "{text}");
+    assert!(
+        text.contains("Refit: 480.00 USD for 3 time entries and 1 expenses."),
+        "{text}"
+    );
+    assert!(
+        text.contains("Dock: ben has no rate on this project"),
+        "{text}"
+    );
     assert_accessible(&render(&finance, "/psa/billing"));
 
     apply(
         &finance,
         &modules(),
-        Msg::Module(Rc::new(BillingMsg::Bill { id: "p1".into(), name: "Refit".into() })),
+        Msg::Module(Rc::new(BillingMsg::Bill {
+            id: "p1".into(),
+            name: "Refit".into(),
+        })),
     );
     assert_eq!(server.requests("POST /api/psa/projects/p1/bill").len(), 1);
-    assert_eq!(server.requests("GET /api/psa/billing/ready").len(), 2, "the list is read again after the bill");
+    assert_eq!(
+        server.requests("GET /api/psa/billing/ready").len(),
+        2,
+        "the list is read again after the bill"
+    );
     assert!(all_text(&render(&finance, "/psa/billing")).contains("Raised the bill for Refit."));
 
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
@@ -2443,8 +3046,15 @@ fn the_wip_board_loads_every_unit_from_the_server_and_a_unit_opens_by_id() {
         200,
         r#"{"units":[{"id":"u1","state":"Raw","rework_count":0,"terminal":false},{"id":"u2","state":"Welded","rework_count":1,"terminal":false}]}"#,
     );
-    let operator = signed_in(&server, r#"{"sub":"o","tenant":"acme","roles":["operator"]}"#);
-    apply(&operator, &modules(), Msg::Module(Rc::new(BoardMsg::Refresh)));
+    let operator = signed_in(
+        &server,
+        r#"{"sub":"o","tenant":"acme","roles":["operator"]}"#,
+    );
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(BoardMsg::Refresh)),
+    );
     assert_eq!(server.requests("GET /api/mes/wip").len(), 1);
     let text = all_text(&render(&operator, "/mes/wip"));
     assert!(text.contains("Loaded 2 units."), "{text}");
@@ -2473,14 +3083,24 @@ fn a_batch_draws_its_growth_and_feed_charts_from_its_series_and_a_day_without_we
         200,
         r#"{"survival":"0.96","biomass_kg":"39.6","feed_kg":"20","feed_conversion":null,"specific_growth_pct_per_day":null}"#,
     );
-    let technician = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#);
-    apply(&technician, &modules(), Msg::Module(Rc::new(BatchMsg::Load("b1".into()))));
+    let technician = signed_in(
+        &server,
+        r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#,
+    );
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(BatchMsg::Load("b1".into()))),
+    );
     let text = all_text(&render(&technician, "/aqua/batches/b1"));
     assert!(text.contains("Growth and feed"), "{text}");
     assert!(text.contains("Mean weight (g)"), "{text}");
     assert!(text.contains("Feed given (kg, cumulative)"), "{text}");
     assert!(text.contains("Deaths (cumulative)"), "{text}");
-    assert!(text.contains("8.25"), "the last weight is in the growth table: {text}");
+    assert!(
+        text.contains("8.25"),
+        "the last weight is in the growth table: {text}"
+    );
     assert!(!text.contains("No mean weight readings yet."), "{text}");
     assert_accessible(&render(&technician, "/aqua/batches/b1"));
 }
@@ -2491,39 +3111,70 @@ fn a_technician_logs_time_and_a_part_on_a_job_and_an_invalid_entry_sends_nothing
     let server = FakeServer::new();
     server.answer("POST /api/fsm/jobs/j1/time", 201, r#"{"ok":true}"#);
     server.answer("POST /api/fsm/jobs/j1/parts", 201, r#"{"ok":true}"#);
-    let technician = signed_in(&server, r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#);
+    let technician = signed_in(
+        &server,
+        r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#,
+    );
     let typed = |field: &'static str, text: &str| {
         apply(
             &technician,
             &modules(),
-            Msg::Module(Rc::new(LogMsg::Typed { field, text: text.into() })),
+            Msg::Module(Rc::new(LogMsg::Typed {
+                field,
+                text: text.into(),
+            })),
         );
     };
 
     typed("start", "2026-12-15T11:00:00");
     typed("end", "2026-12-15T09:00:00");
-    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Time { id: "j1".into() })));
-    assert!(server.requests("POST /api/fsm/jobs/j1/time").is_empty(), "an end before the start is not sent");
-    assert!(all_text(&render(&technician, "/fsm/jobs/j1/log")).contains("The end must be after the start."));
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(LogMsg::Time { id: "j1".into() })),
+    );
+    assert!(
+        server.requests("POST /api/fsm/jobs/j1/time").is_empty(),
+        "an end before the start is not sent"
+    );
+    assert!(all_text(&render(&technician, "/fsm/jobs/j1/log"))
+        .contains("The end must be after the start."));
 
     typed("end", "2026-12-15T11:30:00");
-    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Time { id: "j1".into() })));
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(LogMsg::Time { id: "j1".into() })),
+    );
     let time = server.requests("POST /api/fsm/jobs/j1/time");
     assert_eq!(time.len(), 1);
     let body = time[0].body.clone().unwrap_or_default();
     assert!(body.contains("\"start\":\"2026-12-15T11:00:00\""), "{body}");
     assert!(body.contains("\"end\":\"2026-12-15T11:30:00\""), "{body}");
-    assert!(all_text(&render(&technician, "/fsm/jobs/j1/log")).contains("Recorded the time on site."));
+    assert!(
+        all_text(&render(&technician, "/fsm/jobs/j1/log")).contains("Recorded the time on site.")
+    );
 
     typed("sku", "PUMP-2");
     typed("quantity", "0");
     typed("unit_price", "120.00");
     typed("unit_cost", "80");
-    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Part { id: "j1".into() })));
-    assert!(server.requests("POST /api/fsm/jobs/j1/parts").is_empty(), "a zero quantity is not sent");
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(LogMsg::Part { id: "j1".into() })),
+    );
+    assert!(
+        server.requests("POST /api/fsm/jobs/j1/parts").is_empty(),
+        "a zero quantity is not sent"
+    );
 
     typed("quantity", "2");
-    apply(&technician, &modules(), Msg::Module(Rc::new(LogMsg::Part { id: "j1".into() })));
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(LogMsg::Part { id: "j1".into() })),
+    );
     let parts = server.requests("POST /api/fsm/jobs/j1/parts");
     assert_eq!(parts.len(), 1);
     assert!(parts[0].body.clone().unwrap_or_default().contains("PUMP-2"));
@@ -2538,7 +3189,10 @@ fn an_accountant_runs_a_period_once_and_a_second_run_is_refused_by_the_server() 
     use tpt_app_erp_fa::depreciation::DepreciationMsg;
     let server = FakeServer::new();
     server.answer("POST /api/fa/depreciation-runs", 201, r#"{"ok":true}"#);
-    let accountant = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#);
+    let accountant = signed_in(
+        &server,
+        r#"{"sub":"a","tenant":"acme","roles":["accountant"]}"#,
+    );
     let type_period = |text: &str| {
         apply(
             &accountant,
@@ -2547,20 +3201,33 @@ fn an_accountant_runs_a_period_once_and_a_second_run_is_refused_by_the_server() 
         );
     };
     let run = || {
-        apply(&accountant, &modules(), Msg::Module(Rc::new(DepreciationMsg::Run)));
+        apply(
+            &accountant,
+            &modules(),
+            Msg::Module(Rc::new(DepreciationMsg::Run)),
+        );
     };
 
     type_period("2026-13");
     run();
-    assert!(server.requests("POST /api/fa/depreciation-runs").is_empty(), "a month that is not real is not sent");
-    assert!(all_text(&render(&accountant, "/fa/depreciation")).contains("Enter the period as YYYY-MM"));
+    assert!(
+        server.requests("POST /api/fa/depreciation-runs").is_empty(),
+        "a month that is not real is not sent"
+    );
+    assert!(
+        all_text(&render(&accountant, "/fa/depreciation")).contains("Enter the period as YYYY-MM")
+    );
 
     type_period("2026-12");
     run();
     let sent = server.requests("POST /api/fa/depreciation-runs");
     assert_eq!(sent.len(), 1);
-    assert_eq!(sent[0].body.clone().unwrap_or_default(), r#"{"period":"2026-12"}"#);
-    assert!(all_text(&render(&accountant, "/fa/depreciation")).contains("Ran depreciation for 2026-12."));
+    assert_eq!(
+        sent[0].body.clone().unwrap_or_default(),
+        r#"{"period":"2026-12"}"#
+    );
+    assert!(all_text(&render(&accountant, "/fa/depreciation"))
+        .contains("Ran depreciation for 2026-12."));
     assert_accessible(&render(&accountant, "/fa/depreciation"));
 
     server.answer(
@@ -2569,8 +3236,238 @@ fn an_accountant_runs_a_period_once_and_a_second_run_is_refused_by_the_server() 
         r#"{"error":"period 2026-12 has already run"}"#,
     );
     run();
-    assert!(all_text(&render(&accountant, "/fa/depreciation")).contains("period 2026-12 has already run"));
+    assert!(all_text(&render(&accountant, "/fa/depreciation"))
+        .contains("period 2026-12 has already run"));
 
     let sales = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
     assert!(all_text(&render(&sales, "/fa/depreciation")).contains("Not allowed"));
+}
+
+#[test]
+fn a_scale_operator_records_a_manual_gross_weight_and_the_ticket_list_reloads() {
+    use tpt_app_erp_scrap::weigh::WeighMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/scrap/tickets",
+        200,
+        r#"{"tickets":[{"id":"t1","status":"Open","gross":null,"tare":null,"net":null,"lines":[]}]}"#,
+    );
+    server.answer(
+        "POST /api/scrap/tickets/t1/weigh",
+        200,
+        r#"{"id":"t1","status":"Open"}"#,
+    );
+    let operator = signed_in(
+        &server,
+        r#"{"sub":"o","tenant":"acme","roles":["scale_operator"]}"#,
+    );
+    let type_field = |field: &'static str, text: &str| {
+        apply(
+            &operator,
+            &modules(),
+            Msg::Module(Rc::new(WeighMsg::Typed {
+                field,
+                text: text.into(),
+            })),
+        );
+    };
+    apply(&operator, &modules(), Msg::Module(Rc::new(WeighMsg::Load)));
+    assert!(all_text(&render(&operator, "/scrap/weigh")).contains("Ticket t1, Open"));
+
+    type_field("ticket", "t1");
+    type_field("kilograms", "1250.5");
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(WeighMsg::Send { kind: "gross" })),
+    );
+    assert!(
+        server
+            .requests("POST /api/scrap/tickets/t1/weigh")
+            .is_empty(),
+        "a manual weight needs a reason"
+    );
+
+    type_field("reason", "scale display down");
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(WeighMsg::Send { kind: "gross" })),
+    );
+    let sent = server.requests("POST /api/scrap/tickets/t1/weigh");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"kind\":\"gross\"") && body.contains("\"source\":\"manual\""),
+        "{body}"
+    );
+    assert_eq!(
+        server.requests("GET /api/scrap/tickets").len(),
+        2,
+        "the list is read again after the weight"
+    );
+    assert!(all_text(&render(&operator, "/scrap/weigh")).contains("Recorded the weight."));
+    assert_accessible(&render(&operator, "/scrap/weigh"));
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/scrap/weigh")).contains("Not allowed"));
+}
+
+#[test]
+fn a_machine_oee_shows_its_figures_and_an_operator_records_a_run_that_is_checked_first() {
+    use tpt_app_erp_mes::oee::OeeMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/mes/machines/m1/oee",
+        200,
+        r#"{"availability":0.9,"performance":0.8,"quality":0.95,"oee":0.684}"#,
+    );
+    server.answer(
+        "PUT /api/mes/machines/m1/run",
+        200,
+        r#"{"availability":0.9,"performance":0.8,"quality":0.95,"oee":0.684}"#,
+    );
+    let operator = signed_in(
+        &server,
+        r#"{"sub":"o","tenant":"acme","roles":["operator"]}"#,
+    );
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(OeeMsg::Load("m1".into()))),
+    );
+    let text = all_text(&render(&operator, "/mes/machines/m1/oee"));
+    assert!(text.contains("OEE 68.4 percent."), "{text}");
+    assert!(text.contains("Record run"), "{text}");
+    assert_accessible(&render(&operator, "/mes/machines/m1/oee"));
+
+    let typed = |field: &'static str, text: &str| {
+        apply(
+            &operator,
+            &modules(),
+            Msg::Module(Rc::new(OeeMsg::Typed {
+                field,
+                text: text.into(),
+            })),
+        );
+    };
+    typed("planned", "28800");
+    typed("run", "25000");
+    typed("ideal", "30");
+    typed("total", "800");
+    typed("good", "900");
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(OeeMsg::Record {
+            machine: "m1".into(),
+        })),
+    );
+    assert!(
+        server.requests("PUT /api/mes/machines/m1/run").is_empty(),
+        "good above total is not sent"
+    );
+
+    typed("good", "760");
+    apply(
+        &operator,
+        &modules(),
+        Msg::Module(Rc::new(OeeMsg::Record {
+            machine: "m1".into(),
+        })),
+    );
+    assert_eq!(server.requests("PUT /api/mes/machines/m1/run").len(), 1);
+    assert_eq!(
+        server.requests("GET /api/mes/machines/m1/oee").len(),
+        2,
+        "the figures are read again"
+    );
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    apply(
+        &viewer,
+        &modules(),
+        Msg::Module(Rc::new(OeeMsg::Load("m1".into()))),
+    );
+    let viewed = all_text(&render(&viewer, "/mes/machines/m1/oee"));
+    assert!(viewed.contains("OEE 68.4 percent."), "{viewed}");
+    assert!(
+        !viewed.contains("Record run"),
+        "a viewer does not see the run form: {viewed}"
+    );
+}
+
+#[test]
+fn a_technician_records_a_sign_off_reference_and_an_empty_one_sends_nothing() {
+    use tpt_app_erp_fsm::log::LogMsg;
+    let server = FakeServer::new();
+    server.answer("POST /api/fsm/jobs/j1/signoff", 200, r#"{"id":"j1"}"#);
+    let technician = signed_in(
+        &server,
+        r#"{"sub":"t","tenant":"acme","roles":["technician"]}"#,
+    );
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(LogMsg::Signoff { id: "j1".into() })),
+    );
+    assert!(server.requests("POST /api/fsm/jobs/j1/signoff").is_empty());
+    assert!(all_text(&render(&technician, "/fsm/jobs/j1/log")).contains("Enter the reference"));
+
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(LogMsg::Typed {
+            field: "signature",
+            text: "photo-8841".into(),
+        })),
+    );
+    apply(
+        &technician,
+        &modules(),
+        Msg::Module(Rc::new(LogMsg::Signoff { id: "j1".into() })),
+    );
+    let sent = server.requests("POST /api/fsm/jobs/j1/signoff");
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        sent[0].body.clone().unwrap_or_default(),
+        r#"{"signature":"photo-8841"}"#
+    );
+    assert!(all_text(&render(&technician, "/fsm/jobs/j1/log")).contains("Recorded the sign-off."));
+}
+
+#[test]
+fn the_rent_calendar_draws_each_booking_on_its_resource_and_a_cancelled_one_is_left_out() {
+    use tpt_app_erp_rent::calendar::CalendarMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/rent/resources",
+        200,
+        r#"{"resources":[{"id":"r1","name":"Kayak 1"},{"id":"r2","name":"Kayak 2"}]}"#,
+    );
+    server.answer(
+        "GET /api/rent/bookings",
+        200,
+        r#"{"bookings":[{"id":"b1","resource":"r1","start":"2026-12-16T09:00:00Z","end":"2026-12-18T17:00:00Z","status":"Confirmed"},{"id":"b2","resource":"r2","start":"2026-12-16T09:00:00Z","end":"2026-12-17T09:00:00Z","status":"Cancelled"}]}"#,
+    );
+    let agent = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["agent"]}"#);
+    apply(
+        &agent,
+        &modules(),
+        Msg::Module(Rc::new(CalendarMsg::Typed("2026-12-15".into()))),
+    );
+    apply(&agent, &modules(), Msg::Module(Rc::new(CalendarMsg::Load)));
+    let page = render(&agent, "/rent/calendar");
+    let text = all_text(&page);
+    assert!(text.contains("From 2026-12-15."), "{text}");
+    let grid = grid_rows(&page).concat().join(" | ");
+    assert!(grid.contains("Booking b1, Confirmed"), "{grid}");
+    assert!(
+        !grid.contains("b2"),
+        "a cancelled booking is not drawn: {grid}"
+    );
+    assert_accessible(&page);
+
+    let outsider = signed_in(&server, r#"{"sub":"x","tenant":"acme","roles":["sales"]}"#);
+    assert!(all_text(&render(&outsider, "/rent/calendar")).contains("Not allowed"));
 }
