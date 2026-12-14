@@ -744,6 +744,8 @@ dependencies = [
 name = "tpt-app-erp-qms"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
  "tpt-appfront",
@@ -826,6 +828,8 @@ dependencies = [
 name = "tpt-app-erp-scrap"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "tpt-app-erp-core",
  "tpt-app-erp-resource",
  "tpt-appfront",

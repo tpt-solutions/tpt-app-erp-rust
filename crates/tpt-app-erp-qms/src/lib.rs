@@ -2,9 +2,13 @@
 //! preventive actions, and controlled documents.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the non-conformance states and the document
-//! revisions. The lot trace (a read across domains) and the inspection runner are not built here.
+//! revisions. The lot trace is built in [`trace`] for this vertical's records only (no cross-domain
+//! read). The inspection runner is not built here.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod trace;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Quality managers own checklists, actions and controlled documents.
 const QUALITY_MANAGER: &[&str] = &["quality_manager", "admin"];
@@ -154,6 +158,12 @@ pub const RESOURCES: &[Resource] = &[
 ];
 
 /// The quality module. Its id is `qms`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("qms", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "qms",
+        vec![
+            Box::new(ResourceModule::new("qms", RESOURCES)) as Box<dyn Module>,
+            Box::new(trace::TraceModule),
+        ],
+    )
 }

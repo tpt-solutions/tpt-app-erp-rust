@@ -1293,6 +1293,65 @@ fn a_bad_availability_date_is_refused_without_a_request_and_a_role_outside_the_l
 }
 
 #[test]
+fn the_scrap_stock_lists_each_material_and_says_when_there_is_none() {
+    use tpt_app_erp_scrap::stock::StockMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/scrap/stock",
+        200,
+        r#"{"stock":[{"material":"Copper","kilograms":"120.5","cost":{"amount":"300","currency":"USD"}}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(StockMsg::Load)));
+    let screen = render(&state, "/scrap/stock");
+    let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"Copper 120.5 300.00 USD".to_string()), "{rows:?}");
+    assert_accessible(&screen);
+
+    server.answer("GET /api/scrap/stock", 200, r#"{"stock":[]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(StockMsg::Load)));
+    assert!(all_text(&render(&state, "/scrap/stock")).contains("No stock held."));
+
+    let outsider = signed_in(&server, r#"{"sub":"s","tenant":"acme","roles":["sales"]}"#);
+    let refused = all_text(&render(&outsider, "/scrap/stock"));
+    assert!(refused.contains("Not allowed"), "{refused}");
+}
+
+#[test]
+fn the_lot_trace_lists_its_inspections_and_nonconformances_and_says_when_nothing_is_recorded() {
+    use tpt_app_erp_qms::trace::TraceMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/qms/trace?lot=LOT-1",
+        200,
+        r#"{"subject":"LOT-1",
+            "inspections":[{"id":"i1","status":"completed","outcome":"pass","inspector":"Ana","created_at":"2026-12-01T09:00:00Z"}],
+            "nonconformances":[{"id":"n1","source":"inspection","severity":"major","status":"open","description":"Dent","raised_by":"Ana","created_at":"2026-12-02T09:00:00Z"}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"a","tenant":"acme","roles":["auditor"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Lot("LOT-1".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Load)));
+    let screen = render(&state, "/qms/trace");
+    let text = all_text(&screen);
+    assert!(text.contains("LOT-1: 1 inspections, 1 non-conformances."), "{text}");
+    let rows: Vec<String> = grid_rows(&screen).iter().map(|row| row.join(" ")).collect();
+    assert!(rows.contains(&"n1 inspection major open Dent Ana 2026-12-02T09:00:00Z".to_string()), "{rows:?}");
+    assert_accessible(&screen);
+
+    server.answer("GET /api/qms/trace?lot=LOT-9", 404, r#"{"error":"nothing is recorded against this subject"}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Lot("LOT-9".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Load)));
+    assert!(all_text(&render(&state, "/qms/trace")).contains("That item was not found."));
+
+    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Lot("  ".into()))));
+    apply(&state, &modules(), Msg::Module(Rc::new(TraceMsg::Load)));
+    assert!(all_text(&render(&state, "/qms/trace")).contains("Enter the lot or subject to trace."));
+
+    let outsider = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["buyer"]}"#);
+    assert!(all_text(&render(&outsider, "/qms/trace")).contains("Not allowed"));
+}
+
+#[test]
 fn the_asset_register_shows_each_category_and_the_totals() {
     use tpt_app_erp_fa::register::RegisterMsg;
     let server = FakeServer::new();

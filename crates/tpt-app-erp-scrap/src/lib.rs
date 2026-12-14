@@ -3,9 +3,13 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the ticket states, the grading and the payout
 //! amounts. The weigh station with its live scale reading is a bespoke screen and is not built here;
-//! the scale feed reaches the server over MQTT, never the app.
+//! the scale feed reaches the server over MQTT, never the app. The stock view by material is built in
+//! [`stock`].
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod stock;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// Buyers manage sellers, materials, prices, lines and payouts.
 const BUYER: &[&str] = &["buyer", "admin"];
@@ -192,6 +196,12 @@ const LOADS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[SELLERS, MATERIALS, PRICES, TICKETS, PAYOUTS, LOADS];
 
 /// The scrap and recycling module. Its id is `scrap`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("scrap", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "scrap",
+        vec![
+            Box::new(ResourceModule::new("scrap", RESOURCES)) as Box<dyn Module>,
+            Box::new(stock::StockModule),
+        ],
+    )
 }
