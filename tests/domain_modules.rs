@@ -931,6 +931,45 @@ fn a_customers_statement_lists_its_invoices_and_credit_notes_and_what_it_owes() 
     assert!(empty.contains("Bo Co") && empty.contains("No invoices"), "{empty}");
 }
 
+#[test]
+fn the_payables_ageing_shows_each_vendor_by_bucket_and_the_totals() {
+    use tpt_app_erp_ap::ageing::AgeingMsg;
+    let server = FakeServer::new();
+    let buckets = |current: &str, overdue: &str| {
+        format!(
+            r#"[{{"label":"current","amount":{{"amount":"{current}","currency":"USD"}}}},{{"label":"1-30","amount":{{"amount":"{overdue}","currency":"USD"}}}},{{"label":"31-60","amount":{{"amount":"0","currency":"USD"}}}},{{"label":"61-90","amount":{{"amount":"0","currency":"USD"}}}},{{"label":"90+","amount":{{"amount":"0","currency":"USD"}}}}]"#
+        )
+    };
+    server.answer(
+        "GET /api/ap/ageing",
+        200,
+        &format!(
+            r#"{{"as_of":"2026-12-14","buckets":{},"total":{{"amount":"75","currency":"USD"}},"vendors":[{{"vendor":"v1","name":"Acme Supply","buckets":{},"total":{{"amount":"75","currency":"USD"}}}}]}}"#,
+            buckets("50", "25"),
+            buckets("50", "25"),
+        ),
+    );
+    let state = signed_in(&server, r#"{"sub":"c","tenant":"acme","roles":["ap_clerk"]}"#);
+    apply(&state, &modules(), Msg::Module(Rc::new(AgeingMsg::Load)));
+    let text = all_text(&render(&state, "/ap/ageing"));
+    assert!(text.contains("As of 2026-12-14"), "{text}");
+    assert!(text.contains("Total open: 75.00 USD"), "the overall total is shown: {text}");
+    assert!(!text.contains("Nothing is open"));
+    assert_accessible(&render(&state, "/ap/ageing"));
+
+    server.answer(
+        "GET /api/ap/ageing",
+        200,
+        &format!(
+            r#"{{"as_of":"2026-12-14","buckets":{},"total":{{"amount":"0","currency":"USD"}},"vendors":[]}}"#,
+            buckets("0", "0"),
+        ),
+    );
+    apply(&state, &modules(), Msg::Module(Rc::new(AgeingMsg::Load)));
+    let empty = all_text(&render(&state, "/ap/ageing"));
+    assert!(empty.contains("Nothing is open"), "{empty}");
+}
+
 /// Whether the tree has a link to this href.
 fn has_link(ui: &UITree<Msg>, href: &str) -> bool {
     walk(ui).into_iter().any(|node| {

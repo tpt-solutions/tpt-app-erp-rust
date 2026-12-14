@@ -2,9 +2,13 @@
 //!
 //! Built on [`tpt_app_erp_resource`]. The server runs the three-way match, the approval rules and
 //! the ledger posting. The approval queue and the match panel are bespoke screens and are not
-//! built here; the generic bill screens and actions cover the flow.
+//! built here; the generic bill screens and actions cover the flow. The payables ageing report is a
+//! read-only summary, built in [`ageing`].
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod ageing;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served};
 
 /// AP clerks prepare vendors and bills.
 const CLERK: &[&str] = &["ap_clerk", "admin"];
@@ -121,8 +125,14 @@ const PAYMENTS: Resource = Resource {
 pub const RESOURCES: &[Resource] = &[VENDORS, BILLS, PAYMENTS];
 
 /// The payables module. Its id is `ap`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("ap", RESOURCES)
+pub fn module() -> Composite {
+    Composite::new(
+        "ap",
+        vec![
+            Box::new(ResourceModule::new("ap", RESOURCES)) as Box<dyn Module>,
+            Box::new(ageing::AgeingModule),
+        ],
+    )
 }
 
 /// The columns of a bill line (the server's `BillLine`).
