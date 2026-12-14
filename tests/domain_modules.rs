@@ -3622,3 +3622,44 @@ fn an_asset_shows_its_breakdown_downtime_and_its_depreciation_schedule_only_unde
     assert!(schedule.contains("Period 2026-12: charge 250.00 USD, accumulated 250.00 USD, net book value 9,750.00 USD."), "{schedule}");
     assert_accessible(&render(&accountant, "/fa/assets/f1/schedule"));
 }
+
+#[test]
+fn billing_admin_sees_the_subscriptions_counted_by_status_and_filters_them_on_the_choice() {
+    use tpt_app_erp_subs::status::StatusMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/subs/subscriptions",
+        200,
+        r#"{"subscriptions":[{"id":"s1","customer":"acme","plan":"p1","status":"Active","next_bill":"2027-01-01"},{"id":"s2","customer":"beta","plan":"p1","status":"Paused","next_bill":"2027-02-01"},{"id":"s3","customer":"gamma","plan":"p2","status":"Active","next_bill":"2027-03-01"}]}"#,
+    );
+    let admin = signed_in(
+        &server,
+        r#"{"sub":"b","tenant":"acme","roles":["billing_admin"]}"#,
+    );
+    apply(&admin, &modules(), Msg::Module(Rc::new(StatusMsg::Load)));
+    let page = render(&admin, "/subs/status");
+    let text = all_text(&page);
+    assert!(
+        text.contains("Counts: Trial 0, Active 2, Paused 1, PastDue 0, Cancelled 0."),
+        "{text}"
+    );
+    assert!(text.contains("customer beta"), "{text}");
+    assert_accessible(&page);
+
+    apply(
+        &admin,
+        &modules(),
+        Msg::Module(Rc::new(StatusMsg::Pick("Paused".into()))),
+    );
+    let shown = all_text(&render(&admin, "/subs/status"));
+    assert!(
+        shown.contains("customer beta") && !shown.contains("customer acme"),
+        "{shown}"
+    );
+
+    let support = signed_in(
+        &server,
+        r#"{"sub":"u","tenant":"acme","roles":["support"]}"#,
+    );
+    assert!(all_text(&render(&support, "/subs/status")).contains("Not allowed"));
+}

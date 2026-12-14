@@ -5,6 +5,7 @@
 
 pub mod billing;
 pub mod metrics;
+pub mod status;
 
 use tpt_app_erp_core::app::Module;
 use tpt_app_erp_resource::{
@@ -69,6 +70,17 @@ const SUBSCRIPTIONS: Resource = Resource {
             SUPPORT,
             &[Field::new("plan", "New plan id", Kind::Text).required()],
         ),
+        Action::with_fields(
+            "Move to status",
+            "transition",
+            BILLING_ADMIN,
+            &[Field::new(
+                "to",
+                "Status",
+                Kind::Choice(&["Trial", "Active", "Paused", "PastDue", "Cancelled"]),
+            )
+            .required()],
+        ),
     ],
 };
 
@@ -125,6 +137,7 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("subs", RESOURCES)) as Box<dyn Module>,
             Box::new(metrics::MetricsModule),
             Box::new(billing::BillingModule),
+            Box::new(status::StatusModule),
         ],
     )
 }
