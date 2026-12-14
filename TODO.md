@@ -183,7 +183,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A10 and A30 on master (13bb8c2, fc1f3e1)
   - [x] server routes live
   - [x] module crate `tpt-app-erp-tms` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (built: the stop scorer at `/tms/score` (`scorer.rs`), the driver hours at `/tms/drivers/:id` (`hours.rs`), the fleet overview with its map and live feed at `/tms` (`overview.rs`), and the trip detail with its optimise at `/tms/trips/:id` (`trip.rs`); the trip's optimise has an integration test, and the overview has unit tests only; drivers have no generic edit screen now: see manual-checks)
+  - [ ] screens built, states covered, accessibility check passes (built: the stop scorer at `/tms/score` (`scorer.rs`), the driver hours at `/tms/drivers/:id` (`hours.rs`), the fleet overview with its map and live feed at `/tms` (`overview.rs`), and the trip detail with its optimise at `/tms/trips/:id` (`trip.rs`); the trip's optimise and the fleet overview have integration tests; drivers have no generic edit screen now: see manual-checks)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 2: finance and stock documents

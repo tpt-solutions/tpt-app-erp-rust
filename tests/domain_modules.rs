@@ -2325,3 +2325,33 @@ fn a_dispatcher_optimises_a_trip_and_the_order_is_shown_but_not_saved() {
     assert!(text.contains("12.5"), "the optimiser's distance is shown: {text}");
     assert_accessible(&render(&dispatcher, "/tms/trips/t1"));
 }
+
+#[test]
+fn the_fleet_overview_lists_each_vehicle_with_its_newest_position_and_refresh_reads_the_feed_again() {
+    use tpt_app_erp_tms::overview::OverviewMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/tms/vehicles",
+        200,
+        r#"{"items":[{"id":"v1","plate":"AB12 CDE","status":"Active"},{"id":"v2","plate":"FG34 HIJ","status":"Idle"}]}"#,
+    );
+    server.answer(
+        "GET /api/tms/positions",
+        200,
+        r#"[{"vehicle":"v1","pos":{"lat":51.5,"lng":-0.12},"speed":42.0,"ts":0}]"#,
+    );
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    apply(&viewer, &modules(), Msg::Module(Rc::new(OverviewMsg::Load)));
+    let ui = render(&viewer, "/tms");
+    let text = all_text(&ui);
+    assert!(text.contains("AB12 CDE, Active."), "{text}");
+    assert!(text.contains("FG34 HIJ, Idle."), "{text}");
+    assert!(text.contains("AB12 CDE: 51.50000, -0.12000, 42 km/h, last seen"), "{text}");
+    assert!(text.contains("stale"), "a position from the epoch is marked stale: {text}");
+    assert_accessible(&ui);
+    assert_eq!(server.requests("GET /api/tms/positions").len(), 1);
+
+    apply(&viewer, &modules(), Msg::Module(Rc::new(OverviewMsg::Refresh)));
+    assert_eq!(server.requests("GET /api/tms/positions").len(), 2, "refresh reads the feed again");
+    assert_eq!(server.requests("GET /api/tms/vehicles").len(), 1, "refresh does not reload the vehicles");
+}
