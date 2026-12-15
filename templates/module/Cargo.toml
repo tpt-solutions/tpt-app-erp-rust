@@ -1,0 +1,23 @@
+[package]
+name = "{{project-name}}"
+description = "{{module_name}} module for TPT App ERP, built on the shared resource kit."
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+publish = false
+keywords = ["erp", "module", "wasm"]
+categories = ["web-programming", "gui"]
+
+[dependencies]
+{%- if core_path == "" %}
+tpt-app-erp-core = { git = "https://github.com/tpt-solutions/tpt-app-erp-rust", rev = "{{core_rev}}" }
+tpt-app-erp-resource = { git = "https://github.com/tpt-solutions/tpt-app-erp-rust", rev = "{{core_rev}}" }
+tpt-appfront = { git = "https://github.com/tpt-solutions/tpt-appfront", rev = "58d0ea8", features = ["dom"] }
+{%- else %}
+tpt-app-erp-core = { path = "{{core_path}}/crates/tpt-app-erp-core" }
+tpt-app-erp-resource = { path = "{{core_path}}/crates/tpt-app-erp-resource" }
+tpt-appfront = { git = "https://github.com/tpt-solutions/tpt-appfront", rev = "58d0ea8", features = ["dom"] }
+{%- endif %}
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

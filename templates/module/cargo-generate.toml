@@ -1,0 +1,18 @@
+[template]
+cargo_generate_version = ">=0.20.0"
+ignore = ["target", ".git"]
+
+[placeholders.module_name]
+type = "string"
+prompt = "Module id: lowercase letters, digits and underscores, starting with a letter (for example hire)"
+regex = "^[a-z][a-z0-9_]*$"
+
+[placeholders.core_path]
+type = "string"
+prompt = "Path to a local checkout of tpt-app-erp-rust, or leave empty to depend on a git revision"
+default = ""
+
+[placeholders.core_rev]
+type = "string"
+prompt = "tpt-app-erp-rust git revision (used only when core_path is empty)"
+default = "master"

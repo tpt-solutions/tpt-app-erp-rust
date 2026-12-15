@@ -163,6 +163,46 @@ fn accountant_lists_accounts_and_each_row_links_to_its_balance() {
 }
 
 #[test]
+fn every_gl_report_and_period_screen_passes_the_accessibility_check() {
+    const TRIAL: &str = r#"{"balanced":true,"total_debits":"100.00","total_credits":"100.00",
+        "rows":[{"id":"a1","code":"1000","name":"Zeta Bank","type":"asset","debits":"100.00","credits":"0","balance":"100.00"}]}"#;
+    const INCOME: &str = r#"{"rows":[{"id":"a3","name":"Sales","type":"revenue","amount":"40.00"}],
+        "total_revenue":"40.00","total_expense":"0.00","net_income":"40.00"}"#;
+    const SHEET: &str = r#"{"balanced":true,
+        "assets":[{"code":"1000","name":"Zeta Bank","type":"asset","balance":"100.00"}],
+        "liabilities":[],"equity":[],"total_assets":"100.00","total_liabilities":"0.00",
+        "total_equity":"0.00","net_income":"40.00"}"#;
+    const PERIODS: &str = r#"{"periods":[{"name":"2026-11","status":"open"}]}"#;
+
+    let server = FakeServer::new();
+    server.answer("GET /api/gl/trial-balance", 200, TRIAL);
+    server.answer("GET /api/gl/reports/income-statement", 200, INCOME);
+    server.answer("GET /api/gl/reports/balance-sheet", 200, SHEET);
+    server.answer("GET /api/gl/periods", 200, PERIODS);
+    let state = signed_in(&server, ACCOUNTANT);
+
+    gl(&state, GlMsg::LoadTrialBalance);
+    let trial = render(&state, "/gl/reports/trial-balance");
+    assert!(all_text(&trial).contains("Zeta Bank"), "trial balance rows");
+    assert_accessible(&trial);
+
+    gl(&state, GlMsg::LoadIncomeStatement);
+    let income = render(&state, "/gl/reports/income-statement");
+    assert!(all_text(&income).contains("Sales"), "income rows");
+    assert_accessible(&income);
+
+    gl(&state, GlMsg::LoadBalanceSheet);
+    let sheet = render(&state, "/gl/reports/balance-sheet");
+    assert!(all_text(&sheet).contains("Zeta Bank"), "balance sheet rows");
+    assert_accessible(&sheet);
+
+    gl(&state, GlMsg::LoadPeriods);
+    let periods = render(&state, "/gl/periods");
+    assert!(all_text(&periods).contains("2026-11"), "periods");
+    assert_accessible(&periods);
+}
+
+#[test]
 fn sorting_by_name_changes_the_row_order() {
     let server = FakeServer::new();
     let state = signed_in(&server, ACCOUNTANT);

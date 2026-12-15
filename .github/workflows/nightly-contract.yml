@@ -40,3 +40,13 @@ jobs:
         env:
           TPT_CONTRACT_BASE: http://127.0.0.1:3000
         run: python3 scripts/contract-test.py
+      # The domain routes: the manifest is the resources the app declares, checked against the same server.
+      # It creates records, which is why this runs only against the throwaway server.
+      - name: Write the domain manifest
+        env:
+          TPT_DOMAIN_MANIFEST: ${{ runner.temp }}/domain-manifest.json
+        run: cargo test --all-features --test domain_modules write_the_domain_manifest_when_asked
+      - name: Domain contract test
+        env:
+          TPT_CONTRACT_BASE: http://127.0.0.1:3000
+        run: python3 scripts/domain-contract-test.py "$RUNNER_TEMP/domain-manifest.json"

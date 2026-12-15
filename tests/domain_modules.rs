@@ -811,7 +811,9 @@ fn a_return_offers_only_the_steps_its_state_allows() {
                 id: id.into(),
             },
         );
-        all_text(&render(&state, &detail(id)))
+        let tree = render(&state, &detail(id));
+        assert_accessible(&tree);
+        all_text(&tree)
     };
 
     let requested = page_for("r1");
@@ -2342,6 +2344,36 @@ fn a_receiver_receives_a_line_of_an_open_order_and_a_bad_line_sends_nothing() {
 
     let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
     assert!(all_text(&render(&viewer, "/proc/receive")).contains("Not allowed"));
+}
+
+#[test]
+fn the_driver_edit_form_has_its_own_route_and_passes_the_accessibility_check() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/tms/drivers/d1",
+        200,
+        r#"{"id":"d1","name":"Sam Lee","licence_no":"L-22","licence_class":"C","duty":"off"}"#,
+    );
+    let dispatcher = signed_in(
+        &server,
+        r#"{"sub":"dp","tenant":"acme","roles":["dispatcher"]}"#,
+    );
+    module_message(
+        &dispatcher,
+        ResourceMsg::Open {
+            api: "/tms/drivers",
+            id: "d1".into(),
+        },
+    );
+    let edit = render(&dispatcher, "/tms/drivers/d1/edit");
+    let text = all_text(&edit);
+    assert!(text.contains("Drivers d1"), "{text}");
+    assert!(text.contains("Name: Sam Lee"), "{text}");
+    assert_accessible(&edit);
+    assert!(
+        !all_text(&render(&dispatcher, "/tms/drivers/d1/edit")).contains("Driving:"),
+        "the edit form is not the hours screen"
+    );
 }
 
 #[test]
