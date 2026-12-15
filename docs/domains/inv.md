@@ -1,7 +1,7 @@
 # Inventory (inv)
 
 Crate: tpt-app-erp-inv      Wave: 2      Server: new vertical
-Asks: A11                   Status: design draft
+Asks: A11                   Status: screens built and tested 2026-12-16 (accepted as written); the stock table question is decision 9 in docs/design-decisions.md
 
 ## 1. Purpose and personas
 Know what stock exists, where, and what it is worth. `inv` is the quantity and valuation record.

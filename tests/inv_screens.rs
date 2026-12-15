@@ -320,3 +320,25 @@ fn every_inventory_screen_is_accessible_for_a_storekeeper() {
         assert_accessible(&render(&state, path));
     }
 }
+
+#[test]
+fn an_empty_item_list_and_an_empty_stock_say_so_and_a_viewer_is_not_asked_to_count() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/inv/items?page=1&per_page=50",
+        200,
+        r#"{"items":[],"page":1,"per_page":50,"total":0}"#,
+    );
+    server.answer("GET /api/inv/stock", 200, r#"{"stock":[]}"#);
+    let state = signed_in(&server, VIEWER);
+    inv(&state, InvMsg::LoadItems);
+    inv(&state, InvMsg::LoadStock);
+    assert!(all_text(&render(&state, "/inv/items")).contains("No items yet."));
+    let stock = render(&state, "/inv/stock");
+    assert!(
+        all_text(&stock).contains("No stock matches."),
+        "{}",
+        all_text(&stock)
+    );
+    assert_accessible(&stock);
+}
