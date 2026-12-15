@@ -97,7 +97,14 @@ const BATCHES: Resource = Resource {
         Field::new("volume", "Volume", Kind::Decimal),
     ],
     fields: &[
-        Field::new("recipe", "Recipe id", Kind::Text),
+        Field::new(
+            "recipe",
+            "Recipe id",
+            Kind::Ref {
+                path: "/brew/recipes",
+                list_key: "recipes",
+            },
+        ),
         Field::new("planned_litres", "Planned litres", Kind::Decimal),
         Field::new("cost", "Cost", Kind::Money),
     ],
@@ -161,8 +168,22 @@ const PACKAGING: Resource = Resource {
     write: CELLAR,
     columns: &[],
     fields: &[
-        Field::new("batch", "Batch id", Kind::Text),
-        Field::new("vessel", "Vessel", Kind::Text),
+        Field::new(
+            "batch",
+            "Batch id",
+            Kind::Ref {
+                path: "/brew/batches",
+                list_key: "batches",
+            },
+        ),
+        Field::new(
+            "vessel",
+            "Vessel",
+            Kind::Ref {
+                path: "/brew/vessels",
+                list_key: "vessels",
+            },
+        ),
         Field::new("format", "Format", Kind::Text),
         Field::new("count", "Count", Kind::Number),
         Field::new("litres", "Litres", Kind::Decimal),

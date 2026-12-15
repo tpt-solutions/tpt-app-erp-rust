@@ -138,7 +138,14 @@ const TRIPS: Resource = Resource {
     ],
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
-        Field::new("vehicle", "Vehicle id", Kind::Text),
+        Field::new(
+            "vehicle",
+            "Vehicle id",
+            Kind::Ref {
+                path: "/tms/vehicles",
+                list_key: "items",
+            },
+        ),
         Field::new("stop_ids", "Stop ids", Kind::Json).required(),
     ],
     create: true,

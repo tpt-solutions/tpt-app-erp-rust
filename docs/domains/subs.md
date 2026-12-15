@@ -78,5 +78,5 @@ a run creates invoices visible in `ar` and MRR updates.
 
 ## 11. Risks, legal notes and open questions
 - Consumer subscription law (auto-renewal notices, cancellation ease, local rules) varies. Keep wording configurable.
-- Card storage is never in the app; the gateway holds it. TO CONFIRM how the server tokenises.
+- Card storage is never in the app; the gateway holds it. Decided 2026-12-16: the gateway keeps the card and the server stores only its token (see the TODO).
 - Open: usage-based billing needs a metering source.

@@ -43,8 +43,8 @@ shows "dispatch unavailable on this server", not an error (spec 9 M3).
 ## 4. Entities, money and state machines
 - Vehicle: id, plate, capacity, status. Driver: id, name, licence class, duty state. Stop: id, address,
   position, demand. Trip: id, vehicle, driver, ordered stops, status. All PROPOSED (A30).
-- Position: lat, lon, speed, time. Decimal degrees as strings or numbers: TO CONFIRM (GPS is not money,
-  so floats are acceptable here, but keep them out of any totals).
+- Position: lat, lon, speed, time. Decimal degrees as strings, six places (decided 2026-12-16). GPS is not
+  money, but keep coordinates out of any totals.
 - Hours of service (`hos.rs`): a derived state machine with an 11 and 14 hour rule layer. Exact states,
   confirmed from `hos.rs` on 2026-12-16: off duty, on duty, driving, sleeper berth. Allowed moves: off duty
   to on duty; on duty to off duty, driving or sleeper berth; driving to on duty or sleeper berth; sleeper
@@ -96,5 +96,5 @@ the 503 case. Acceptance: dispatcher scores a stop; trip table lists trips once 
 - Hours-of-service rules are regulatory (jurisdiction specific). The app displays the server's result
   and never decides compliance.
 - Driver location is personal data. Show it only to roles that need it, and state retention on the
-  server. TO CONFIRM data-protection handling with the owner.
-- Open: how a driver signs in (token with `driver` role and a driver id claim).
+  server. Decided 2026-12-16: dispatch roles only, with a retention limit on the server. No live driver tracking until a data-protection review is done.
+- Decided 2026-12-16: a driver signs in with a token that has the `driver` role and a driver id claim, so the hours screen shows only that driver's hours.

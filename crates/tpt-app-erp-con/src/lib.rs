@@ -83,7 +83,14 @@ const BUDGETS: Resource = Resource {
         Field::new("total", "Total", Kind::Money),
     ],
     fields: &[
-        Field::new("job", "Job id", Kind::Text),
+        Field::new(
+            "job",
+            "Job id",
+            Kind::Ref {
+                path: "/con/jobs",
+                list_key: "jobs",
+            },
+        ),
         Field::new("cost_code", "Cost code", Kind::Text),
         Field::new("amount", "Amount", Kind::Money),
     ],
@@ -110,7 +117,14 @@ const SUBCONTRACTS: Resource = Resource {
         Field::new("value", "Value", Kind::Money),
     ],
     fields: &[
-        Field::new("job", "Job id", Kind::Text),
+        Field::new(
+            "job",
+            "Job id",
+            Kind::Ref {
+                path: "/con/jobs",
+                list_key: "jobs",
+            },
+        ),
         Field::new("subcontractor", "Subcontractor", Kind::Text),
         Field::new("value", "Value", Kind::Money),
     ],
@@ -138,7 +152,14 @@ const CHANGE_ORDERS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("job", "Job id", Kind::Text),
+        Field::new(
+            "job",
+            "Job id",
+            Kind::Ref {
+                path: "/con/jobs",
+                list_key: "jobs",
+            },
+        ),
         Field::new("description", "Description", Kind::Text),
         Field::new("amount", "Amount", Kind::Money),
     ],
@@ -161,7 +182,15 @@ const COSTS: Resource = Resource {
     write: FOREMAN,
     columns: &[],
     fields: &[
-        Field::new("job", "Job id", Kind::Text).required(),
+        Field::new(
+            "job",
+            "Job id",
+            Kind::Ref {
+                path: "/con/jobs",
+                list_key: "jobs",
+            },
+        )
+        .required(),
         Field::new("cost_code", "Cost code id", Kind::Text).required(),
         Field::new("amount", "Amount", Kind::Money).required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
@@ -185,7 +214,14 @@ const CLAIMS_RES: Resource = Resource {
     write: CLAIMS,
     columns: &[],
     fields: &[
-        Field::new("job", "Job id", Kind::Text),
+        Field::new(
+            "job",
+            "Job id",
+            Kind::Ref {
+                path: "/con/jobs",
+                list_key: "jobs",
+            },
+        ),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
         Field::new("gross_to_date", "Gross to date", Kind::Money),
     ],

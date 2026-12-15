@@ -112,8 +112,22 @@ const LEASES: Resource = Resource {
         Field::new("rent", "Rent", Kind::Money),
     ],
     fields: &[
-        Field::new("unit", "Unit id", Kind::Text),
-        Field::new("tenant", "Tenant id", Kind::Text),
+        Field::new(
+            "unit",
+            "Unit id",
+            Kind::Ref {
+                path: "/re/units",
+                list_key: "units",
+            },
+        ),
+        Field::new(
+            "tenant",
+            "Tenant id",
+            Kind::Ref {
+                path: "/re/tenants",
+                list_key: "tenants",
+            },
+        ),
         Field::new("start", "Start", Kind::Text),
         Field::new("end", "End", Kind::Text),
         Field::new("rent", "Rent", Kind::Money),

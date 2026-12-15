@@ -88,7 +88,14 @@ const PRICES: Resource = Resource {
         Field::new("currency", "Currency", Kind::Text),
     ],
     fields: &[
-        Field::new("material", "Material id", Kind::Text),
+        Field::new(
+            "material",
+            "Material id",
+            Kind::Ref {
+                path: "/scrap/materials",
+                list_key: "materials",
+            },
+        ),
         Field::new("unit_price", "Unit price", Kind::Money),
     ],
     create: true,
@@ -115,7 +122,15 @@ const TICKETS: Resource = Resource {
         Field::new("amount", "Amount due", Kind::Money),
     ],
     fields: &[
-        Field::new("seller", "Seller id", Kind::Text).required(),
+        Field::new(
+            "seller",
+            "Seller id",
+            Kind::Ref {
+                path: "/scrap/sellers",
+                list_key: "sellers",
+            },
+        )
+        .required(),
         Field::new("direction", "Direction", Kind::Choice(&["in", "out"])).required(),
     ],
     create: true,
@@ -136,7 +151,14 @@ const TICKETS: Resource = Resource {
             "lines",
             BUYER,
             &[
-                Field::new("material", "Material id", Kind::Text),
+                Field::new(
+                    "material",
+                    "Material id",
+                    Kind::Ref {
+                        path: "/scrap/materials",
+                        list_key: "materials",
+                    },
+                ),
                 Field::new("kilograms", "Kilograms", Kind::Decimal),
                 Field::new("unit_price", "Unit price", Kind::Money),
                 Field::new("deduction_pct", "Deduction pct", Kind::Decimal),
@@ -162,7 +184,14 @@ const PAYOUTS: Resource = Resource {
     write: BUYER,
     columns: &[],
     fields: &[
-        Field::new("ticket", "Ticket id", Kind::Text),
+        Field::new(
+            "ticket",
+            "Ticket id",
+            Kind::Ref {
+                path: "/scrap/tickets",
+                list_key: "tickets",
+            },
+        ),
         Field::new("method", "Method", Kind::Choice(&["cash", "transfer"])),
         Field::new("reference", "Reference", Kind::Text),
     ],
@@ -188,7 +217,14 @@ const LOADS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("material", "Material id", Kind::Text),
+        Field::new(
+            "material",
+            "Material id",
+            Kind::Ref {
+                path: "/scrap/materials",
+                list_key: "materials",
+            },
+        ),
         Field::new("kilograms", "Kilograms", Kind::Decimal),
         Field::new("buyer", "Buyer", Kind::Text),
     ],

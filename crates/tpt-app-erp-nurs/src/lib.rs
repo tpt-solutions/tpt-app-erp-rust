@@ -94,7 +94,14 @@ const BATCHES: Resource = Resource {
     fields: &[
         Field::new("variety", "Variety id", Kind::Text),
         Field::new("count", "Count", Kind::Number),
-        Field::new("location", "Location id", Kind::Text),
+        Field::new(
+            "location",
+            "Location id",
+            Kind::Ref {
+                path: "/nurs/locations",
+                list_key: "locations",
+            },
+        ),
         Field::new("source", "Source", Kind::Text),
         Field::new("ready_on", "Ready on", Kind::Text),
         Field::new("unit_cost", "Unit cost", Kind::Money),

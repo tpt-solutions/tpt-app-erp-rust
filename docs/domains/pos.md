@@ -80,7 +80,7 @@ Offline: the engine has an offline log (`sync.rs`), but the app is online only i
 
 ## 7. Cross-domain links
 - Posting (server side): sale posts revenue, tax payable, and cash or card clearing to the ledger.
-  Account names TO CONFIRM in the engine.
+  Account names: decided 2026-12-16 as per-tenant configuration, not fixed in the engine (see the TODO).
 - Links to `/inv/items/{id}` for stock; inbound from `crm` (customer). Return of a sale links to
   `/oms/orders` only when both modules are mounted.
 
@@ -101,8 +101,8 @@ server totals.
 ## 11. Risks, legal notes and open questions
 - F9: no cents. This blocks real retail use until fixed.
 - Card payments: the app must not handle card numbers. Tender kind `Card` is a record of an external
-  terminal approval; PCI scope stays with the terminal and gateway. TO CONFIRM how the server records
-  authorisation.
+  terminal approval; PCI scope stays with the terminal and gateway. Decided 2026-12-16: the server records the
+  terminal approval code, last four digits, gateway reference and amount, never the card number or security code.
 - A barcode scanner library must pass the licence check (spec 15.3). A browser keyboard-wedge scanner
   needs no library.
 - Open: tax rules and rounding by jurisdiction are a tax rate card (`docs/domains/rates.md`).

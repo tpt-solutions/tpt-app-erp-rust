@@ -832,10 +832,29 @@ fn send(
     body: Option<Value>,
     if_match: Option<String>,
 ) {
+    send_with(state, res, key, method, path, body, if_match, None);
+}
+
+/// Like [`send`]. `idempotent` names the record and resource of an action that is safe to repeat: for it a 409
+/// means the action already happened (an invoice issued twice). The record is then reloaded and the post reads as
+/// done, rather than as an error.
+#[allow(clippy::too_many_arguments)]
+fn send_with(
+    state: &AppState,
+    res: &Rc<ResourceState>,
+    key: String,
+    method: Method,
+    path: String,
+    body: Option<Value>,
+    if_match: Option<String>,
+    idempotent: Option<(Resource, String)>,
+) {
     let store_etag = matches!(method, Method::Put);
     set_post(res, &key, Post::InFlight);
     let posts = res.posts.clone();
     let etags = res.etags.clone();
+    let reload_state = state.clone();
+    let reload_res = Rc::clone(res);
     request(
         state,
         method,
@@ -844,6 +863,12 @@ fn send(
         if_match,
         move |result| {
             let post = match result {
+                Err(ApiError::PeriodClosed(_)) if idempotent.is_some() => {
+                    if let Some((resource, id)) = &idempotent {
+                        reload_record(&reload_state, &reload_res, resource, id);
+                    }
+                    Post::Done(Value::Null)
+                }
                 Ok(reply) => {
                     if store_etag {
                         if let Some(tag) = &reply.etag {
@@ -923,7 +948,10 @@ pub fn act(
     }
     let path = format!("{}/{}/{}", resource.api, percent_encode(id), action.path);
     if action.fields.is_empty() {
-        send(state, res, key, Method::Post, path, None, None);
+        // Issuing an AR invoice is idempotent on the server: a repeat answers 409, which means it is issued.
+        let idempotent = (resource.api == "/ar/invoices" && action.path == "issue")
+            .then(|| (*resource, id.to_string()));
+        send_with(state, res, key, Method::Post, path, None, None, idempotent);
         return;
     }
     match check_form(action.fields, &res.form(&key)) {

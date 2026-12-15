@@ -80,7 +80,15 @@ const SCHEDULES: Resource = Resource {
         Field::new("interval_days", "Every (days)", Kind::Number),
     ],
     fields: &[
-        Field::new("asset", "Asset id", Kind::Text).required(),
+        Field::new(
+            "asset",
+            "Asset id",
+            Kind::Ref {
+                path: "/cmms/assets",
+                list_key: "items",
+            },
+        )
+        .required(),
         Field::new("title", "Title", Kind::Text).required(),
         Field::new("interval_days", "Every (days)", Kind::Number),
         Field::new("interval_meter", "Interval meter", Kind::Decimal),
@@ -106,7 +114,15 @@ const WORK_ORDERS: Resource = Resource {
         Field::new("cost", "Cost", Kind::Money),
     ],
     fields: &[
-        Field::new("asset", "Asset id", Kind::Text).required(),
+        Field::new(
+            "asset",
+            "Asset id",
+            Kind::Ref {
+                path: "/cmms/assets",
+                list_key: "items",
+            },
+        )
+        .required(),
         Field::new(
             "kind",
             "Kind",

@@ -67,7 +67,7 @@ issued invoice. Credit notes reverse part or all of an invoice.
 | Invoice numbers sequential, no gaps | none | server assigns on issue |
 
 Double submit: disable Issue and Pay in flight. Issue is idempotent on the server by invoice id
-(second call returns 409 already issued), which makes retry safe. TO CONFIRM.
+(second call returns 409 already issued), which makes retry safe. Decided 2026-12-16: the server's 409 stands, and the client treats it as already issued (see the TODO).
 
 ## 7. Cross-domain links
 - Posting (server): issue Dr Accounts receivable, Cr Revenue, Cr Tax payable. Payment Dr Cash or bank, Cr Receivable.

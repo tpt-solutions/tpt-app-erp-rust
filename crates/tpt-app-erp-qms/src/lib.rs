@@ -51,7 +51,15 @@ const INSPECTIONS: Resource = Resource {
         Field::new("result", "Result", Kind::Text),
     ],
     fields: &[
-        Field::new("checklist", "Checklist id", Kind::Text).required(),
+        Field::new(
+            "checklist",
+            "Checklist id",
+            Kind::Ref {
+                path: "/qms/checklists",
+                list_key: "checklists",
+            },
+        )
+        .required(),
         Field::new("subject", "Subject (lot, unit or asset)", Kind::Text).required(),
     ],
     create: true,

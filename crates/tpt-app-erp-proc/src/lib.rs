@@ -85,7 +85,15 @@ const ORDERS: Resource = Resource {
         Field::new("total", "Total", Kind::Money),
     ],
     fields: &[
-        Field::new("supplier", "Supplier id", Kind::Text).required(),
+        Field::new(
+            "supplier",
+            "Supplier id",
+            Kind::Ref {
+                path: "/proc/suppliers",
+                list_key: "items",
+            },
+        )
+        .required(),
         Field::new("expected", "Expected (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("lines", "Lines", Kind::Lines(ORDER_LINE_COLUMNS)).required(),
     ],

@@ -113,4 +113,4 @@ screen. Acceptance: staff edits a product; customer places an order; backorder s
 - F7 and F8 make the checkout error and permission model unreliable until A10.
 - Sales tax is not computed in the app. It must come from the server (`tax.rs`).
 - Open: customer identity. The order row has `customer` as an id; how does a token map to a
-  customer id? TO CONFIRM with the server team.
+  customer id? Decided 2026-12-16: the identity provider sets a customer claim, which the server checks against the order's customer (see the TODO).

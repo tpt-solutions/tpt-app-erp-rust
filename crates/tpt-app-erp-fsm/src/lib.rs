@@ -76,7 +76,15 @@ const SITES: Resource = Resource {
         Field::new("address", "Address", Kind::Text),
     ],
     fields: &[
-        Field::new("customer", "Customer id", Kind::Text).required(),
+        Field::new(
+            "customer",
+            "Customer id",
+            Kind::Ref {
+                path: "/fsm/customers",
+                list_key: "customers",
+            },
+        )
+        .required(),
         Field::new("address", "Address", Kind::Text),
     ],
     create: true,
@@ -102,7 +110,15 @@ const EQUIPMENT: Resource = Resource {
         Field::new("serial", "Serial", Kind::Text),
     ],
     fields: &[
-        Field::new("site", "Site id", Kind::Text).required(),
+        Field::new(
+            "site",
+            "Site id",
+            Kind::Ref {
+                path: "/fsm/sites",
+                list_key: "sites",
+            },
+        )
+        .required(),
         Field::new("description", "Description", Kind::Text).required(),
         Field::new("serial", "Serial", Kind::Text),
     ],
@@ -127,9 +143,32 @@ const JOBS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("customer", "Customer id", Kind::Text).required(),
-        Field::new("site", "Site id", Kind::Text).required(),
-        Field::new("equipment", "Equipment id", Kind::Text),
+        Field::new(
+            "customer",
+            "Customer id",
+            Kind::Ref {
+                path: "/fsm/customers",
+                list_key: "customers",
+            },
+        )
+        .required(),
+        Field::new(
+            "site",
+            "Site id",
+            Kind::Ref {
+                path: "/fsm/sites",
+                list_key: "sites",
+            },
+        )
+        .required(),
+        Field::new(
+            "equipment",
+            "Equipment id",
+            Kind::Ref {
+                path: "/fsm/equipment",
+                list_key: "equipment",
+            },
+        ),
         Field::new("description", "Description", Kind::Text).required(),
         Field::new(
             "window_start",

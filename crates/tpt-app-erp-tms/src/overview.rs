@@ -45,8 +45,26 @@ pub struct Position {
 /// A point on the earth, in degrees.
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 pub struct LatLng {
+    #[serde(deserialize_with = "degrees")]
     pub lat: f64,
+    #[serde(deserialize_with = "degrees")]
     pub lng: f64,
+}
+
+/// A coordinate in degrees, as a JSON number or as a decimal string (`"51.5072"`). The decision of 2026-12-16 is
+/// decimal strings on the wire; the server still sends numbers until that change is made (see the TODO), so both
+/// forms are accepted.
+fn degrees<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Wire {
+        Number(f64),
+        Text(String),
+    }
+    match Wire::deserialize(deserializer)? {
+        Wire::Number(value) => Ok(value),
+        Wire::Text(text) => text.trim().parse::<f64>().map_err(serde::de::Error::custom),
+    }
 }
 
 /// Messages this module handles.
@@ -316,6 +334,18 @@ mod tests {
         let positions = decode_positions(text).expect("the server shape decodes");
         assert_eq!(positions[0].vehicle, "v1");
         assert_eq!(positions[0].pos.lat, -41.28);
+    }
+
+    #[test]
+    fn a_coordinate_decodes_from_a_number_or_a_decimal_string() {
+        let number: LatLng =
+            serde_json::from_str(r#"{"lat":-41.28,"lng":174.77}"#).expect("numbers decode");
+        let text: LatLng = serde_json::from_str(r#"{"lat":"-41.28","lng":" 174.77 "}"#)
+            .expect("decimal strings decode");
+        assert_eq!(number, text);
+        assert_eq!(text.lat, -41.28);
+        assert_eq!(text.lng, 174.77);
+        assert!(serde_json::from_str::<LatLng>(r#"{"lat":"north","lng":"0"}"#).is_err());
     }
 
     #[test]

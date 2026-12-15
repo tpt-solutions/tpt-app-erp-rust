@@ -75,7 +75,14 @@ const CONTACTS: Resource = Resource {
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
         Field::new("email", "Email", Kind::Text),
-        Field::new("account", "Account id", Kind::Text),
+        Field::new(
+            "account",
+            "Account id",
+            Kind::Ref {
+                path: "/crm/accounts",
+                list_key: "accounts",
+            },
+        ),
     ],
     create: true,
     actions: &[],
@@ -130,7 +137,14 @@ const DEALS: Resource = Resource {
         Field::new("amount", "Amount", Kind::Money),
     ],
     fields: &[
-        Field::new("account", "Account id", Kind::Text),
+        Field::new(
+            "account",
+            "Account id",
+            Kind::Ref {
+                path: "/crm/accounts",
+                list_key: "accounts",
+            },
+        ),
         Field::new("name", "Name", Kind::Text),
         Field::new("amount", "Amount", Kind::Money),
         Field::new("probability", "Probability", Kind::Decimal),
@@ -167,7 +181,14 @@ const ACTIVITIES: Resource = Resource {
         Field::new("kind", "Kind", Kind::Choice(&["call", "note", "task"])).required(),
         Field::new("subject", "Subject", Kind::Text).required(),
         Field::new("due", "Due (YYYY-MM-DD)", Kind::Text),
-        Field::new("deal", "Deal id", Kind::Text),
+        Field::new(
+            "deal",
+            "Deal id",
+            Kind::Ref {
+                path: "/crm/deals",
+                list_key: "deals",
+            },
+        ),
     ],
     create: true,
     actions: &[],

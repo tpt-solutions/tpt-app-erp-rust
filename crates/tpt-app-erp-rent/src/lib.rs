@@ -89,8 +89,22 @@ const BOOKINGS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("resource", "Resource id", Kind::Text),
-        Field::new("customer", "Customer id", Kind::Text),
+        Field::new(
+            "resource",
+            "Resource id",
+            Kind::Ref {
+                path: "/rent/resources",
+                list_key: "resources",
+            },
+        ),
+        Field::new(
+            "customer",
+            "Customer id",
+            Kind::Ref {
+                path: "/rent/customers",
+                list_key: "customers",
+            },
+        ),
         Field::new("start", "Start", Kind::Json),
         Field::new("end", "End", Kind::Json),
     ],

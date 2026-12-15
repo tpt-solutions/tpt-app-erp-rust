@@ -68,7 +68,15 @@ const TASKS: Resource = Resource {
     ],
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
-        Field::new("project", "Project id", Kind::Text).required(),
+        Field::new(
+            "project",
+            "Project id",
+            Kind::Ref {
+                path: "/psa/projects",
+                list_key: "projects",
+            },
+        )
+        .required(),
     ],
     create: true,
     actions: &[],
@@ -89,7 +97,14 @@ const TIME_ENTRIES: Resource = Resource {
         Field::new("hours", "Hours", Kind::Decimal),
     ],
     fields: &[
-        Field::new("task", "Task", Kind::Text),
+        Field::new(
+            "task",
+            "Task",
+            Kind::Ref {
+                path: "/psa/tasks",
+                list_key: "tasks",
+            },
+        ),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
         Field::new("hours", "Hours", Kind::Decimal),
         Field::new("note", "Note", Kind::Text),
@@ -113,7 +128,14 @@ const EXPENSES: Resource = Resource {
         Field::new("amount", "Amount", Kind::Money),
     ],
     fields: &[
-        Field::new("project", "Project id", Kind::Text),
+        Field::new(
+            "project",
+            "Project id",
+            Kind::Ref {
+                path: "/psa/projects",
+                list_key: "projects",
+            },
+        ),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
         Field::new("amount", "Amount", Kind::Money),
         Field::new("description", "Description", Kind::Text),

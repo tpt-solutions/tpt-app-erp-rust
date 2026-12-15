@@ -77,7 +77,14 @@ const VESSELS: Resource = Resource {
         Field::new("length", "Length", Kind::Decimal),
         Field::new("beam", "Beam", Kind::Decimal),
         Field::new("draft", "Draft", Kind::Decimal),
-        Field::new("owner", "Owner id", Kind::Text),
+        Field::new(
+            "owner",
+            "Owner id",
+            Kind::Ref {
+                path: "/marina/owners",
+                list_key: "owners",
+            },
+        ),
     ],
     create: true,
     actions: &[],
@@ -124,8 +131,22 @@ const BOOKINGS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("berth", "Berth id", Kind::Text),
-        Field::new("vessel", "Vessel id", Kind::Text),
+        Field::new(
+            "berth",
+            "Berth id",
+            Kind::Ref {
+                path: "/marina/berths",
+                list_key: "berths",
+            },
+        ),
+        Field::new(
+            "vessel",
+            "Vessel id",
+            Kind::Ref {
+                path: "/marina/vessels",
+                list_key: "vessels",
+            },
+        ),
         Field::new("kind", "Kind", Kind::Text),
         Field::new("start", "Start", Kind::Text),
         Field::new("end", "End", Kind::Text),
@@ -156,7 +177,14 @@ const HAULOUTS: Resource = Resource {
         Field::new("status", "Status", Kind::Text),
     ],
     fields: &[
-        Field::new("vessel", "Vessel id", Kind::Text),
+        Field::new(
+            "vessel",
+            "Vessel id",
+            Kind::Ref {
+                path: "/marina/vessels",
+                list_key: "vessels",
+            },
+        ),
         Field::new("scheduled_on", "Scheduled on", Kind::Text),
     ],
     create: true,
@@ -182,7 +210,15 @@ const YARD_WORK: Resource = Resource {
         Field::new("total", "Total", Kind::Money),
     ],
     fields: &[
-        Field::new("vessel", "Vessel id", Kind::Text).required(),
+        Field::new(
+            "vessel",
+            "Vessel id",
+            Kind::Ref {
+                path: "/marina/vessels",
+                list_key: "vessels",
+            },
+        )
+        .required(),
         Field::new("description", "Description", Kind::Text).required(),
     ],
     create: true,
@@ -204,7 +240,14 @@ const METERS: Resource = Resource {
     write: DOCKMASTER,
     columns: &[],
     fields: &[
-        Field::new("berth", "Berth id", Kind::Text),
+        Field::new(
+            "berth",
+            "Berth id",
+            Kind::Ref {
+                path: "/marina/berths",
+                list_key: "berths",
+            },
+        ),
         Field::new("meter", "Meter", Kind::Text),
         Field::new("reading", "Reading", Kind::Decimal),
         Field::new("taken_on", "Taken on", Kind::Text),

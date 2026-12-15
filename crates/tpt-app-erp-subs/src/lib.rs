@@ -56,7 +56,15 @@ const SUBSCRIPTIONS: Resource = Resource {
     ],
     fields: &[
         Field::new("customer", "Customer id", Kind::Text).required(),
-        Field::new("plan", "Plan id", Kind::Text).required(),
+        Field::new(
+            "plan",
+            "Plan id",
+            Kind::Ref {
+                path: "/subs/plans",
+                list_key: "plans",
+            },
+        )
+        .required(),
         Field::new("start", "Start (YYYY-MM-DD)", Kind::Text),
     ],
     create: true,
@@ -68,7 +76,15 @@ const SUBSCRIPTIONS: Resource = Resource {
             "Change plan",
             "change-plan",
             SUPPORT,
-            &[Field::new("plan", "New plan id", Kind::Text).required()],
+            &[Field::new(
+                "plan",
+                "New plan id",
+                Kind::Ref {
+                    path: "/subs/plans",
+                    list_key: "plans",
+                },
+            )
+            .required()],
         ),
         Action::with_fields(
             "Move to status",
@@ -99,7 +115,15 @@ const USAGE: Resource = Resource {
     write: SUPPORT,
     columns: &[],
     fields: &[
-        Field::new("subscription", "Subscription id", Kind::Text).required(),
+        Field::new(
+            "subscription",
+            "Subscription id",
+            Kind::Ref {
+                path: "/subs/subscriptions",
+                list_key: "subscriptions",
+            },
+        )
+        .required(),
         Field::new("quantity", "Quantity", Kind::Number).required(),
         Field::new("at", "Taken at", Kind::Text),
     ],

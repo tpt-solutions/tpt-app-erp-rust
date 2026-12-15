@@ -114,7 +114,15 @@ const CREDIT_NOTES: Resource = Resource {
     write: BILLER,
     columns: &[],
     fields: &[
-        Field::new("invoice", "Against invoice id", Kind::Text).required(),
+        Field::new(
+            "invoice",
+            "Against invoice id",
+            Kind::Ref {
+                path: "/ar/invoices",
+                list_key: "items",
+            },
+        )
+        .required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text).required(),
         Field::new("lines", "Lines", Kind::Lines(INVOICE_LINE_COLUMNS)).required(),
     ],

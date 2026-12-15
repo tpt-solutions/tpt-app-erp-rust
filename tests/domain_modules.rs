@@ -324,6 +324,131 @@ fn a_customer_create_is_sent_in_the_shape_its_form_declares() {
 }
 
 #[test]
+fn issuing_an_invoice_that_is_already_issued_reads_as_issued_not_as_an_error() {
+    let server = FakeServer::new();
+    let invoice = |status: &str| {
+        format!(
+            r#"{{"id":"i1","number":"INV-1","status":"{status}","lines":[],"total":{{"amount":"10","currency":"USD"}},"balance":{{"amount":"10","currency":"USD"}}}}"#
+        )
+    };
+    server.routes.borrow_mut().insert(
+        "GET /api/ar/invoices/i1".to_string(),
+        (200, invoice("draft")),
+    );
+    server.routes.borrow_mut().insert(
+        "POST /api/ar/invoices/i1/issue".to_string(),
+        (
+            409,
+            r#"{"error":"invoice i1 is already issued"}"#.to_string(),
+        ),
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: "/ar/invoices",
+            id: "i1".into(),
+        },
+    );
+    assert!(all_text(&render(&state, "/ar/invoices/i1")).contains("Status: draft"));
+
+    // The first issue went through on the server, so the record now reads as issued.
+    server.routes.borrow_mut().insert(
+        "GET /api/ar/invoices/i1".to_string(),
+        (200, invoice("issued")),
+    );
+    module_message(
+        &state,
+        ResourceMsg::Act {
+            api: "/ar/invoices",
+            id: "i1".into(),
+            action: "issue",
+        },
+    );
+    let text = all_text(&render(&state, "/ar/invoices/i1"));
+    assert!(text.contains("Status: issued"), "{text}");
+    assert!(
+        !text.contains("already issued"),
+        "a repeat issue is not shown as an error: {text}"
+    );
+    assert_eq!(
+        server.requests("POST /api/ar/invoices/i1/issue").len(),
+        1,
+        "the action is sent once"
+    );
+}
+
+#[test]
+fn a_credit_note_picks_its_invoice_from_a_search_and_stores_only_the_id() {
+    use tpt_app_erp_resource::Kind;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ar/invoices?name_contains=in",
+        200,
+        r#"{"items":[{"id":"i1","code":"INV-7","name":"Ada"}]}"#,
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/credit-notes")
+        .expect("ar declares credit notes");
+    let invoice = resource
+        .fields
+        .iter()
+        .find(|f| f.key == "invoice")
+        .expect("a credit note names its invoice");
+    assert!(
+        matches!(
+            invoice.kind,
+            Kind::Ref {
+                path: "/ar/invoices",
+                ..
+            }
+        ),
+        "the invoice is a search, not a typed id"
+    );
+    let form = resource.api.to_string();
+    module_message(
+        &state,
+        ResourceMsg::PickerQuery {
+            api: resource.api,
+            form: form.clone(),
+            key: "invoice",
+            value: "in".into(),
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::PickerSearch {
+            api: resource.api,
+            form: form.clone(),
+            key: "invoice",
+            path: "/ar/invoices",
+        },
+    );
+    let ui = render(&state, resource.routes.new);
+    assert!(
+        all_text(&ui).contains("Choose INV-7 Ada"),
+        "the match is offered"
+    );
+    assert_accessible(&ui);
+    module_message(
+        &state,
+        ResourceMsg::PickerSelect {
+            api: resource.api,
+            form: form.clone(),
+            key: "invoice",
+            list_key: "items",
+            index: 0,
+        },
+    );
+    assert!(
+        all_text(&render(&state, resource.routes.new)).contains("Against invoice id: INV-7 Ada"),
+        "the chosen invoice is shown"
+    );
+}
+
+#[test]
 fn use_the_servers_version_replaces_the_edits_and_the_next_save_carries_the_new_version() {
     let server = FakeServer::new();
     server

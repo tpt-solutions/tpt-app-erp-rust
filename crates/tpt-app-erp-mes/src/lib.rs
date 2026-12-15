@@ -70,7 +70,15 @@ const BOMS: Resource = Resource {
     ],
     fields: &[
         Field::new("name", "Name", Kind::Text).required(),
-        Field::new("part", "Part id", Kind::Text).required(),
+        Field::new(
+            "part",
+            "Part id",
+            Kind::Ref {
+                path: "/mes/parts",
+                list_key: "items",
+            },
+        )
+        .required(),
         Field::new("root", "Root", Kind::Json).required(),
     ],
     create: true,
@@ -93,8 +101,23 @@ const WORK_ORDERS: Resource = Resource {
     ],
     fields: &[
         Field::new("number", "Number", Kind::Text).required(),
-        Field::new("part", "Part id", Kind::Text).required(),
-        Field::new("bom", "Bom", Kind::Text),
+        Field::new(
+            "part",
+            "Part id",
+            Kind::Ref {
+                path: "/mes/parts",
+                list_key: "items",
+            },
+        )
+        .required(),
+        Field::new(
+            "bom",
+            "Bom",
+            Kind::Ref {
+                path: "/mes/boms",
+                list_key: "items",
+            },
+        ),
         Field::new("quantity", "Quantity", Kind::Number).required(),
         Field::new("due", "Due", Kind::Text),
     ],
