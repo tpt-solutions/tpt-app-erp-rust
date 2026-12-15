@@ -193,7 +193,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A11 on master (463c3c3)
   - [x] server routes live (tpt-erp-rust 463c3c3: crate `inv` tests, erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-inv` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (built and tested 2026-12-16 in `tests/inv_screens.rs`: items, item detail, stock, moves and the move form, valuation, and count sheets; the states covered are the valid and invalid move, the viewer's refusal, the empty item list and empty stock, and the valuation total; the accessibility check passes for every inventory screen. Still open: a manual accessibility pass)
   - [x] contract test passes against a real erp-server (2026-12-14: `scripts/contract-test.py`, 15 inv checks, all pass against a local build of tpt-erp-rust 08a3627; see docs/manual-checks.md)
 - [x] **ar**: Receivables and billing (server: new vertical; asks: A12)
   - [x] design doc ([ar.md](docs/domains/ar.md))
@@ -294,7 +294,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A22 on master (2921474)
   - [x] server routes live (2921474; crate named `construction`, as `con` is reserved on Windows)
   - [x] module crate `tpt-app-erp-con` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (built 2026-12-16: the job costing at `/con/jobs/:id/costing` (`costing.rs`, read only, with an over-budget notice from the server's variance; the path is not `/con/jobs/:id` because that is the job record); the foreman's cost entry at `/con/costs/new` (`costs.rs`), which replaces the generic create form and shows the server's `over_budget`; change-order actions (submit, approve, reject, apply) and claim actions (issue, certify, pay) are offered by the server's state, with the server's spelling (`Draft`, `Submitted`, ...). The automated accessibility check passes. Not hidden: the approver-differs-from-raiser rule, which the server refuses with 403. Still open: a manual accessibility pass, and a look at the cost entry on a real handheld)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **re**: Property and real estate (server: new vertical; asks: A23)
   - [x] design doc ([re.md](docs/domains/re.md))
@@ -339,7 +339,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A28 on master (62e9137)
   - [x] server routes live (62e9137; crate `marina`, mounted at `/marina`; tax, deposits and owner portal not built)
   - [x] module crate `tpt-app-erp-marina` scaffolded
-  - [ ] screens built, states covered, accessibility check passes
+  - [ ] screens built, states covered, accessibility check passes (built 2026-12-16: the new booking form at `/marina/new-booking` (`booking.rs`), which lists the vessels, finds the berths free for the window that take the vessel's dimensions, requests the booking and then shows its quote; the path is not `/marina/bookings/new` because the bookings record route takes `new`; the earlier map (`map.rs`), yard calendar (`yard.rs`) and the generic screens are built too. Tested in `tests/domain_modules.rs`, and the accessibility check passes. The booking actions are on the bookings detail: confirm, cancel, no-show and close go to `transition` with their target state, and arrive and depart keep their routes; each is offered only from the states the server's machine allows. Still open: a manual accessibility pass)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **nurs**: Nurseries and horticulture (server: new vertical; asks: A29)
   - [x] design doc ([nurs.md](docs/domains/nurs.md))
@@ -364,7 +364,7 @@ Filing and review
   - [ ] TMS: GPS coordinates as decimal strings, six places, on server and client
   - [ ] TMS: driver token with the `driver` role and a driver id claim (operator to configure the identity provider)
   - [ ] TMS: driver location shown to dispatch roles only, with a server retention limit; no live driver tracking until a data-protection review (owner and legal)
-- [ ] Owner review of the 19 PROPOSED vertical designs: 16 accepted as written on 2026-12-16 (ar, ap, proc, qms, cmms, crm, subs, fa, psa, fsm, re, rent, brew, scrap, aqua, nurs); inv, con and marina stay open until their screens are built. Original ask: mark each route accepted, changed or dropped (inv, ar, ap, proc, qms, cmms, crm, subs, fa, psa, fsm, con, re, rent, brew, scrap, aqua, marina, nurs)
+- [ ] Owner review of the 19 PROPOSED vertical designs: 16 accepted as written on 2026-12-16 (ar, ap, proc, qms, cmms, crm, subs, fa, psa, fsm, re, rent, brew, scrap, aqua, nurs), con accepted with one change on 2026-12-16 (costing at `/con/jobs/:id/costing`); inv accepted as written; marina accepted with three changes (booking form at `/marina/new-booking`, quote after the request, the server's booking roles). All 19 are decided. Original ask: mark each route accepted, changed or dropped (inv, ar, ap, proc, qms, cmms, crm, subs, fa, psa, fsm, con, re, rent, brew, scrap, aqua, marina, nurs)
 - [x] Fix the stale module comment in `examples/erp-server/src/lib.rs` (says GL accounts are open to any principal; the handlers require roles) (finding F11). Checked 2026-12-10: the working copy in tpt-erp-rust now says "roles `accountant`, `viewer` or `admin`" (line 23); the fix is uncommitted there
 
 Rate cards (ask A34, docs/domains/rates.md)
@@ -376,7 +376,7 @@ Rate cards (ask A34, docs/domains/rates.md)
 Decisions to make (each is an open question in a domain doc)
 - [ ] oms: how a token maps to a customer id on orders
 - [ ] crm and ar: one shared customer record or two linked records (A17 with A12)
-- [ ] inv and wms: one stock table on the server or two (A11 with A7)
+- [x] inv and wms: one stock table on the server or two (A11 with A7): decided two in v1, as the server is now; sharing is a later server change (decision 9 in docs/design-decisions.md; server changelog says they do not share stock yet)
 - [x] tms: a driver signs in with a `driver` role and a driver id claim (decided, per docs/domains/tms.md)
 - [x] fsm: offline use is not built before wave 5 (decided: v1 non-goal, spec 1.2; revisit after wave 5, per docs/domains/fsm.md)
 - [x] rent: customers do not book online in v1 (decided: it needs a customer-facing sign-in the v1 app does not have, per docs/domains/rent.md)

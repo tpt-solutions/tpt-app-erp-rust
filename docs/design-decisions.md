@@ -18,8 +18,9 @@ server or operator work, that work is listed in the TODO. Any decision can be re
 | 6 | `tms.md` line 46 | How are GPS coordinates sent? | Decimal strings, six places. Coordinates stay out of all totals. | Server and client parsing (TODO) |
 | 7 | `tms.md` line 98 | How is driver location handled? | Shown only to dispatch roles, with a retention limit on the server. No live driver tracking until a data-protection review is done. | Data-protection review (TODO, owner and legal) |
 | 8 | `tms.md` (driver sign-in) | How does a driver sign in? | A token with the `driver` role and a driver id claim, so the hours screen shows only that driver's hours. | Identity provider claim (TODO, operator) |
+| 9 | `inv.md` line 93 | Do `inv` and `wms` share one stock table on the server? | Two in v1, as the server is now (its changelog says WMS and inventory do not share stock yet). The screens label each vertical's own figures. Sharing is a later server change, not a client one. | Server, when sharing is wanted (TODO) |
 
-Decisions 2 to 8 need work in the server repo or with the operator. The decision is recorded now; the work is in the TODO.
+Decisions 2 to 9 need work in the server repo or with the operator. The decision is recorded now; the work is in the TODO.
 
 ## Designs
 
@@ -27,8 +28,23 @@ The TODO listed 19 vertical designs marked PROPOSED. Following the recommendatio
 accepted as written), these 16 are accepted as written on 2026-12-16: ar, ap, proc, qms, cmms, crm, subs, fa, psa,
 fsm, re, rent, brew, scrap, aqua and nurs.
 
-Still open: inv, con and marina. Their screens are not built yet, so there is nothing to test against. They stay
-PROPOSED until their screens are built and tested.
+con is accepted with one change, recorded 2026-12-16. Its screens are built and tested (`tests/domain_modules.rs`).
+The job costing is at `/con/jobs/:id/costing`, not `/con/jobs/:id`, because that path is the job record. The
+construction doc's section 5 is updated to match. The server's status names are as its enums spell them (`Draft`,
+`Submitted`, `Issued` ...), which the screens use.
+
+inv is accepted as written on 2026-12-16. Its screens are built and tested (`tests/inv_screens.rs`, including the
+empty item list and empty stock states added that day). Its open stock question is decision 9.
+
+marina is accepted with three changes, recorded 2026-12-16. Its screens are built and tested
+(`tests/domain_modules.rs`):
+- The new booking form is at `/marina/new-booking`, not `/marina/bookings/new`: the bookings record route takes `new`
+  as its id, and the Arrive and Depart actions need that route.
+- The quote is shown after the booking is requested, not before. The server quotes stored bookings only.
+- Who may request a booking is the server's list (dockmaster, yard manager, office, admin), wider than the
+  "dockmaster and up" in the design.
+
+Still open: none of the 19 designs.
 
 Changing an accepted route later means changing its screen and tests too.
 

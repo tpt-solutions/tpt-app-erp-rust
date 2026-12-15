@@ -4615,3 +4615,336 @@ fn a_technician_sees_only_the_work_orders_the_server_returns_to_them() {
     );
     assert!(all_text(&render(&requester, "/cmms/my-work")).contains("Not allowed"));
 }
+
+#[test]
+fn the_job_costing_shows_each_figure_and_says_when_the_job_is_over_budget() {
+    use tpt_app_erp_con::costing::CostingMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/con/jobs/j1/costing",
+        200,
+        r#"{"budget":{"amount":"10000","currency":"USD"},"committed":{"amount":"2000","currency":"USD"},"actual":{"amount":"12500","currency":"USD"},"forecast":{"amount":"12500","currency":"USD"},"variance":{"amount":"-2500","currency":"USD"}}"#,
+    );
+    let state = signed_in(
+        &server,
+        r#"{"sub":"p","tenant":"acme","roles":["project_manager"]}"#,
+    );
+    apply(
+        &state,
+        &modules(),
+        Msg::Module(Rc::new(CostingMsg::Load("j1".into()))),
+    );
+    let costing = render(&state, "/con/jobs/j1/costing");
+    let text = all_text(&costing);
+    assert!(text.contains("Budget 10,000.00 USD."), "{text}");
+    assert!(
+        text.contains("Committed in subcontracts 2,000.00 USD."),
+        "{text}"
+    );
+    assert!(text.contains("Actual cost 12,500.00 USD."), "{text}");
+    assert!(text.contains("Variance -2,500.00 USD."), "{text}");
+    assert!(
+        text.contains("This job is over budget: the forecast 12,500.00 USD is above the budget 10,000.00 USD."),
+        "{text}"
+    );
+    assert_accessible(&costing);
+}
+
+#[test]
+fn a_foreman_records_a_cost_and_is_told_when_the_job_is_over_budget() {
+    use tpt_app_erp_con::costs::CostMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "POST /api/con/costs",
+        201,
+        r#"{"cost":{"id":"c1"},"over_budget":true}"#,
+    );
+    let foreman = signed_in(
+        &server,
+        r#"{"sub":"f","tenant":"acme","roles":["foreman"]}"#,
+    );
+    let typed = |field: &'static str, text: &str| {
+        Msg::Module(Rc::new(CostMsg::Typed {
+            field,
+            text: text.to_string(),
+        }))
+    };
+    apply(&foreman, &modules(), typed("job", "j1"));
+    apply(&foreman, &modules(), typed("cost_code", "c1"));
+    apply(&foreman, &modules(), typed("amount", "45.50"));
+    apply(&foreman, &modules(), typed("date", "2026-12-15"));
+    apply(&foreman, &modules(), Msg::Module(Rc::new(CostMsg::Send)));
+
+    let sent = server.requests("POST /api/con/costs");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"amount\":\"45.50\""),
+        "the amount is sent to the cent: {body}"
+    );
+    assert!(body.contains("\"cost_code\":\"c1\""), "{body}");
+    let screen = render(&foreman, "/con/costs/new");
+    assert!(
+        all_text(&screen).contains("Recorded the cost. This job is now over its budget."),
+        "{}",
+        all_text(&screen)
+    );
+    assert_accessible(&screen);
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/con/costs/new")).contains("Not allowed"));
+}
+
+#[test]
+fn a_cost_with_no_job_or_a_date_that_is_not_real_sends_nothing() {
+    use tpt_app_erp_con::costs::CostMsg;
+    let server = FakeServer::new();
+    let foreman = signed_in(
+        &server,
+        r#"{"sub":"f","tenant":"acme","roles":["foreman"]}"#,
+    );
+    apply(
+        &foreman,
+        &modules(),
+        Msg::Module(Rc::new(CostMsg::Typed {
+            field: "amount",
+            text: "10".into(),
+        })),
+    );
+    apply(&foreman, &modules(), Msg::Module(Rc::new(CostMsg::Send)));
+    assert!(server.requests("POST /api/con/costs").is_empty());
+    assert!(all_text(&render(&foreman, "/con/costs/new")).contains("Enter the job id."));
+}
+
+#[test]
+fn a_claim_offers_only_the_action_its_state_allows() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/con/claims/c1",
+        200,
+        r#"{"id":"c1","job":"j1","number":1,"date":"2026-12-01","gross_to_date":{"amount":"100","currency":"USD"},"previous_gross":{"amount":"0","currency":"USD"},"retention_held":{"amount":"5","currency":"USD"},"retention_this":{"amount":"5","currency":"USD"},"net_due":{"amount":"95","currency":"USD"},"status":"Draft","raised_by":"p","version":1}"#,
+    );
+    server.answer(
+        "GET /api/con/claims/c2",
+        200,
+        r#"{"id":"c2","job":"j1","number":2,"date":"2026-12-02","gross_to_date":{"amount":"200","currency":"USD"},"previous_gross":{"amount":"100","currency":"USD"},"retention_held":{"amount":"10","currency":"USD"},"retention_this":{"amount":"5","currency":"USD"},"net_due":{"amount":"95","currency":"USD"},"status":"Certified","raised_by":"p","version":2}"#,
+    );
+    let state = signed_in(
+        &server,
+        r#"{"sub":"a","tenant":"acme","roles":["accounts","project_manager"]}"#,
+    );
+    let resource = tpt_app_erp_con::RESOURCES
+        .iter()
+        .find(|r| r.api == "/con/claims")
+        .expect("con declares claims");
+    let detail = |id: &str| resource.routes.detail.replace(":id", id);
+
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "c1".into(),
+        },
+    );
+    let draft = all_text(&render(&state, &detail("c1")));
+    assert!(
+        draft.contains("Issue"),
+        "a draft claim can be issued: {draft}"
+    );
+    assert!(
+        !draft.contains("Pay"),
+        "a draft claim cannot be paid: {draft}"
+    );
+
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "c2".into(),
+        },
+    );
+    let certified = all_text(&render(&state, &detail("c2")));
+    assert!(
+        certified.contains("Pay"),
+        "a certified claim can be paid: {certified}"
+    );
+    assert!(!certified.contains("Issue"), "{certified}");
+}
+
+#[test]
+fn a_dockmaster_finds_the_free_berths_for_a_vessel_requests_one_and_sees_its_quote() {
+    use tpt_app_erp_marina::booking::BookingMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/marina/vessels",
+        200,
+        r#"{"vessels":[{"id":"v1","name":"Sea Breeze","registration":"NZ123","length":"10","beam":"3","draft":"1.5","owner":null}]}"#,
+    );
+    server.answer(
+        "GET /api/marina/berths/availability?from=2026-12-20&to=2026-12-23&loa=10&beam=3&draft=1.5",
+        200,
+        r#"{"berths":[{"id":"b4","name":"B4","dock":"A","length":"12","max_beam":"4","max_draft":"2","monthly_rate":{"amount":"900","currency":"USD"},"nightly_rate":{"amount":"120","currency":"USD"}}]}"#,
+    );
+    server.answer(
+        "POST /api/marina/bookings",
+        201,
+        r#"{"id":"bk1","status":"requested"}"#,
+    );
+    server.answer(
+        "GET /api/marina/bookings/bk1/quote",
+        200,
+        r#"{"units":3,"unit":"nights","rate":{"amount":"120","currency":"USD"},"utilities":"billed on the billing run","tax":{"amount":"0","currency":"USD"},"total":{"amount":"360","currency":"USD"}}"#,
+    );
+    let state = signed_in(
+        &server,
+        r#"{"sub":"d","tenant":"acme","roles":["dockmaster"]}"#,
+    );
+    let send = |message: BookingMsg| apply(&state, &modules(), Msg::Module(Rc::new(message)));
+    let typed = |field: &'static str, text: &str| BookingMsg::Typed {
+        field,
+        text: text.to_string(),
+    };
+    send(BookingMsg::LoadVessels);
+    send(typed("vessel", "v1"));
+    send(typed("kind", "transient"));
+    send(typed("start", "2026-12-20"));
+    send(typed("end", "2026-12-23"));
+    send(BookingMsg::FindBerths);
+    // The berth choice is a select, so its labels are read from the select's options, not from the text.
+    let found: Vec<(String, String)> = walk(&render(&state, "/marina/new-booking"))
+        .into_iter()
+        .filter_map(|node| match &node.kind {
+            tpt_appfront::core::NodeKind::Select { options, .. } => Some(options.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert!(
+        found.contains(&(
+            "b4".to_string(),
+            "B4 (A): up to 12 m long, 4 m beam, 2 m draft".to_string()
+        )),
+        "{found:?}"
+    );
+    send(typed("berth", "b4"));
+    send(BookingMsg::Book);
+
+    let sent = server.requests("POST /api/marina/bookings");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"berth\":\"b4\"") && body.contains("\"vessel\":\"v1\""),
+        "{body}"
+    );
+    assert!(body.contains("\"kind\":\"transient\""), "{body}");
+    let shown = render(&state, "/marina/new-booking");
+    assert!(
+        all_text(&shown).contains(
+            "Booking requested: 3 nights at 120.00 USD, total 360.00 USD. Utilities: billed on the billing run."
+        ),
+        "{}",
+        all_text(&shown)
+    );
+    assert_accessible(&shown);
+}
+
+#[test]
+fn a_booking_with_an_end_before_its_start_sends_no_search_and_a_viewer_is_refused() {
+    use tpt_app_erp_marina::booking::BookingMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/marina/vessels",
+        200,
+        r#"{"vessels":[{"id":"v1","name":"Sea Breeze","registration":"NZ123","length":"10","beam":"3","draft":"1.5","owner":null}]}"#,
+    );
+    let dockmaster = signed_in(
+        &server,
+        r#"{"sub":"d","tenant":"acme","roles":["dockmaster"]}"#,
+    );
+    let send = |message: BookingMsg| apply(&dockmaster, &modules(), Msg::Module(Rc::new(message)));
+    let typed = |field: &'static str, text: &str| BookingMsg::Typed {
+        field,
+        text: text.to_string(),
+    };
+    send(BookingMsg::LoadVessels);
+    send(typed("vessel", "v1"));
+    send(typed("kind", "seasonal"));
+    send(typed("start", "2026-12-23"));
+    send(typed("end", "2026-12-20"));
+    send(BookingMsg::FindBerths);
+    assert!(all_text(&render(&dockmaster, "/marina/new-booking"))
+        .contains("The end must be after the start."));
+    assert!(server
+        .requests("GET /api/marina/berths/availability?from=2026-12-23&to=2026-12-20&loa=10&beam=3&draft=1.5")
+        .is_empty());
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/marina/new-booking")).contains("Not allowed"));
+}
+
+#[test]
+fn a_requested_booking_offers_confirm_and_cancel_and_each_sends_its_own_target_state() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/marina/bookings/b1",
+        200,
+        r#"{"id":"b1","berth":"b4","vessel":"v1","kind":"transient","start":"2026-12-20","end":"2026-12-23","rate":{"amount":"120","currency":"USD"},"status":"Requested"}"#,
+    );
+    server.answer(
+        "POST /api/marina/bookings/b1/transition",
+        200,
+        r#"{"id":"b1","status":"Confirmed"}"#,
+    );
+    let state = signed_in(
+        &server,
+        r#"{"sub":"d","tenant":"acme","roles":["dockmaster"]}"#,
+    );
+    let resource = tpt_app_erp_marina::RESOURCES
+        .iter()
+        .find(|r| r.api == "/marina/bookings")
+        .expect("marina declares bookings");
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "b1".into(),
+        },
+    );
+    let detail = resource.routes.detail.replace(":id", "b1");
+    let shown = all_text(&render(&state, &detail));
+    assert!(shown.contains("Status: Requested"), "{shown}");
+    assert!(
+        shown.contains("Confirm") && shown.contains("Cancel"),
+        "{shown}"
+    );
+    assert!(
+        !shown.contains("Arrive") && !shown.contains("No-show") && !shown.contains("Close"),
+        "a requested booking has no arrive, no-show or close: {shown}"
+    );
+
+    let act = |label: &str| {
+        let action = *resource
+            .actions
+            .iter()
+            .find(|a| a.label == label)
+            .expect("the action is declared");
+        module_message(
+            &state,
+            ResourceMsg::Act {
+                api: resource.api,
+                id: "b1".into(),
+                action,
+            },
+        );
+    };
+    act("Confirm");
+    act("Cancel");
+    let sent = server.requests("POST /api/marina/bookings/b1/transition");
+    assert_eq!(sent.len(), 2, "one request per button");
+    let bodies: Vec<String> = sent
+        .iter()
+        .map(|s| s.body.clone().unwrap_or_default())
+        .collect();
+    assert!(bodies[0].contains("\"to\":\"Confirmed\""), "{bodies:?}");
+    assert!(bodies[1].contains("\"to\":\"Cancelled\""), "{bodies:?}");
+}
