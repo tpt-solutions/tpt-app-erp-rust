@@ -46,7 +46,8 @@ with money as `Money` objects. Status values are the transaction states below.
   total at the minor unit (`tender.rs`, `split_total`).
 - Transaction status (`txn.rs:79`): Cart, Tendering, Authorized, Captured, Voided, Refunded, Returned.
   The engine drives `Cart => Tendering => Authorized => Captured => Returned`. The full transition
-  list is in `txn.rs`; TO CONFIRM it when A32 is specified.
+  list, confirmed from `txn.rs` on 2026-12-16 (A32 is built): Cart to Tendering; Tendering to Authorized
+  or Voided; Authorized to Captured or Voided; Captured to Refunded, Voided or Returned.
 - Money: the register sends `Money` objects and accepts cents (A32, done in the app on 2026-12-11).
 
 ## 5. Screens

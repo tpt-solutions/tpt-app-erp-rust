@@ -324,6 +324,111 @@ fn a_customer_create_is_sent_in_the_shape_its_form_declares() {
 }
 
 #[test]
+fn use_the_servers_version_replaces_the_edits_and_the_next_save_carries_the_new_version() {
+    let server = FakeServer::new();
+    server
+        .etags
+        .borrow_mut()
+        .insert("GET /api/ar/customers/c9".to_string(), "\"v3\"".to_string());
+    server.routes.borrow_mut().insert(
+        "GET /api/ar/customers/c9".to_string(),
+        (
+            200,
+            r#"{"id":"c9","name":"Ada","terms_days":30,"credit_limit":{"amount":"1000","currency":"USD"},"active":true}"#
+                .to_string(),
+        ),
+    );
+    server.routes.borrow_mut().insert(
+        "PUT /api/ar/customers/c9".to_string(),
+        (412, r#"{"error":"changed"}"#.to_string()),
+    );
+    let state = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    let resource = tpt_app_erp_ar::RESOURCES
+        .iter()
+        .find(|r| r.api == "/ar/customers")
+        .expect("ar declares customers");
+    module_message(
+        &state,
+        ResourceMsg::Open {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::Draft {
+            api: resource.api,
+            form: "/ar/customers#c9".into(),
+            key: "name",
+            value: "Grace".into(),
+        },
+    );
+    module_message(
+        &state,
+        ResourceMsg::Save {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    assert!(all_text(&render(&state, "/ar/customers/c9"))
+        .contains(tpt_app_erp_core::kit::conflict::CONFLICT_MESSAGE));
+
+    // Someone else saved the record: the server now has version v4 with another name.
+    server
+        .etags
+        .borrow_mut()
+        .insert("GET /api/ar/customers/c9".to_string(), "\"v4\"".to_string());
+    server.routes.borrow_mut().insert(
+        "GET /api/ar/customers/c9".to_string(),
+        (
+            200,
+            r#"{"id":"c9","name":"Ada Server","terms_days":30,"credit_limit":{"amount":"1000","currency":"USD"},"active":true}"#
+                .to_string(),
+        ),
+    );
+    server.routes.borrow_mut().insert(
+        "PUT /api/ar/customers/c9".to_string(),
+        (
+            200,
+            r#"{"id":"c9","name":"Ada Server","terms_days":30,"credit_limit":{"amount":"1000","currency":"USD"},"active":true}"#
+                .to_string(),
+        ),
+    );
+    module_message(
+        &state,
+        ResourceMsg::UseServer {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    assert!(
+        !all_text(&render(&state, "/ar/customers/c9"))
+            .contains(tpt_app_erp_core::kit::conflict::CONFLICT_MESSAGE),
+        "taking the server's version answers the conflict"
+    );
+
+    module_message(
+        &state,
+        ResourceMsg::Save {
+            api: resource.api,
+            id: "c9".into(),
+        },
+    );
+    let sent = server.requests("PUT /api/ar/customers/c9");
+    let last = sent.last().expect("a save was sent");
+    assert_eq!(
+        last.if_match.as_deref(),
+        Some("\"v4\""),
+        "the next save carries the new version"
+    );
+    let body = last.body.clone().unwrap_or_default();
+    assert!(
+        body.contains("Ada Server") && !body.contains("Grace"),
+        "the server's values are saved, not the replaced edit: {body}"
+    );
+}
+
+#[test]
 fn a_customer_record_links_to_its_statement_only_for_roles_that_may_open_it() {
     let server = FakeServer::new();
     server.answer(

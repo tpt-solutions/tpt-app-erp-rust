@@ -35,6 +35,10 @@ const roles = (process.env.SMOKE_ROLES ?? 'accountant,viewer,rate_admin,tax_admi
 const screens = [
   { link: 'Chart of accounts', heading: 'Chart of accounts' },
   { link: 'Post journal entry', heading: 'Post journal entry' },
+  { link: 'Trial balance', heading: 'Trial balance' },
+  { link: 'Income statement', heading: 'Income statement' },
+  { link: 'Balance sheet', heading: 'Balance sheet' },
+  { link: 'Periods', heading: 'Periods' },
   { link: 'Rate cards', heading: 'Rate cards' },
 ];
 

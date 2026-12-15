@@ -45,8 +45,10 @@ shows "dispatch unavailable on this server", not an error (spec 9 M3).
   position, demand. Trip: id, vehicle, driver, ordered stops, status. All PROPOSED (A30).
 - Position: lat, lon, speed, time. Decimal degrees as strings or numbers: TO CONFIRM (GPS is not money,
   so floats are acceptable here, but keep them out of any totals).
-- Hours of service (`hos.rs`): a derived state machine with an 11 and 14 hour rule layer. Exact states
-  TO CONFIRM from `hos.rs` when A30 is written.
+- Hours of service (`hos.rs`): a derived state machine with an 11 and 14 hour rule layer. Exact states,
+  confirmed from `hos.rs` on 2026-12-16: off duty, on duty, driving, sleeper berth. Allowed moves: off duty
+  to on duty; on duty to off duty, driving or sleeper berth; driving to on duty or sleeper berth; sleeper
+  berth to on duty or off duty.
 - Cost fields on trips (fuel, tolls) use `Money` objects.
 
 ## 5. Screens

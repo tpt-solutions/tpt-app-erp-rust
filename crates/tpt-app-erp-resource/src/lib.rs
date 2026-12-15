@@ -335,6 +335,8 @@ pub enum ResourceMsg {
     Open { api: &'static str, id: String },
     /// Re-read a record after a version conflict (K7), keeping the user's edits in the form.
     Reload { api: &'static str, id: String },
+    /// Re-read a record after a version conflict and replace the edits with the server's values (K7).
+    UseServer { api: &'static str, id: String },
     /// Export the list as CSV (K8), with the filters that are set.
     Export { api: &'static str },
     /// Import the CSV text pasted for this collection (K8).
@@ -456,6 +458,7 @@ impl Module for ResourceModule {
             | ResourceMsg::Page { api, .. }
             | ResourceMsg::Open { api, .. }
             | ResourceMsg::Reload { api, .. }
+            | ResourceMsg::UseServer { api, .. }
             | ResourceMsg::Export { api }
             | ResourceMsg::ImportCsv { api }
             | ResourceMsg::Draft { api, .. }
@@ -491,6 +494,9 @@ impl Module for ResourceModule {
             ResourceMsg::Page { page, .. } => state::load_list(state, &res, resource, page),
             ResourceMsg::Open { id, .. } => state::load_record(state, &res, resource, &id),
             ResourceMsg::Reload { id, .. } => state::reload_record(state, &res, resource, &id),
+            ResourceMsg::UseServer { id, .. } => {
+                state::use_server_record(state, &res, resource, &id)
+            }
             ResourceMsg::Export { .. } => state::export(state, &res, resource),
             ResourceMsg::ImportCsv { .. } => state::import_csv(state, &res, resource),
             ResourceMsg::Draft {

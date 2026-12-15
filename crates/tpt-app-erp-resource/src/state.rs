@@ -753,6 +753,12 @@ pub fn reload_record(state: &AppState, res: &Rc<ResourceState>, resource: &Resou
     fetch_record(state, res, resource, id, false);
 }
 
+/// Re-read a record after a version conflict and replace the user's edits with the server's values
+/// (K7, "use the server's version"). The next save carries the new version.
+pub fn use_server_record(state: &AppState, res: &Rc<ResourceState>, resource: &Resource, id: &str) {
+    fetch_record(state, res, resource, id, true);
+}
+
 fn fetch_record(
     state: &AppState,
     res: &Rc<ResourceState>,
@@ -788,10 +794,12 @@ fn fetch_record(
             });
             if let Ok(record) = &result {
                 if reseed {
+                    // The server's values replace the edits (K7, "use the server's version").
                     let mut all = drafts.get();
                     all.insert(form_key.clone(), draft_from(fields, record));
                     drafts.set(all);
-                } else if matches!(posts.get().get(&form_key), Some(Post::Failed(_))) {
+                }
+                if matches!(posts.get().get(&form_key), Some(Post::Failed(_))) {
                     // The conflict is answered: the next save goes out with the new version.
                     let mut all = posts.get();
                     all.insert(form_key.clone(), Post::Idle);

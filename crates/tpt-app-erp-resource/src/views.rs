@@ -298,10 +298,16 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
                         .cloned()
                         .unwrap_or(Post::Idle);
                     if matches!(save_post, Post::Failed(ApiError::VersionChanged)) {
-                        c.with(conflict_view(msg(ResourceMsg::Reload {
-                            api: resource.api,
-                            id: id_text.clone(),
-                        })));
+                        c.with(conflict_view(
+                            msg(ResourceMsg::Reload {
+                                api: resource.api,
+                                id: id_text.clone(),
+                            }),
+                            msg(ResourceMsg::UseServer {
+                                api: resource.api,
+                                id: id_text.clone(),
+                            }),
+                        ));
                     } else {
                         post_status(c, &save_post);
                     }

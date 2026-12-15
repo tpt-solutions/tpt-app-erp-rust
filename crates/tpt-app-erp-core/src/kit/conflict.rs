@@ -14,13 +14,16 @@ use crate::ui;
 pub const CONFLICT_MESSAGE: &str =
     "This record changed since you opened it. Your edits are kept below so you can compare.";
 
-/// The conflict notice: the message as an alert, and a reload control. `on_reload` is the
-/// message the screen sends to re-read the record.
-pub fn conflict_view<Msg: Clone + 'static>(on_reload: Msg) -> UITree<Msg> {
+/// The conflict notice: the message as an alert, a reload control that keeps the user's edits, and a
+/// control that replaces the edits with the server's version. `on_reload` re-reads the record and keeps
+/// the edits; `on_use_server` re-reads it and replaces them with the server's values.
+pub fn conflict_view<Msg: Clone + 'static>(on_reload: Msg, on_use_server: Msg) -> UITree<Msg> {
     use tpt_appfront::prelude::ContainerBuilder;
     UITree::container(|c: &mut ContainerBuilder<Msg>| {
         c.with(ui::alert(CONFLICT_MESSAGE));
         c.button("Reload the record").on_click(on_reload);
+        c.button("Use the server's version (replaces your edits)")
+            .on_click(on_use_server);
     })
 }
 
@@ -44,6 +47,6 @@ mod tests {
     fn the_conflict_view_builds_for_any_message_type() {
         #[derive(Clone)]
         struct Reload;
-        let _tree: UITree<Reload> = conflict_view(Reload);
+        let _tree: UITree<Reload> = conflict_view(Reload, Reload);
     }
 }

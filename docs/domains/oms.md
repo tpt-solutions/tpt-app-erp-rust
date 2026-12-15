@@ -20,15 +20,15 @@ reserves stock, applies a promotion, posts the sale to the ledger, and ships.
 | staff, admin | yes | yes | yes | yes | yes |
 | any other role (customer) | yes | no | yes | no | yes (F8) |
 
-VERIFIED: `examples/oms/src/catalog.rs:141` (`STAFF_ROLES`), policies `CatalogAuth` and `CustomerAuth`
-at `:129` and `:134` and below. The checkout handler checks no role (F8).
+VERIFIED: `examples/oms/src/catalog.rs:145` (`STAFF_ROLES`), policies `CatalogAuth` and `CustomerAuth`
+at `:133` (products) and `:138` (orders) and below (re-checked 2026-12-16 against tpt-erp-rust). The checkout handler checks no role (F8).
 
 ## 3. Server contract
 | Method | Path | Roles | Success | Errors | Status |
 |--------|------|-------|---------|--------|--------|
-| GET, POST | /oms/products | see section 2 | list page (F2); 201 row | 401, 403 | VERIFIED `catalog.rs:129` |
+| GET, POST | /oms/products | see section 2 | list page (F2); 201 row | 401, 403 | VERIFIED `catalog.rs:133` |
 | GET, PUT, DELETE | /oms/products/{id} | see section 2 | row with ETag | 401, 403, 404, 412 | VERIFIED |
-| GET, POST | /oms/orders | see section 2 | list page; 201 row | 401, 403 | VERIFIED `catalog.rs:134` |
+| GET, POST | /oms/orders | see section 2 | list page; 201 row | 401, 403 | VERIFIED `catalog.rs:138` |
 | GET, PUT, DELETE | /oms/orders/{id} | staff for write | row with ETag | 401, 403, 404, 412 | VERIFIED |
 | GET | /oms/products/export.csv, /oms/orders/export.csv | List policy | CSV | 401, 403 | VERIFIED (F1) |
 | POST | /oms/checkout | any authenticated (F8) | 200 `CheckoutOutcome` | 500 plain text (F7) | VERIFIED `checkout.rs:245` (route), `:262` (handler) |
