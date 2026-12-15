@@ -53,3 +53,7 @@ size: wasm
 # Dev server with the /api proxy on http://127.0.0.1:8080.
 serve:
     trunk serve
+
+# Dev server with every domain module on: tpt-app-erp.dev.toml and every module's feature. Local use only.
+serve-all:
+    TPT_APP_ERP_CONFIG=tpt-app-erp.dev.toml trunk serve --features rates,wms,inv,oms,pos,tms,ar,ap,proc,mes,qms,cmms,crm,subs,fa,psa,fsm,con,re,rent,brew,scrap,aqua,marina,nurs

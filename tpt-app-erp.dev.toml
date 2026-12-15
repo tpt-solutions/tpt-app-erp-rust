@@ -1,0 +1,17 @@
+# Local development build: every module on. Used by `just serve-all` through TPT_APP_ERP_CONFIG, with every
+# module's cargo feature turned on. The shipped build reads tpt-app-erp.toml and ships only "gl".
+# Nothing here is a secret. Do not deploy a bundle built from this file.
+
+app_name = "TPT ERP (dev)"
+header_text = "TPT ERP (dev)"
+
+enabled_modules = [
+    "gl", "rates", "wms", "inv", "oms", "pos", "tms", "ar", "ap", "proc", "mes", "qms", "cmms",
+    "crm", "subs", "fa", "psa", "fsm", "con", "re", "rent", "brew", "scrap", "aqua", "marina", "nurs",
+]
+
+oidc_client_id = ""
+
+[nav_labels]
+"/gl" = "Chart of accounts"
+"/gl/journal/new" = "Post journal entry"

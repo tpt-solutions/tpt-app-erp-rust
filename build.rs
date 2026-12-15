@@ -46,12 +46,15 @@ fn default_modules() -> Vec<String> {
 }
 
 fn main() {
-    println!("cargo:rerun-if-changed={CONFIG_FILE}");
+    // `TPT_APP_ERP_CONFIG` names another config file for a local build, such as `tpt-app-erp.dev.toml`
+    // (every module on). The shipped build reads `tpt-app-erp.toml`.
+    println!("cargo:rerun-if-env-changed=TPT_APP_ERP_CONFIG");
     println!("cargo:rerun-if-changed=build.rs");
+    let path = env::var("TPT_APP_ERP_CONFIG").unwrap_or_else(|_| CONFIG_FILE.to_string());
+    println!("cargo:rerun-if-changed={path}");
 
-    let text = fs::read_to_string(CONFIG_FILE)
-        .unwrap_or_else(|e| panic!("cannot read {CONFIG_FILE}: {e}"));
-    let config: Config = toml::from_str(&text).unwrap_or_else(|e| panic!("{CONFIG_FILE}: {e}"));
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
+    let config: Config = toml::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
     validate(&config);
 
     let mut out = String::new();
