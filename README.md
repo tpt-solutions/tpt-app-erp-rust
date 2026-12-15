@@ -16,13 +16,14 @@ Milestone M0 (scaffold) is in place. The pure logic for milestone M1 is built an
 - Error model and request/response types for the GL calls (`src/api/`).
 - Route table: sign-in, role gate on posting, not-found, sign-out (`src/app.rs`).
 
-Not yet working:
+Working against a server:
 
-- The browser transport is written (`FetchTransport`, wasm only) and compiles for wasm, but it has
-  not been run in a browser against an `erp-server`. Nothing calls it yet, so the GL screens still
-  show frames.
-- The GL screens (accounts, balance, journal form) are frames only. Next: wire them to
-  `api::load_into`.
+- The browser transport (`FetchTransport`, the app's default client) runs the GL screens against
+  a live `erp-server`. Checked 2026-12-16 with a local `erp-server` build, the dev server's `/api`
+  proxy and headless Chrome, signed in with an accountant token: the chart of accounts, trial
+  balance, income statement, balance sheet and periods all load, with no console errors or
+  exceptions. A journal entry posted from the form was accepted (201) and appears in the reports.
+  These were one-off checks, not yet part of CI.
 
 ## Crates
 
@@ -94,6 +95,11 @@ trunk serve                      # http://127.0.0.1:8080
 
 Paste the token on the sign-in screen. The token is kept in memory only, so a reload signs you
 out.
+
+To see every domain module on a local build, run `just serve-all` instead of `trunk serve`. It
+builds with `tpt-app-erp.dev.toml` (every module listed, every feature on). Mint a token for the
+role the screens need; construction uses `project_manager`, `foreman` or `accounts`, and marina
+uses `dockmaster`. The shipped `tpt-app-erp.toml` stays at `gl` only, so a release build is unchanged.
 
 ## Deploying
 

@@ -16,9 +16,9 @@ Policy: no Apache-only dependencies (spec 15.3, enforced by `deny.toml`).
 - [x] `deny.toml` licence allow-list omits plain Apache-2.0
 - [x] Run `cargo deny check` locally and record a clean result (docs/manual-checks.md, 2026-12-05)
 - [x] Confirm `cargo deny check` also passes on the full graph with `--all-features` (`deny.toml` sets `[graph] all-features = true`; the flag itself is not a cargo-deny option, and the CI deny job's use of it is removed)
-- [ ] Add `cargo audit` to CI (spec 15.4): job added; passes locally (exit 0), re-run 2026-12-16 with `just audit` (111 crates, no advisories); first CI run pending
+- [x] Add `cargo audit` to CI (spec 15.4): job added; passes locally (exit 0), re-run 2026-12-16 with `just audit` (111 crates, no advisories); green in CI on c0bad02 (run 49608395074, `audit` job)
 - [ ] Add a CycloneDX SBOM step on release tags (spec 15.4): `release` job added and `just sbom` verified locally (2026-12-16, into the git-ignored `sbom/`); first tagged run pending
-- [ ] Add the wasm bundle size check: fail CI above 10% regression (spec 13): `scripts/wasm-size.sh` passes and fails as designed locally; CI step added, first CI run pending
+- [x] Add the wasm bundle size check: fail CI above 10% regression (spec 13): `scripts/wasm-size.sh` passes and fails as designed locally; green in CI on c0bad02 (run 49608395074, `wasm-build` job, size gate passed). The default bundle leaves out the domain modules, so the gate does not measure them
   - Baseline raised to 219,376 bytes gzipped on 2026-12-10 (K11 to K15 widgets and RatesModule now reachable; reason in scripts/wasm-size-baseline.txt). The previous baseline was 136,584 on 2026-12-07 (M1 functionality); the local check passes. Before M1 the bundle was 98,714 bytes. Most of the growth is M1 code that is now reachable (serde_json decoding, the fetch glue, the GL module); Per-crate growth against HEAD: serde_json +25 KB raw, tpt_app_erp_core +13 KB, tpt_app_erp_gl +9 KB, generic code from core and alloc +10 to +20 KB each. Raising the baseline needs owner review (see scripts/wasm-size-baseline.txt)
 - [x] Decide and document the task runner: `just` (`justfile`, README, spec 4.5)
 - [x] Keep `Cargo.lock` committed and AppFront pinned to rev `58d0ea8` (spec 15.5): committed in a0c96b3; `Cargo.toml` pins the rev
@@ -54,7 +54,7 @@ Still to do:
 - [x] CI workflow: fmt, clippy `-D warnings`, `cargo test`, cargo-deny, `trunk build --release`
 - [x] Trunk configuration and `/api` dev proxy (`Trunk.toml`)
 - [x] Browser entry point (`src/lib.rs`, `start` calls `app::mount`)
-- [ ] Green CI run on a clean clone (not verified in CI). Locally, 2026-12-16: a fresh clone of master passed `cargo test --workspace --all-targets --all-features` (38 test blocks, no failures); the CI run itself is still pending
+- [x] Green CI run on a clean clone. Locally, 2026-12-16: a fresh clone of master passed `cargo test --workspace --all-targets --all-features` (38 test blocks, no failures). CI runs on a fresh checkout: run 49608395074 on c0bad02 passed all jobs that run on push (`lint-and-test`, `wasm-build`, `deny`, `audit`, `parity-smoke`)
 - [x] App builds and shows the sign-in screen in a browser (headless Chrome, release bundle, 2026-12-07: heading, "Development sign-in" text, labelled token field and button all render)
 - [ ] Resolve spec TO CONFIRM items that block M0 (trunk loader requirements, spec 6.5)
 
@@ -70,7 +70,7 @@ Still to do:
 - [x] `src/app.rs`: route table, sign-in, sign-out, role gate on posting, not-found
 
 ### Transport and data wiring
-- [x] Browser `fetch` transport on `web-sys`, using the `load_async` pattern (spec 4.1): `FetchTransport` and `api::load_into` compile for wasm; not yet run in a browser
+- [x] Browser `fetch` transport on `web-sys`, using the `load_async` pattern (spec 4.1): `FetchTransport` and `api::load_into` compile for wasm; run in headless Chrome against a local `erp-server` on 2026-12-16 through the dev server's `/api` proxy: the chart of accounts, trial balance, income statement, balance sheet and periods load, and a journal entry posted from the form is recorded (201) and shows in the reports. One-off checks, not yet in CI
 - [x] Replace `UnconnectedTransport` with the real transport (spec 5.1): `DefaultTransport` is `FetchTransport` on wasm; host builds keep `UnconnectedTransport`
 - [x] `ApiClient`: base URL from `config.rs`, bearer from `auth::Session`, status mapping (spec 5.2): `ApiClient::call_session` reads the bearer from the session store (api/mod.rs, tests in `session_tests`)
 - [x] Relative paths only (`/gl/accounts`), so the same build works behind the proxy (`fetch` gets a relative URL)
@@ -121,7 +121,7 @@ Still to do:
 
 ### Testing (spec 11)
 - [x] `tests/screens.rs` drives the real route table on the host (10 tests, no browser)
-- [ ] Wasm parity smoke test per screen, run in CI with a headless browser. Built: `scripts/parity-smoke.mjs` signs in with the development token and visits each header link, checking the heading renders and no exception or console error is logged; `parity-smoke` job added to `ci.yml` (debug build, Node 22, system Chrome). Run locally against a debug bundle (2026-12-16): the six GL screens (chart of accounts, journal, trial balance, income statement, balance sheet, periods) pass in Chrome with no errors; rate cards are skipped in the default build. The script now lists those six screens. The admin event screen has no header link, so the script cannot reach it. First CI run pending
+- [x] Wasm parity smoke test per screen, run in CI with a headless browser. Built: `scripts/parity-smoke.mjs` signs in with the development token and visits each header link, checking the heading renders and no exception or console error is logged; `parity-smoke` job added to `ci.yml` (debug build, Node 22, system Chrome). Run locally against a debug bundle (2026-12-16): the six GL screens (chart of accounts, journal, trial balance, income statement, balance sheet, periods) pass in Chrome with no errors; rate cards are skipped in the default build. The script now lists those six screens. The admin event screen has no header link, so the script cannot reach it. First CI run green on c0bad02 (run 49608395074, `parity-smoke` job)
 - [x] Contract test script: every endpoint in spec 3.3 with a known token, asserts status and field names (`scripts/contract-test.py`, stdlib only; all checks pass against a local erp-server build from tpt-erp-rust, 2026-12-09. Not yet run in CI or nightly)
 - [ ] Nightly end-to-end run against a real `erp-server` (mint accountant and viewer tokens). Workflow added (`.github/workflows/nightly-contract.yml`): builds `erp-server` from tpt-erp-rust and runs `scripts/contract-test.py`. Not yet run in CI, and the M1 acceptance flow through the proxy is not in it yet. The script now also covers the rate card routes (`check_rates`): run locally against the sibling `erp-server`, all checks pass (39 in all)
 
