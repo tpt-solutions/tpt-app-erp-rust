@@ -324,6 +324,60 @@ fn a_customer_create_is_sent_in_the_shape_its_form_declares() {
 }
 
 #[test]
+fn a_customer_record_links_to_its_statement_only_for_roles_that_may_open_it() {
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/ar/customers/c1",
+        200,
+        r#"{"id":"c1","name":"Ada Ltd","terms_days":30,"credit_limit":{"amount":"1000","currency":"USD"},"active":true}"#,
+    );
+    let statement_href = "/ar/customers/c1/statement";
+
+    let billing = signed_in(&server, r#"{"sub":"b","tenant":"acme","roles":["biller"]}"#);
+    module_message(
+        &billing,
+        ResourceMsg::Open {
+            api: "/ar/customers",
+            id: "c1".into(),
+        },
+    );
+    let record = render(&billing, "/ar/customers/c1");
+    assert!(all_text(&record).contains("Name: Ada Ltd"), "record loaded");
+    assert!(
+        has_link(&record, statement_href),
+        "a biller sees the statement link"
+    );
+
+    let rental = signed_in(
+        &server,
+        r#"{"sub":"r","tenant":"acme","roles":["rental_manager"]}"#,
+    );
+    module_message(
+        &rental,
+        ResourceMsg::Open {
+            api: "/ar/customers",
+            id: "c1".into(),
+        },
+    );
+    let record = render(&rental, "/ar/customers/c1");
+    assert!(all_text(&record).contains("Name: Ada Ltd"), "record loaded");
+    assert!(
+        !has_link(&record, statement_href),
+        "a role outside the statement's roles sees no link"
+    );
+
+    let related = tpt_app_erp_resource::RELATED_RECORD_SCREENS
+        .iter()
+        .find(|screen| screen.route == "/ar/customers/:id/statement")
+        .expect("the statement is declared as a related screen");
+    assert_eq!(
+        related.roles,
+        tpt_app_erp_ar::ageing::AGEING_ROLES,
+        "the link's roles match the statement screen's roles"
+    );
+}
+
+#[test]
 fn a_save_sends_the_version_the_record_was_read_with_and_shows_a_stale_refusal() {
     let server = FakeServer::new();
     server
@@ -1742,6 +1796,63 @@ fn an_approver_approves_a_submitted_requisition_and_a_requester_is_refused_the_q
 }
 
 #[test]
+fn a_buyer_approves_a_submitted_purchase_order_and_a_viewer_is_refused_the_queue() {
+    use tpt_app_erp_proc::order_approvals::OrderApprovalMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/proc/orders",
+        200,
+        r#"{"orders":[{"id":"o1","supplier":"s1","status":"submitted","total":{"amount":"120","currency":"USD"},"submitted_by":"ana"},{"id":"o2","supplier":"s2","status":"approved","total":{"amount":"90","currency":"USD"},"submitted_by":"ben"}]}"#,
+    );
+    server.answer(
+        "POST /api/proc/orders/o1/approve",
+        200,
+        r#"{"status":"approved"}"#,
+    );
+    let buyer = signed_in(&server, r#"{"sub":"bu","tenant":"acme","roles":["buyer"]}"#);
+    apply(
+        &buyer,
+        &modules(),
+        Msg::Module(Rc::new(OrderApprovalMsg::Load)),
+    );
+    let text = all_text(&render(&buyer, "/proc/order-approvals"));
+    assert!(text.contains("Order o1 to supplier s1"), "{text}");
+    assert!(text.contains("total 120.00 USD"), "{text}");
+    assert!(
+        !text.contains("Order o2"),
+        "an approved order is not waiting for approval: {text}"
+    );
+    assert_accessible(&render(&buyer, "/proc/order-approvals"));
+
+    apply(
+        &buyer,
+        &modules(),
+        Msg::Module(Rc::new(OrderApprovalMsg::Approve { id: "o1".into() })),
+    );
+    assert_eq!(server.requests("POST /api/proc/orders/o1/approve").len(), 1);
+    assert_eq!(server.requests("GET /api/proc/orders").len(), 2);
+    assert!(all_text(&render(&buyer, "/proc/order-approvals")).contains("Approved the order."));
+
+    let submitter = signed_in(
+        &server,
+        r#"{"sub":"ana","tenant":"acme","roles":["buyer"]}"#,
+    );
+    apply(
+        &submitter,
+        &modules(),
+        Msg::Module(Rc::new(OrderApprovalMsg::Load)),
+    );
+    let own = all_text(&render(&submitter, "/proc/order-approvals"));
+    assert!(
+        own.contains("You submitted this order") && !own.contains("Approve order o1"),
+        "the submitter sees no approve for their own order: {own}"
+    );
+
+    let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
+    assert!(all_text(&render(&viewer, "/proc/order-approvals")).contains("Not allowed"));
+}
+
+#[test]
 fn an_approver_approves_a_pending_bill_and_a_clerk_is_refused_the_queue() {
     use tpt_app_erp_ap::approvals::ApprovalMsg;
     let server = FakeServer::new();
@@ -2231,6 +2342,72 @@ fn a_receiver_receives_a_line_of_an_open_order_and_a_bad_line_sends_nothing() {
 
     let viewer = signed_in(&server, r#"{"sub":"v","tenant":"acme","roles":["viewer"]}"#);
     assert!(all_text(&render(&viewer, "/proc/receive")).contains("Not allowed"));
+}
+
+#[test]
+fn a_scanned_item_code_fills_the_line_and_a_partial_scan_does_not_change_it() {
+    use tpt_app_erp_proc::receive::ReceiveMsg;
+    let server = FakeServer::new();
+    server.answer(
+        "GET /api/proc/orders",
+        200,
+        r#"{"orders":[{"id":"o1","status":"Approved","supplier":"Acme Parts","expected":"2026-12-20","lines":[{"line":1,"item":"Bolt M8","qty":"100","received":"0"},{"line":2,"item":"Washer","qty":"50","received":"0"}]}]}"#,
+    );
+    server.answer(
+        "POST /api/proc/orders/o1/receipts",
+        201,
+        r#"{"receipt":"r1"}"#,
+    );
+    let receiver = signed_in(
+        &server,
+        r#"{"sub":"w","tenant":"acme","roles":["receiver"]}"#,
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Load)),
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Scan {
+            order: "o1".into(),
+            code: "Washer".into(),
+        })),
+    );
+    let text = all_text(&render(&receiver, "/proc/receive"));
+    assert!(text.contains("Item Washer is line 2."), "{text}");
+    assert_accessible(&render(&receiver, "/proc/receive"));
+
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Scan {
+            order: "o1".into(),
+            code: "Wash".into(),
+        })),
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Typed {
+            order: "o1".into(),
+            field: "qty".into(),
+            text: "5".into(),
+        })),
+    );
+    apply(
+        &receiver,
+        &modules(),
+        Msg::Module(Rc::new(ReceiveMsg::Receive("o1".into()))),
+    );
+    let sent = server.requests("POST /api/proc/orders/o1/receipts");
+    assert_eq!(sent.len(), 1);
+    let body = sent[0].body.clone().unwrap_or_default();
+    assert!(
+        body.contains("\"line\":2") && body.contains("\"qty\":\"5\""),
+        "the partial scan kept line 2: {body}"
+    );
 }
 
 #[test]

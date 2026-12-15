@@ -17,7 +17,7 @@ use crate::state::{
     action_key, cell, check_form, create_key, edit_key, filter_key, import_key, picker_items,
     picker_key, record_id, resource_state, rows, Post, ResourceState, Slot,
 };
-use crate::{msg, Field, Kind, Resource, ResourceMsg};
+use crate::{msg, Field, Kind, RelatedScreen, Resource, ResourceMsg, RELATED_RECORD_SCREENS};
 
 /// Whether the signed-in session holds one of these roles. Writers must be named; an empty list
 /// never admits anyone to a write.
@@ -273,6 +273,7 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
                     c.text(format!("{}: {}", field.label, cell(record, field.key)));
                 }
                 reference_links(c, state, resource, record);
+                related_record_links(c, state, resource.api, id);
                 // The state, in words (K6), and the actions that apply from it.
                 let status = Some(cell(record, "status")).filter(|s| !s.is_empty());
                 if let Some(state) = &status {
@@ -348,6 +349,23 @@ fn reference_links(
         }
         if let Some(href) = link_to(&patterns, &format!("{path}/:id"), &[("id", &value)]) {
             c.link(href, format!("View {}", field.label));
+        }
+    }
+}
+
+/// Links to the screens reached from this record (see [`RelatedScreen`]), shown only when the
+/// route is mounted and the viewer may open it.
+fn related_record_links(c: &mut ContainerBuilder<Msg>, state: &AppState, api: &str, id: &str) {
+    let patterns = mounted_routes(state);
+    for screen in RELATED_RECORD_SCREENS
+        .iter()
+        .filter(|screen: &&RelatedScreen| screen.api == api)
+    {
+        if !allowed(state, screen.roles) {
+            continue;
+        }
+        if let Some(href) = link_to(&patterns, screen.route, &[("id", id)]) {
+            c.link(href, screen.label.to_string());
         }
     }
 }

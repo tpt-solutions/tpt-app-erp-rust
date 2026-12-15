@@ -6,6 +6,7 @@
 //! built in [`approvals`].
 
 pub mod approvals;
+pub mod order_approvals;
 pub mod receive;
 
 use tpt_app_erp_core::app::Module;
@@ -113,6 +114,7 @@ pub fn module() -> Composite {
         vec![
             Box::new(ResourceModule::new("proc", RESOURCES)) as Box<dyn Module>,
             Box::new(approvals::ApprovalModule),
+            Box::new(order_approvals::OrderApprovalModule),
             Box::new(receive::ReceiveModule),
         ],
     )

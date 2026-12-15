@@ -2,7 +2,9 @@
 //! optional lot. The server reads `GET /proc/orders` and posts a receipt with `POST /proc/orders/{id}/receipts` and body
 //! `{"lines": [{"line", "qty", "lot"?}]}`; the server checks the over-receipt and posts the stock. A receiver or admin
 //! only. The screen shows approved and partly received orders, checks that the line and quantity are numbers before it
-//! sends, and reloads the orders after a receipt is accepted. Barcode entry is not built here.
+//! sends, and reloads the orders after a receipt is accepted. A scan box per order takes a scanned item code (a
+//! keyboard-wedge scanner types it): an exact match with one of the order's items fills the line number. Camera or
+//! device scanning is not built.
 
 use std::any::Any;
 use std::collections::HashMap;
@@ -54,6 +56,8 @@ pub struct Typed {
     pub line: String,
     pub qty: String,
     pub lot: String,
+    /// The item code in the scan box, as typed or scanned. It only fills `line`; it is not sent.
+    pub scan: String,
 }
 
 /// What the last receipt said.
@@ -78,6 +82,8 @@ pub enum ReceiveMsg {
     },
     /// Receive the typed line into this order.
     Receive(String),
+    /// The scan box of one order changed to `code`. An exact item match fills the line number.
+    Scan { order: String, code: String },
 }
 
 /// The per-app state of the receiving screen.
@@ -144,6 +150,7 @@ impl Module for ReceiveModule {
                 st.typed.set(typed);
             }
             ReceiveMsg::Receive(order) => receive(state, order),
+            ReceiveMsg::Scan { order, code } => scan(state, order, code),
         }
         Update::Stay
     }
@@ -163,6 +170,38 @@ fn load(state: &AppState) {
 pub fn open_for_receipt(status: &Value) -> bool {
     let text = plain(status).to_lowercase().replace('_', "");
     text == "approved" || text == "partiallyreceived"
+}
+
+/// The line number of the order line whose item is exactly this code (ignoring spaces at the ends). A code that matches
+/// no line, or more than one, gives none: a partly typed code never fills a line.
+pub fn line_for_code(lines: &[Line], code: &str) -> Option<u64> {
+    let code = code.trim();
+    if code.is_empty() {
+        return None;
+    }
+    let mut matches = lines.iter().filter(|line| line.item == code);
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first.line)
+}
+
+/// Fill the line number of one order from its scan box. An unmatched code leaves the line number as it is.
+fn scan(state: &AppState, order: &str, code: &str) {
+    let st = receive_of(state);
+    let line = match st.orders.slot.get() {
+        Slot::Ready(list) => list
+            .orders
+            .iter()
+            .find(|o| plain(&o.id) == order)
+            .and_then(|o| line_for_code(&o.lines, code)),
+        _ => None,
+    };
+    let mut typed = st.typed.get();
+    let entry = typed.entry(order.to_string()).or_default();
+    entry.scan = code.to_string();
+    if let Some(line) = line {
+        entry.line = line.to_string();
+    }
+    st.typed.set(typed);
 }
 
 /// Check the typed boxes and build the receipt body. A line that is not a whole number, or a quantity that is not a
@@ -275,6 +314,10 @@ pub fn screen(st: &ReceiveState) -> UITree<Msg> {
                             plain(&line.received)
                         ));
                     }
+                    scan_field(c, &id, &mine.scan);
+                    if let Some(line) = line_for_code(&order.lines, &mine.scan) {
+                        c.text(format!("Item {} is line {line}.", mine.scan.trim()));
+                    }
                     field(c, &id, "line", "Line number", &mine.line);
                     field(c, &id, "qty", "Quantity received", &mine.qty);
                     field(c, &id, "lot", "Lot (optional)", &mine.lot);
@@ -304,6 +347,21 @@ pub fn screen(st: &ReceiveState) -> UITree<Msg> {
             }
         }
     })
+}
+
+fn scan_field(c: &mut ContainerBuilder<Msg>, order: &str, value: &str) {
+    let order = order.to_string();
+    c.input(value.to_string())
+        .aria(
+            "label",
+            format!("Scan or type the item code for order {order}"),
+        )
+        .on_input(move |code| {
+            msg(ReceiveMsg::Scan {
+                order: order.clone(),
+                code,
+            })
+        });
 }
 
 fn field(c: &mut ContainerBuilder<Msg>, order: &str, field: &str, label: &str, value: &str) {
@@ -342,6 +400,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_scanned_code_fills_a_line_only_when_it_matches_one_item_exactly() {
+        let line = |line: u64, item: &str| Line {
+            line,
+            item: item.into(),
+            qty: Value::from("1"),
+            received: Value::from("0"),
+        };
+        let lines = vec![line(1, "Bolt M8"), line(2, "Washer"), line(3, "Washer")];
+        assert_eq!(line_for_code(&lines, "Bolt M8"), Some(1));
+        assert_eq!(line_for_code(&lines, "  Bolt M8 "), Some(1));
+        assert_eq!(
+            line_for_code(&lines, "Bolt"),
+            None,
+            "a partial code matches nothing"
+        );
+        assert_eq!(line_for_code(&lines, "washer"), None, "the match is exact");
+        assert_eq!(
+            line_for_code(&lines, "Washer"),
+            None,
+            "two lines with one item are ambiguous"
+        );
+        assert_eq!(line_for_code(&lines, ""), None);
+    }
+
+    #[test]
     fn an_approved_or_part_received_order_is_open_for_receipt() {
         assert!(open_for_receipt(&Value::from("Approved")));
         assert!(open_for_receipt(&Value::from("PartiallyReceived")));
@@ -356,6 +439,7 @@ mod tests {
             line: "2".into(),
             qty: "5".into(),
             lot: "L-9".into(),
+            ..Default::default()
         };
         assert_eq!(
             receipt_for(&typed, "r-1").expect("sent"),
@@ -365,6 +449,7 @@ mod tests {
             line: "2".into(),
             qty: "5".into(),
             lot: "".into(),
+            ..Default::default()
         };
         assert_eq!(
             receipt_for(&typed, "r-1").expect("sent"),
@@ -378,7 +463,8 @@ mod tests {
             &Typed {
                 line: "two".into(),
                 qty: "5".into(),
-                lot: "".into()
+                lot: "".into(),
+                ..Default::default()
             },
             "r-1"
         )
@@ -387,7 +473,8 @@ mod tests {
             &Typed {
                 line: "2".into(),
                 qty: "".into(),
-                lot: "".into()
+                lot: "".into(),
+                ..Default::default()
             },
             "r-1"
         )

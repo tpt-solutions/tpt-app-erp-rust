@@ -200,7 +200,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A12 on master (db22dcc)
   - [x] server routes live (tpt-erp-rust db22dcc: crate `ar` tests, erp-server mount and role gate)
   - [x] module crate `tpt-app-erp-ar` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (customers, invoices, credit notes, the ageing report and the customer statement are built, 2026-12-14; the statement is reached by its route, `/ar/customers/:id/statement`, and has no link from the customer record yet)
+  - [ ] screens built, states covered, accessibility check passes (customers, invoices, credit notes, the ageing report and the customer statement are built, 2026-12-14; the statement is reached by its route, `/ar/customers/:id/statement`, and the customer record links to it, shown only to the roles that may open it (`RELATED_RECORD_SCREENS` in the resource crate, 2026-12-15))
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 - [x] **ap**: Payables (server: new vertical; asks: A13)
   - [x] design doc ([ap.md](docs/domains/ap.md))
@@ -214,7 +214,7 @@ Shared first (build once, in the core or `tpt-app-erp-widgets`):
   - [x] ask implemented directly in tpt-erp-rust instead of filed: A14 on master (ff40695)
   - [x] server routes live (tpt-erp-rust proc crate: suppliers, requisitions, orders with approval limit, receipts posting to the ledger; erp-server mount and role gate; stock is not moved in inv)
   - [x] module crate `tpt-app-erp-proc` scaffolded
-  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` (`approvals.rs`) and the receiving screen at `/proc/receive` (`receive.rs`) are built; the receipt carries a client reference kept until the receipt is accepted, so a retry does not receive twice; barcode entry is not built, and purchase orders are approved with the generic order action)
+  - [ ] screens built, states covered, accessibility check passes (the requisition approval queue at `/proc/approvals` (`approvals.rs`) and the receiving screen at `/proc/receive` (`receive.rs`) are built; the receipt carries a client reference kept until the receipt is accepted, so a retry does not receive twice; a scan box per order fills the line number from an exact item code, for keyboard-wedge scanners (2026-12-15; camera or device scanning is not built); the purchase order approval queue at `/proc/order-approvals` (`order_approvals.rs`, 2026-12-15) lists the submitted orders with approve, and the server's refusal text (submitter, approval limit) is shown as sent; orders have no reject route, so a submitted order is approved or left waiting)
   - [x] contract test passes against a real erp-server (2026-12-11: 0 failures; creates answered only with validation notes, not records; docs/manual-checks.md)
 
 ### Wave 3: warehouse, factory, quality, maintenance (wms and mes: server routes live, A7 7c5924f)

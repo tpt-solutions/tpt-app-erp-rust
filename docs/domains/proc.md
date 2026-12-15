@@ -51,7 +51,8 @@ Receipt body: `{"lines":[{"line":1,"qty":"6","lot":"optional"}]}`.
 | /proc/orders/:id | PO detail, receipts, bills link (K9, K10) | SignedIn |
 | /proc/receive | Receiving screen: open orders with line, quantity and lot entry (keyboard; barcode entry is not built) | receiver, admin |
 | /proc/suppliers | Suppliers | buyer, admin |
-| /proc/approvals | Approval queue: submitted requisitions, with approve and reject (purchase orders are not in it yet) | approver, admin |
+| /proc/approvals | Approval queue: submitted requisitions, with approve and reject | approver, admin |
+| /proc/order-approvals | Approval queue: submitted purchase orders, with approve (the server applies the submitter rule and the approval limit) | buyer, approver, admin |
 
 ## 6. Flows and validation
 Requisition to PO to receipt. Over-receipt beyond tolerance is refused. Partial receipts are normal.

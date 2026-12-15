@@ -225,6 +225,29 @@ pub struct Resource {
     pub actions: &'static [Action],
 }
 
+/// A screen reached from one record of a resource, such as a customer's statement from the
+/// customer record. The record screen offers it only when its route is mounted (K10) and the
+/// viewer holds one of `roles`, which must be the roles the screen itself checks.
+#[derive(Debug, Clone, Copy)]
+pub struct RelatedScreen {
+    /// The collection the record belongs to, for example `/ar/customers`.
+    pub api: &'static str,
+    /// The route with `:id` for the record, for example `/ar/customers/:id/statement`.
+    pub route: &'static str,
+    /// The button or link label.
+    pub label: &'static str,
+    /// Who may open the screen.
+    pub roles: &'static [&'static str],
+}
+
+/// The screens reached from a record. Each entry is offered on that record's screen.
+pub const RELATED_RECORD_SCREENS: &[RelatedScreen] = &[RelatedScreen {
+    api: "/ar/customers",
+    route: "/ar/customers/:id/statement",
+    label: "Statement",
+    roles: &["viewer", "biller", "collector", "admin"],
+}];
+
 impl Resource {
     /// Whether the resource has a collection to list and records to open. A resource with no
     /// columns is form-only: it has a create screen and nothing to browse.
