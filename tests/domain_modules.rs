@@ -362,7 +362,14 @@ fn issuing_an_invoice_that_is_already_issued_reads_as_issued_not_as_an_error() {
         ResourceMsg::Act {
             api: "/ar/invoices",
             id: "i1".into(),
-            action: "issue",
+            action: *tpt_app_erp_ar::RESOURCES
+                .iter()
+                .find(|r| r.api == "/ar/invoices")
+                .expect("ar declares invoices")
+                .actions
+                .iter()
+                .find(|a| a.path == "issue")
+                .expect("the issue action is declared"),
         },
     );
     let text = all_text(&render(&state, "/ar/invoices/i1"));

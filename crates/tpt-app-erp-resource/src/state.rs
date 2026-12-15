@@ -947,6 +947,14 @@ pub fn act(
         return;
     }
     let path = format!("{}/{}/{}", resource.api, percent_encode(id), action.path);
+    if let Some(body) = action.body {
+        // The fixed bodies are checked by a test; a body that does not parse sends nothing.
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(body) else {
+            return;
+        };
+        send(state, res, key, Method::Post, path, Some(value), None);
+        return;
+    }
     if action.fields.is_empty() {
         // Issuing an AR invoice is idempotent on the server: a repeat answers 409, which means it is issued.
         let idempotent = (resource.api == "/ar/invoices" && action.path == "issue")

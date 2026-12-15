@@ -323,7 +323,7 @@ pub fn detail(state: &AppState, resource: &Resource, id: &str) -> UITree<Msg> {
                     let button = c.button(action.label).on_click(msg(ResourceMsg::Act {
                         api: resource.api,
                         id: id_text.clone(),
-                        action: action.path,
+                        action: *action,
                     }));
                     if matches!(res.posts.get().get(&key), Some(Post::InFlight)) {
                         button.attr("disabled", "disabled");

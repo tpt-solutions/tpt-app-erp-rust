@@ -119,6 +119,9 @@ pub struct Action {
     /// The wire states the action applies from (K6), as the server spells them. Empty means any
     /// state. Set with struct update syntax: `Action { from: &["draft"], ..Action::new(..) }`.
     pub from: &'static [&'static str],
+    /// A fixed JSON body sent with no form, for example `{"to":"Confirmed"}` on a booking's transition. None
+    /// sends the form's fields, or no body when there are none.
+    pub body: Option<&'static str>,
 }
 
 impl Action {
@@ -145,6 +148,24 @@ impl Action {
             roles,
             fields: &[],
             from: &[],
+            body: None,
+        }
+    }
+
+    /// An action that sends this fixed JSON body and asks for no fields.
+    pub const fn with_body(
+        label: &'static str,
+        path: &'static str,
+        roles: &'static [&'static str],
+        body: &'static str,
+    ) -> Self {
+        Self {
+            label,
+            path,
+            roles,
+            fields: &[],
+            from: &[],
+            body: Some(body),
         }
     }
 
@@ -161,6 +182,7 @@ impl Action {
             roles,
             fields,
             from: &[],
+            body: None,
         }
     }
 }
@@ -374,11 +396,12 @@ pub enum ResourceMsg {
         key: &'static str,
         row: usize,
     },
-    /// Run one action on one record. `send_form` actions send the edit form.
+    /// Run one action on one record. The action is the whole one, not its path: several actions can share a path
+    /// with different bodies (a booking's confirm and cancel both use `transition`).
     Act {
         api: &'static str,
         id: String,
-        action: &'static str,
+        action: Action,
     },
 }
 
@@ -521,8 +544,9 @@ impl Module for ResourceModule {
             ResourceMsg::Create { .. } => state::create(state, &res, resource),
             ResourceMsg::Save { id, .. } => state::save(state, &res, resource, &id),
             ResourceMsg::Act { id, action, .. } => {
-                if let Some(action) = resource.actions.iter().find(|a| a.path == action) {
-                    state::act(state, &res, resource, &id, action);
+                // Only the resource's own actions run; the server still decides whether this one may.
+                if resource.actions.contains(&action) {
+                    state::act(state, &res, resource, &id, &action);
                 }
             }
         }
