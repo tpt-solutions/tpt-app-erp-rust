@@ -1,7 +1,7 @@
 # Construction (con)
 
 Crate: tpt-app-erp-con      Wave: 5      Server: new vertical
-Asks: A22                   Status: server built (tpt-erp-rust construction crate, 2921474); app crate not started
+Asks: A22                   Status: server built (tpt-erp-rust construction crate, 2921474); app screens built and tested 2026-12-16 (accepted with one change, see section 5)
 
 Rate cards (ask A34, `docs/domains/rates.md`): retention percentage, markup. Planned; the server holds the cards, the app shows the computed amounts.
 
@@ -47,10 +47,14 @@ progress billing. The money rules (retention, progress claims) are the hard part
 | Path | Screen | Access |
 |------|--------|--------|
 | /con/jobs | Job table | SignedIn |
-| /con/jobs/:id | Costing: budget against actual (K1, K14) | SignedIn |
-| /con/costs/new | Daily cost entry (handheld layout) | foreman, project_manager, admin |
-| /con/change-orders | Change orders (K6) | project_manager, admin |
-| /con/claims | Progress claims (K9) | project_manager, accounts, admin |
+| /con/jobs/:id/costing | Costing: budget against actual, read only (`costing.rs`). Changed 2026-12-16 from `/con/jobs/:id`, which is the job record | viewer, foreman, project_manager, accounts, admin |
+| /con/costs/new | Daily cost entry, one column for a handheld (`costs.rs`); replaces the generic create form. Shows the server's `over_budget` | foreman, project_manager, admin |
+| /con/change-orders | Change orders (K6): submit, approve, reject, apply, offered by status | project_manager, admin |
+| /con/claims | Progress claims (K9): issue, certify, pay, offered by status | project_manager, accounts, admin (pay: accounts, admin) |
+
+The server's state names are as its enums spell them: `Draft`, `Submitted`, `Approved`, `Rejected`, `Applied` for change
+orders, and `Draft`, `Issued`, `Certified`, `Paid` for claims (no serde rename on either enum, so not the lower-case
+names). The approver-differs-from-raiser rule (section 6) is not hidden on the client yet; the server's 403 is shown.
 
 ## 6. Flows and validation
 Set budget, record costs, raise change orders, bill by progress. The server holds retention and shows

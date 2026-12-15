@@ -2,10 +2,16 @@
 //! daily costs and progress claims.
 //!
 //! Built on [`tpt_app_erp_resource`]. The server owns the budget roll-up, the costing figures and
-//! the claim posting. The costing view (budget against actual) and the handheld daily cost entry
-//! are not built here; the cost entry form below is the same data.
+//! the claim posting. The generic screens cover the records and their actions; the job costing
+//! view ([`costing`]) and the foreman's cost entry ([`costs`]) are their own screens.
 
-use tpt_app_erp_resource::{routes, Action, Field, Kind, Resource, ResourceModule, Served};
+pub mod costing;
+pub mod costs;
+
+use tpt_app_erp_core::app::Module;
+use tpt_app_erp_resource::{
+    routes, Action, Composite, Field, Kind, Resource, ResourceModule, Served,
+};
 
 /// Project managers run jobs, budgets and change orders.
 const PROJECT_MANAGER: &[&str] = &["project_manager", "admin"];
@@ -14,8 +20,13 @@ const FOREMAN: &[&str] = &["foreman", "project_manager", "admin"];
 /// Contracts admins write subcontracts.
 /// The server's contracts role (construction `CONTRACTS_ROLES`).
 const CONTRACTS: &[&str] = &["contracts", "admin"];
-/// Accounts and project managers raise progress claims.
+/// Accounts and project managers raise progress claims (`CLAIM_ROLES`).
 const CLAIMS: &[&str] = &["project_manager", "accounts", "admin"];
+/// Accounts and admins pay a certified claim (`PAY_ROLES`).
+const PAY: &[&str] = &["accounts", "admin"];
+/// Who may read the job figures (`VIEW_ROLES`).
+pub(crate) const VIEW_ROLES: &[&str] =
+    &["viewer", "foreman", "project_manager", "accounts", "admin"];
 
 const JOBS: Resource = Resource {
     routes: routes!("/con/jobs"),
@@ -164,7 +175,25 @@ const CHANGE_ORDERS: Resource = Resource {
         Field::new("amount", "Amount", Kind::Money),
     ],
     create: true,
-    actions: &[Action::new("Approve", "approve", PROJECT_MANAGER)],
+    // The server's states, spelled as its enum has them (no serde rename on `ChangeStatus`).
+    actions: &[
+        Action {
+            from: &["Draft"],
+            ..Action::new("Submit", "submit", PROJECT_MANAGER)
+        },
+        Action {
+            from: &["Submitted"],
+            ..Action::new("Approve", "approve", PROJECT_MANAGER)
+        },
+        Action {
+            from: &["Submitted"],
+            ..Action::new("Reject", "reject", PROJECT_MANAGER)
+        },
+        Action {
+            from: &["Approved"],
+            ..Action::new("Apply", "apply", PROJECT_MANAGER)
+        },
+    ],
 };
 
 const COSTS: Resource = Resource {
@@ -176,11 +205,16 @@ const COSTS: Resource = Resource {
     },
     api: "/con/costs",
     title: "Daily costs",
-    nav: None,
-    list_key: "",
+    nav: Some("Costs"),
+    list_key: "costs",
     read: &[],
     write: FOREMAN,
-    columns: &[],
+    columns: &[
+        Field::new("job", "Job", Kind::Text),
+        Field::new("cost_code", "Cost code", Kind::Text),
+        Field::new("date", "Date", Kind::Text),
+        Field::new("amount", "Amount", Kind::Money),
+    ],
     fields: &[
         Field::new(
             "job",
@@ -195,7 +229,9 @@ const COSTS: Resource = Resource {
         Field::new("amount", "Amount", Kind::Money).required(),
         Field::new("date", "Date (YYYY-MM-DD)", Kind::Text),
     ],
-    create: true,
+    // The foreman's handheld entry at `/con/costs/new` (`costs.rs`) replaces the generic create form, which
+    // would take the same route and does not show the over-budget answer.
+    create: false,
     actions: &[],
 };
 
@@ -208,11 +244,18 @@ const CLAIMS_RES: Resource = Resource {
     },
     api: "/con/claims",
     title: "Progress claims",
-    nav: None,
-    list_key: "",
+    nav: Some("Progress claims"),
+    list_key: "claims",
     read: &[],
     write: CLAIMS,
-    columns: &[],
+    columns: &[
+        Field::new("job", "Job", Kind::Text),
+        Field::new("number", "Claim", Kind::Number),
+        Field::new("date", "Date", Kind::Text),
+        Field::new("gross_to_date", "Gross to date", Kind::Money),
+        Field::new("net_due", "Net due", Kind::Money),
+        Field::new("status", "Status", Kind::Text),
+    ],
     fields: &[
         Field::new(
             "job",
@@ -226,7 +269,21 @@ const CLAIMS_RES: Resource = Resource {
         Field::new("gross_to_date", "Gross to date", Kind::Money),
     ],
     create: true,
-    actions: &[],
+    // The server's claim states, spelled as its enum has them (no serde rename on `ClaimStatus`).
+    actions: &[
+        Action {
+            from: &["Draft"],
+            ..Action::new("Issue", "issue", CLAIMS)
+        },
+        Action {
+            from: &["Issued"],
+            ..Action::new("Certify", "certify", PROJECT_MANAGER)
+        },
+        Action {
+            from: &["Certified"],
+            ..Action::new("Pay", "pay", PAY)
+        },
+    ],
 };
 
 /// The module's resources, in nav order.
@@ -240,7 +297,15 @@ pub const RESOURCES: &[Resource] = &[
     CLAIMS_RES,
 ];
 
-/// The construction module. Its id is `con`.
-pub fn module() -> ResourceModule {
-    ResourceModule::new("con", RESOURCES)
+/// The construction module. Its id is `con`: the generic record screens, the job costing and the
+/// foreman's cost entry.
+pub fn module() -> Composite {
+    Composite::new(
+        "con",
+        vec![
+            Box::new(ResourceModule::new("con", RESOURCES)) as Box<dyn Module>,
+            Box::new(costing::CostingModule),
+            Box::new(costs::CostEntryModule),
+        ],
+    )
 }

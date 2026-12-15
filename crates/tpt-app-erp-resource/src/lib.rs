@@ -263,12 +263,20 @@ pub struct RelatedScreen {
 }
 
 /// The screens reached from a record. Each entry is offered on that record's screen.
-pub const RELATED_RECORD_SCREENS: &[RelatedScreen] = &[RelatedScreen {
-    api: "/ar/customers",
-    route: "/ar/customers/:id/statement",
-    label: "Statement",
-    roles: &["viewer", "biller", "collector", "admin"],
-}];
+pub const RELATED_RECORD_SCREENS: &[RelatedScreen] = &[
+    RelatedScreen {
+        api: "/ar/customers",
+        route: "/ar/customers/:id/statement",
+        label: "Statement",
+        roles: &["viewer", "biller", "collector", "admin"],
+    },
+    RelatedScreen {
+        api: "/con/jobs",
+        route: "/con/jobs/:id/costing",
+        label: "Costing",
+        roles: &["viewer", "foreman", "project_manager", "accounts", "admin"],
+    },
+];
 
 impl Resource {
     /// Whether the resource has a collection to list and records to open. A resource with no
