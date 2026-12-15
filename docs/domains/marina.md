@@ -1,7 +1,7 @@
 # Marinas and boatyards (marina)
 
 Crate: tpt-app-erp-marina      Wave: 6 (niche)      Server: new vertical
-Asks: A28                      Status: server built (tpt-erp-rust marina crate, 62e9137); app crate not started
+Asks: A28                      Status: server built (tpt-erp-rust marina crate, 62e9137); app screens built and tested 2026-12-16 (accepted with three changes, see section 5)
 
 Rate cards (ask A34, `docs/domains/rates.md`): seasonal, monthly and transient rates, utilities. Planned; the server holds the cards, the app shows the computed amounts.
 
@@ -48,8 +48,8 @@ haul-out and storage, work orders, and metered utilities.
 | Path | Screen | Access |
 |------|--------|--------|
 | /marina/map | Berth grid by dock with occupancy (K13) | SignedIn |
-| /marina/bookings | Booking table (K1, K2, K6) | SignedIn |
-| /marina/bookings/new | New booking: fit check and quote (K3, K4) | dockmaster and up |
+| /marina/bookings | Booking table (K1, K2, K6). Actions by state, 2026-12-16: confirm and cancel (requested), no-show (confirmed), arrive (confirmed), depart (arrived), close (departed); confirm, cancel, no-show and close send the target state to `transition` | SignedIn; the actions dockmaster and admin |
+| /marina/new-booking | New booking: fit check, then request, then quote (K3, K4), in `booking.rs`. Changed 2026-12-16 from `/marina/bookings/new`, which the bookings record route takes as its id. The quote is shown after the request, because the server quotes stored bookings only | yard_manager, dockmaster, office, admin (the server's list) |
 | /marina/yard | Haul-out calendar and storage plan (K13) | yard_manager, admin |
 | /marina/work-orders | Work orders | yard_manager, admin |
 | /marina/meters | Meter readings | dockmaster, admin |

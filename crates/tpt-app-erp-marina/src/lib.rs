@@ -4,9 +4,10 @@
 //! Built on [`tpt_app_erp_resource`]. The server checks berth fit and availability, computes the
 //! quote and runs the seasonal billing. The berth map by dock is in [`map`] and the yard calendar
 //! of haul-outs in [`yard`]; both place records with the K13 booking grid over the shared [`calendar`].
-//! The booking form's live fit check is not built here. Liens are a regulated area: a legal and
-//! accounting review is still open (TODO.md).
+//! The new booking form ([`booking`]) runs the live fit check and requests the booking. Liens are a regulated area: a
+//! legal and accounting review is still open (TODO.md).
 
+pub mod booking;
 pub mod calendar;
 pub mod map;
 pub mod yard;
@@ -20,6 +21,8 @@ use tpt_app_erp_resource::{
 const DOCKMASTER: &[&str] = &["dockmaster", "admin"];
 /// Yard managers run haul-outs and yard work orders.
 const YARD: &[&str] = &["yard_manager", "admin"];
+/// Who may request a booking (the server's `BOOK_ROLES`).
+pub(crate) const BOOK_ROLES: &[&str] = &["dockmaster", "yard_manager", "office", "admin"];
 /// The office runs billing.
 const OFFICE: &[&str] = &["office", "admin"];
 
@@ -151,10 +154,37 @@ const BOOKINGS: Resource = Resource {
         Field::new("start", "Start", Kind::Text),
         Field::new("end", "End", Kind::Text),
     ],
-    create: true,
+    // The new booking form at `/marina/new-booking` (`booking.rs`) replaces the generic create, which posts without the
+    // fit check or the quote.
+    create: false,
+    // The booking states as the server's enum spells them (no serde rename on `BookingStatus`). Confirm, cancel,
+    // no-show and close go through the transition route with the target state; arrive and depart have routes of
+    // their own.
     actions: &[
-        Action::new("Arrive", "arrive", DOCKMASTER),
-        Action::new("Depart", "depart", DOCKMASTER),
+        Action {
+            from: &["Requested"],
+            ..Action::with_body("Confirm", "transition", DOCKMASTER, r#"{"to":"Confirmed"}"#)
+        },
+        Action {
+            from: &["Requested", "Confirmed"],
+            ..Action::with_body("Cancel", "transition", DOCKMASTER, r#"{"to":"Cancelled"}"#)
+        },
+        Action {
+            from: &["Confirmed"],
+            ..Action::with_body("No-show", "transition", DOCKMASTER, r#"{"to":"NoShow"}"#)
+        },
+        Action {
+            from: &["Departed"],
+            ..Action::with_body("Close", "transition", DOCKMASTER, r#"{"to":"Closed"}"#)
+        },
+        Action {
+            from: &["Confirmed"],
+            ..Action::new("Arrive", "arrive", DOCKMASTER)
+        },
+        Action {
+            from: &["Arrived"],
+            ..Action::new("Depart", "depart", DOCKMASTER)
+        },
     ],
 };
 
@@ -287,7 +317,8 @@ pub const RESOURCES: &[Resource] = &[
     BILLING_RUNS,
 ];
 
-/// The marina module. Its id is `marina`: the generic resource screens plus the berth map and the yard calendar.
+/// The marina module. Its id is `marina`: the generic resource screens plus the berth map, the yard calendar and the
+/// new booking form.
 pub fn module() -> Composite {
     Composite::new(
         "marina",
@@ -295,6 +326,7 @@ pub fn module() -> Composite {
             Box::new(ResourceModule::new("marina", RESOURCES)) as Box<dyn Module>,
             Box::new(map::MapModule),
             Box::new(yard::YardModule),
+            Box::new(booking::BookingModule),
         ],
     )
 }
