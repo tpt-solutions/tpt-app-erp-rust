@@ -1,0 +1,11 @@
+# Keep build output, logs, secrets and the launcher's own build folder out of the image build.
+target/
+**/target/
+dist/
+logs/
+tools/launcher/target/
+.git/
+.github/
+.env
+.env.*
+*.exe

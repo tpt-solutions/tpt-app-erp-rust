@@ -72,6 +72,18 @@ Without `just`, the same commands are `cargo test --workspace --all-targets`, `c
 name, a nav label for a path that is not a route). The file holds no secrets. The API base URL is
 set with `TPT_API_URL`, as before.
 
+## One-click local start
+
+To run the server and the app together with every domain module on, with a sign-in token ready:
+
+1. Clone `tpt-erp-rust` next to this repository, so the two folders sit side by side.
+2. Build the launcher once (needs Rust): `cargo build --release --manifest-path tools/launcher/Cargo.toml`, then copy `tools/launcher/target/release/tpt-erp.exe` to the repository root as `TPT-ERP.exe`.
+3. Double-click `TPT-ERP.exe` (or `start-local.cmd`, which runs `scripts/start-local.ps1` and needs no build). The first run takes a few minutes. When it says it is running, the token is on the clipboard; paste it into the sign-in box. The app opens at http://127.0.0.1:8080/.
+
+Close the window (or press Ctrl+C) to stop both servers. Logs are in `logs/`.
+
+**Docker backup**, if the Windows launcher does not work: put `TPT_JWT_SECRET=<at least 32 bytes>` in a `.env` file here, then run `docker compose up --build`. In another terminal, run `node scripts/mint-token.mjs` and paste the token it prints. The app is at http://127.0.0.1:8080/ and the server at http://127.0.0.1:3000/.
+
 ## Run against a local erp-server
 
 In `tpt-erp-rust`, start the server with a secret of at least 32 bytes:

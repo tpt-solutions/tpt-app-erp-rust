@@ -14,3 +14,10 @@ Thumbs.db
 # Local environment. Never commit tokens or secrets.
 .env
 .env.local
+
+# Local launcher logs (start-local.ps1)
+/logs
+
+# One-click launcher (tools/launcher): its build folder and the copied exe
+tools/launcher/target/
+/TPT-ERP.exe

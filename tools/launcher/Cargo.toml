@@ -1,0 +1,21 @@
+[package]
+name = "tpt-erp-launcher"
+version = "0.1.0"
+edition = "2021"
+description = "One-click local start for TPT ERP: erp-server, the app dev server and a sign-in token."
+publish = false
+
+# Its own workspace, so it is not part of the app's workspace and builds on its own.
+[workspace]
+
+[[bin]]
+name = "tpt-erp"
+path = "src/main.rs"
+
+[dependencies]
+sha2 = "0.10"
+getrandom = "0.2"
+
+[profile.release]
+opt-level = "s"
+strip = true

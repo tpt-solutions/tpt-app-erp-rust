@@ -1,0 +1,40 @@
+# Docker backup for the one-click launcher (TPT-ERP.exe / start-local.cmd on Windows).
+#
+# Runs erp-server and the app, with every domain module on, on your machine:
+#   app:    http://127.0.0.1:8080/
+#   server: http://127.0.0.1:3000/
+#
+# Needs the tpt-erp-rust checkout next to this repository (or set TPT_ERP_SERVER_PATH).
+#
+# 1. Choose a secret of at least 32 bytes. Put it in a file named .env next to this file:
+#        TPT_JWT_SECRET=<a long random string>
+# 2. Start the stack (the first build takes a long time):
+#        docker compose up --build
+# 3. In another terminal, mint a sign-in token with the same secret and paste it in the app:
+#        node scripts/mint-token.mjs
+#
+# Stop it with Ctrl+C, or `docker compose down`.
+
+services:
+  server:
+    # The server repo's own Dockerfile, building the erp-server binary.
+    build:
+      context: ${TPT_ERP_SERVER_PATH:-../tpt-erp-rust}
+      args:
+        BIN: erp-server
+    environment:
+      TPT_BIND: "0.0.0.0:3000"
+      TPT_JWT_SECRET: ${TPT_JWT_SECRET:?Set TPT_JWT_SECRET (at least 32 bytes) in .env or your shell}
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/app.Dockerfile
+    depends_on:
+      - server
+    ports:
+      - "127.0.0.1:8080:80"
+    restart: unless-stopped
