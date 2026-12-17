@@ -10,8 +10,8 @@ server or operator work, that work is listed in the TODO. Any decision can be re
 
 | # | Where | Question | Decision (2026-12-16) | Work left |
 |---|-------|----------|-----------------------|-----------|
-| 1 | `ar.md` line 70 | Is a repeated Issue safe to retry? | The server's 409 "already issued" stands. The client treats it as done and reloads the invoice. | Client handling of 409 on Issue (TODO) |
-| 2 | `oms.md` line 116 | How does a signed-in token map to a customer id on an order? | The identity provider sets a customer claim. The server checks it against the order's customer. No mapping table. | Server check (TODO, server repo) |
+| 1 | `ar.md` line 70 | Is a repeated Issue safe to retry? | The server's 409 "already issued" stands. The client treats it as done and reloads the invoice. | Done: `issuing_an_invoice_that_is_already_issued_reads_as_issued_not_as_an_error` (2026-12-18) |
+| 2 | `oms.md` line 116 | How does a signed-in token map to a customer id on an order? | The identity provider sets a customer claim. The server checks it against the order's customer. No mapping table. | Done: `only_the_customer_or_staff_may_request_a_return` (2026-12-18) |
 | 3 | `pos.md` line 83 | Which ledger accounts does a sale post to? | Per-tenant mapping in configuration. No account names fixed in the engine. | Server configuration (TODO, server repo) |
 | 4 | `pos.md` line 104 | How is a card tender recorded? | The terminal approval code, last four digits, gateway reference and amount. Never the card number or security code. PCI scope stays with the terminal and gateway. | Server record fields (TODO, server repo) |
 | 5 | `subs.md` line 81 | How are cards tokenised? | The gateway keeps the card. The server stores only its token. | Confirm with the gateway integration (TODO) |
@@ -19,8 +19,10 @@ server or operator work, that work is listed in the TODO. Any decision can be re
 | 7 | `tms.md` line 98 | How is driver location handled? | Shown only to dispatch roles, with a retention limit on the server. No live driver tracking until a data-protection review is done. | Data-protection review (TODO, owner and legal) |
 | 8 | `tms.md` (driver sign-in) | How does a driver sign in? | A token with the `driver` role and a driver id claim, so the hours screen shows only that driver's hours. | Identity provider claim (TODO, operator) |
 | 9 | `inv.md` line 93 | Do `inv` and `wms` share one stock table on the server? | Two in v1, as the server is now (its changelog says WMS and inventory do not share stock yet). The screens label each vertical's own figures. Sharing is a later server change, not a client one. | Server, when sharing is wanted (TODO) |
+| 10 | `crm.md` line 76 | One customer record shared by `crm` and `ar`, or two linked records? | Two linked records, as recommended (2026-12-18). CRM keeps prospects and accounts. The AR customer is its own record, linked to the CRM account by id, and converting a qualified lead creates the AR customer. | Link field on the CRM account, and the conversion, in the server (TODO, server repo) |
+| 11 | `oms.md` returns | Can an authorised or received return be rejected? | No (2026-12-18). Only a requested return can be rejected. An authorised or received return moves on through the refund and receive steps, because rejecting it would have to undo stock or a refund. The server refuses it (tests `a_requested_return_can_be_rejected_once_and_only_while_requested` and `an_authorised_return_cannot_be_rejected`). | Done in the server |
 
-Decisions 2 to 9 need work in the server repo or with the operator. The decision is recorded now; the work is in the TODO.
+Decisions 2 to 10 need work in the server repo or with the operator. Decision 11 is already in the server. The decision is recorded now; the work is in the TODO.
 
 ## Designs
 

@@ -4,6 +4,7 @@
 //! summary is built in [`metrics`]. The billing run results are on the billing screen (`billing.rs`).
 
 pub mod billing;
+pub mod card;
 pub mod metrics;
 pub mod status;
 
