@@ -19,18 +19,18 @@ are produced in `ar`; `subs` owns the schedule.
 |------|------|----------------------|--------------|-------------|--------------|
 | viewer | yes | no | no | no | yes |
 | support | yes | yes | no | no | no |
-| billing_admin | yes | yes | yes | yes | yes |
+| invoicing_admin | yes | yes | yes | yes | yes |
 | admin | yes | yes | yes | yes | yes |
 
 ## 3. Server contract (all PROPOSED, A18)
 | Method | Path | Roles | Success | Errors |
 |--------|------|-------|---------|--------|
-| CRUD | /subs/plans | billing_admin write | CRUD (F1 to F5); price `Money`, interval | |
+| CRUD | /subs/plans | invoicing_admin write | CRUD (F1 to F5); price `Money`, interval | |
 | CRUD | /subs/subscriptions | support | CRUD | 412 |
 | POST | /subs/subscriptions/{id}/pause, /resume, /cancel, /change-plan | support | 200 | 409, 422 |
 | POST | /subs/usage | support, system | 201 usage record | 422 |
-| POST | /subs/billing-runs | billing_admin | 202 run id | 409 (run in progress) |
-| GET | /subs/billing-runs/{id} | billing_admin | 200 `{invoices_created, failures}` | |
+| POST | /subs/invoicing-runs | invoicing_admin | 202 run id | 409 (run in progress) |
+| GET | /subs/invoicing-runs/{id} | invoicing_admin | 200 `{invoices_created, failures}` | |
 | GET | /subs/metrics | viewer and up | `{mrr, churn, active}` | |
 
 ## 4. Entities, money and state machines
@@ -44,9 +44,9 @@ are produced in `ar`; `subs` owns the schedule.
 |------|--------|--------|
 | /subs/subscriptions | Table with status filter (K1, K2, K6) | SignedIn |
 | /subs/subscriptions/:id | Detail, change plan, history | SignedIn; actions support, admin |
-| /subs/plans | Plans | billing_admin, admin |
-| /subs/status | Subscriptions counted by status, with a choice that shows one status (`status.rs`); the list is filtered on the client | billing_admin, admin |
-| /subs/billing | Billing runs: start one, load a run by id, and see the invoices it raised and the subscriptions it could not bill | billing_admin, admin |
+| /subs/plans | Plans | invoicing_admin, admin |
+| /subs/status | Subscriptions counted by status, with a choice that shows one status (`status.rs`); the list is filtered on the client | invoicing_admin, admin |
+| /subs/billing | Billing runs: start one, load a run by id, and see the invoices it raised and the subscriptions it could not bill | invoicing_admin, admin |
 | /subs/metrics | MRR and churn (K14) | SignedIn |
 
 ## 6. Flows and validation

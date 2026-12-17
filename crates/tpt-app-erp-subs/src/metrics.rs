@@ -19,7 +19,7 @@ use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
 /// Who may read the metrics. Mirrors the server's `VIEW_ROLES` for `subs`.
-pub const METRICS_ROLES: &[&str] = &["viewer", "support", "billing_admin", "admin"];
+pub const METRICS_ROLES: &[&str] = &["viewer", "support", "invoicing_admin", "admin"];
 
 /// The metrics (`GET /subs/metrics`). `mrr` is a money value; `churn` is the cancelled share of all
 /// subscriptions as a fraction, sent as the server sends it.

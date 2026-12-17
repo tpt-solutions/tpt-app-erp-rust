@@ -13,7 +13,7 @@ use tpt_app_erp_resource::{
 };
 
 /// Billing admins manage plans and run billing.
-const BILLING_ADMIN: &[&str] = &["billing_admin", "admin"];
+const INVOICING_ADMIN: &[&str] = &["invoicing_admin", "admin"];
 /// Support staff manage subscriptions and record usage.
 const SUPPORT: &[&str] = &["support", "admin"];
 
@@ -25,7 +25,7 @@ const PLANS: Resource = Resource {
     nav: Some("Plans"),
     list_key: "plans",
     read: &[],
-    write: BILLING_ADMIN,
+    write: INVOICING_ADMIN,
     columns: &[
         Field::new("name", "Name", Kind::Text),
         Field::new("price", "Price", Kind::Money),
@@ -89,7 +89,7 @@ const SUBSCRIPTIONS: Resource = Resource {
         Action::with_fields(
             "Move to status",
             "transition",
-            BILLING_ADMIN,
+            INVOICING_ADMIN,
             &[Field::new(
                 "to",
                 "Status",
@@ -138,12 +138,12 @@ const BILLING_RUNS: Resource = Resource {
         detail: true,
         save: false,
     },
-    api: "/subs/billing-runs",
+    api: "/subs/invoicing-runs",
     title: "Billing runs",
     nav: None,
     list_key: "",
     read: &[],
-    write: BILLING_ADMIN,
+    write: INVOICING_ADMIN,
     columns: &[],
     fields: &[Field::new("as_of", "As of", Kind::Text)],
     create: true,

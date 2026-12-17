@@ -2336,25 +2336,25 @@ fn a_mes_unit_shows_its_state_and_defects_only_under_its_own_route() {
 }
 
 #[test]
-fn a_billing_admin_starts_a_run_and_sees_its_invoices_and_failures() {
+fn a_invoicing_admin_starts_a_run_and_sees_its_invoices_and_failures() {
     use tpt_app_erp_subs::billing::BillingMsg;
     let server = FakeServer::new();
     server.answer(
-        "POST /api/subs/billing-runs",
+        "POST /api/subs/invoicing-runs",
         202,
         r#"{"id":"r1","status":"done"}"#,
     );
     server.answer(
-        "GET /api/subs/billing-runs/r1",
+        "GET /api/subs/invoicing-runs/r1",
         200,
         r#"{"id":"r1","as_of":"2026-12-15","status":"done","invoices_created":1,"failures":[{"subscription":"s2","reason":"no payment method"}],"invoices":[{"subscription":"s1","amount":{"amount":"40","currency":"USD"},"period_start":"2026-12-01","period_end":"2026-12-31"}]}"#,
     );
     let admin = signed_in(
         &server,
-        r#"{"sub":"b","tenant":"acme","roles":["billing_admin"]}"#,
+        r#"{"sub":"b","tenant":"acme","roles":["invoicing_admin"]}"#,
     );
     apply(&admin, &modules(), Msg::Module(Rc::new(BillingMsg::Start)));
-    assert_eq!(server.requests("POST /api/subs/billing-runs").len(), 1);
+    assert_eq!(server.requests("POST /api/subs/invoicing-runs").len(), 1);
     let text = all_text(&render(&admin, "/subs/billing"));
     assert!(
         text.contains("Run r1 as of 2026-12-15: 1 invoices raised, 1 could not be billed (done)."),
@@ -4070,7 +4070,7 @@ fn an_asset_shows_its_breakdown_downtime_and_its_depreciation_schedule_only_unde
 }
 
 #[test]
-fn billing_admin_sees_the_subscriptions_counted_by_status_and_filters_them_on_the_choice() {
+fn invoicing_admin_sees_the_subscriptions_counted_by_status_and_filters_them_on_the_choice() {
     use tpt_app_erp_subs::status::StatusMsg;
     let server = FakeServer::new();
     server.answer(
@@ -4080,7 +4080,7 @@ fn billing_admin_sees_the_subscriptions_counted_by_status_and_filters_them_on_th
     );
     let admin = signed_in(
         &server,
-        r#"{"sub":"b","tenant":"acme","roles":["billing_admin"]}"#,
+        r#"{"sub":"b","tenant":"acme","roles":["invoicing_admin"]}"#,
     );
     apply(&admin, &modules(), Msg::Module(Rc::new(StatusMsg::Load)));
     let page = render(&admin, "/subs/status");

@@ -731,7 +731,7 @@ that needs escaping would need encoding first.
 recurring revenue (a money value), the active subscription count, and churn (the server's cancelled share
 of all subscriptions, as a fraction, shown here as a percentage with one decimal). Read only; the server
 computes every figure. The module is a `Composite` (`subs::module()`), so the nav gains "Metrics" for the
-roles the server's `VIEW_ROLES` names (`viewer`, `support`, `billing_admin`, `admin`).
+roles the server's `VIEW_ROLES` names (`viewer`, `support`, `invoicing_admin`, `admin`).
 
 The screen is the third read-only report built the same way (AR ageing, AP ageing, this one). Each copies the
 request helper and state; extract a shared report helper when the next one needs it.
@@ -741,7 +741,7 @@ malformed body) and `the_subscription_metrics_show_mrr_the_active_count_and_chur
 the MRR, the count, the churn line, accessibility, one request). `cargo clippy -p tpt-app-erp-subs
 --all-targets -- -D warnings` is clean.
 
-Not built: the billing-run results (`GET /subs/billing-runs/{id}`).
+Not built: the billing-run results (`GET /subs/invoicing-runs/{id}`).
 
 ## 2026-12-15, crm pipeline and forecast, and role alignment (crm, rent)
 
@@ -907,8 +907,8 @@ route and not another's, a missing unit shows the not-found text, and a sales us
 `cargo clippy -p tpt-app-erp-mes --all-targets -- -D warnings` is clean.
 
 Subs billing screen (2026-12-15): `/subs/billing` (`crates/tpt-app-erp-subs/src/billing.rs`) starts a billing run
-(`POST /subs/billing-runs`, which answers with the run id) and shows its result, or loads an earlier run by its id
-(`GET /subs/billing-runs/{id}`). The result shows the number of invoices raised and the subscriptions that could not be
+(`POST /subs/invoicing-runs`, which answers with the run id) and shows its result, or loads an earlier run by its id
+(`GET /subs/invoicing-runs/{id}`). The result shows the number of invoices raised and the subscriptions that could not be
 billed with their reasons, and lists each invoice's amount and period. Billing admin and admin only. Tests: unit tests for
 the decode and the money text; in `tests/domain_modules.rs`, a billing admin starts a run and sees the invoice count, the
 failure reason and the grid rows, and a support user is refused. `cargo clippy -p tpt-app-erp-subs --all-targets -- -D warnings` is clean.

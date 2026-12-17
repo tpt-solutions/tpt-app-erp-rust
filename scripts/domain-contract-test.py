@@ -38,7 +38,7 @@ SECRET = os.environ.get("TPT_JWT_SECRET", "")
 # Every domain role the resources name, so one admin-level token reaches each collection.
 ROLES = ["admin", "staff", "biller", "collector", "ap_clerk", "approver", "treasurer",
          "buyer", "requester", "receiver", "quality_manager", "inspector", "planner",
-         "operator", "technician", "rep", "manager", "support", "billing_admin",
+         "operator", "technician", "rep", "manager", "support", "invoicing_admin",
          "accountant", "project_manager", "consultant", "finance", "dispatcher",
          "driver", "office", "foreman", "contracts_admin", "accounts", "property_manager",
          "tenant", "bookkeeper", "rental_manager", "agent", "scale_operator", "cellar",

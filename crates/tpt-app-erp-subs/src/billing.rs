@@ -1,6 +1,6 @@
 //! The billing screen (`/subs/billing`): start a billing run, or load a run by its id, and see the invoices it raised
-//! and the subscriptions it could not bill with their reasons. The server reads `POST /subs/billing-runs` (answers
-//! 202 with the run id) and `GET /subs/billing-runs/{id}`. Billing admins and admins only.
+//! and the subscriptions it could not bill with their reasons. The server reads `POST /subs/invoicing-runs` (answers
+//! 202 with the run id) and `GET /subs/invoicing-runs/{id}`. Billing admins and admins only.
 
 use std::any::Any;
 use std::rc::Rc;
@@ -16,8 +16,8 @@ use tpt_app_erp_core::ui;
 use tpt_app_erp_resource::call_server;
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
-/// Who may run and read billing. Mirrors the server's `BILLING_ROLES` for `subs`.
-pub const BILLING_ROLES: &[&str] = &["billing_admin", "admin"];
+/// Who may run and read billing. Mirrors the server's `INVOICING_ROLES` for `subs`.
+pub const INVOICING_ROLES: &[&str] = &["invoicing_admin", "admin"];
 
 /// A subscription the run could not bill.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -94,7 +94,7 @@ impl Module for BillingModule {
         vec![NavLink::new(
             "Billing",
             "/subs/billing",
-            Access::Roles(BILLING_ROLES),
+            Access::Roles(INVOICING_ROLES),
         )]
     }
 
@@ -102,7 +102,7 @@ impl Module for BillingModule {
         let screen_state = state.clone();
         vec![Screen::new(
             "/subs/billing",
-            Access::Roles(BILLING_ROLES),
+            Access::Roles(INVOICING_ROLES),
             move |_: &Params| screen(&billing_of(&screen_state)),
         )]
     }
@@ -139,7 +139,7 @@ fn load_run(state: &AppState, id: &str) {
     Report::load(
         &billing_of(state).run,
         state,
-        &format!("/subs/billing-runs/{}", percent_encode(id)),
+        &format!("/subs/invoicing-runs/{}", percent_encode(id)),
         decode,
     );
 }
@@ -153,7 +153,7 @@ fn start(state: &AppState) {
     call_server(
         state,
         Method::Post,
-        "/subs/billing-runs".into(),
+        "/subs/invoicing-runs".into(),
         None,
         move |result| match result {
             Ok(text) => match serde_json::from_str::<Value>(&text)

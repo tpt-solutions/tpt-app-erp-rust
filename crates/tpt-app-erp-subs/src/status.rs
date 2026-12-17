@@ -14,7 +14,7 @@ use tpt_app_erp_core::kit::report::{Report, Slot};
 use tpt_app_erp_core::ui;
 use tpt_appfront::prelude::{ContainerBuilder, Signal, UITree};
 
-use crate::BILLING_ADMIN;
+use crate::INVOICING_ADMIN;
 
 /// The statuses a subscription can be in, as the server spells them.
 pub const STATUSES: &[&str] = &["Trial", "Active", "Paused", "PastDue", "Cancelled"];
@@ -72,7 +72,7 @@ impl Module for StatusModule {
         vec![NavLink::new(
             "Subscriptions by status",
             "/subs/status",
-            Access::Roles(BILLING_ADMIN),
+            Access::Roles(INVOICING_ADMIN),
         )]
     }
 
@@ -80,7 +80,7 @@ impl Module for StatusModule {
         let screen_state = state.clone();
         vec![Screen::new(
             "/subs/status",
-            Access::Roles(BILLING_ADMIN),
+            Access::Roles(INVOICING_ADMIN),
             move |_: &Params| screen(&status_of(&screen_state)),
         )]
     }
